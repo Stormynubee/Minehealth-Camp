@@ -1,0 +1,23 @@
+name: Verify Community 3.7.3 downloads
+on:
+  push:
+    branches: [stage-community-373]
+permissions:
+  contents: write
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify Community downloads and publish version branch
+        run: |
+          set -eu
+          f=Minehealth-Community-3.7.3.apk
+          cat "packages373/$f.part0" "packages373/$f.part1" > "$f"
+          cp packages373/SHA256SUMS.txt .
+          sha256sum -c SHA256SUMS.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f "$f" SHA256SUMS.txt
+          git commit -m "Publish Android 3.7.3 Community with Windows 3.7.1"
+          git push origin HEAD:refs/heads/downloads-v3.7.3
