@@ -1,5 +1,12 @@
 # Camp release history
 
+## Android 3.7.2 | Optional Shorts guard consent
+
+- Explain what the guard reads, which actions it takes and what enters optional personal sync.
+- Require consent before inspecting screen controls. Existing users should reopen Boards → Guard to review access.
+- Keep the Community signing identity. Windows remains at 3.7.1 and Miso at 3.7.0.
+- Google Play Protect may still block installation. This version has not been verified on a physical phone.
+
 ## 3.7.1 | Learn before practising
 
 - Choose a chapter, read an ungraded worked example, then retry or skip.

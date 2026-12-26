@@ -14,9 +14,10 @@ public final class ShortsGuard extends AccessibilityService {
  static volatile boolean running;
  static final String KEY="board_guard";
  static SharedPreferences settings(Context c){return c.getSharedPreferences(KEY,MODE_PRIVATE);}
+ static boolean consent(Context c){return settings(c).getBoolean("consentV1",false);}
  static JSONObject state(Context c)throws Exception{
   SharedPreferences p=settings(c);
-  return new JSONObject().put("running",running).put("enabled",p.getBoolean("enabled",true))
+  return new JSONObject().put("running",running&&consent(c)).put("enabled",p.getBoolean("enabled",true))
    .put("social",p.getBoolean("social",false)).put("events",new JSONArray(p.getString("events","[]")))
    .put("pending",p.getString("pending","")).put("expires",p.getLong("expires",0));
  }
@@ -49,11 +50,16 @@ public final class ShortsGuard extends AccessibilityService {
   try{inspect();}catch(RuntimeException ignored){}
   if(monitor)h.postDelayed(this,1200);
  }};
- @Override protected void onServiceConnected(){running=true;monitor=true;h.removeCallbacks(pulse);h.post(pulse);Camp.signal("guard-refresh","");}
+ @Override protected void onServiceConnected(){
+  if(!consent(this)){
+   Toast.makeText(this,"Open Minehealth > Boards > Guard to review access first.",Toast.LENGTH_LONG).show();
+   disableSelf();return;
+  }
+  running=true;monitor=true;h.removeCallbacks(pulse);h.post(pulse);Camp.signal("guard-refresh","");}
  @Override public void onDestroy(){running=false;h.removeCallbacksAndMessages(null);Camp.signal("guard-refresh","");super.onDestroy();}
  @Override public void onInterrupt(){previous=0;}
  @Override public void onAccessibilityEvent(AccessibilityEvent e){
-  if(e==null||e.getPackageName()==null)return;
+  if(!consent(this)||e==null||e.getPackageName()==null)return;
   String p=e.getPackageName().toString();
   if(ShortsRules.YT.equals(p)||ShortsRules.browser(p)||ShortsRules.social(p)){
    if(!monitor){monitor=true;h.postDelayed(pulse,1200);}
@@ -101,6 +107,7 @@ public final class ShortsGuard extends AccessibilityService {
   catch(Exception ignored){Toast.makeText(this,"Open Minehealth for one question.",Toast.LENGTH_SHORT).show();}
  }
  void inspect(){
+  if(!consent(this)){monitor=false;previous=spent=healTime=0;disableSelf();return;}
   long t=SystemClock.elapsedRealtime(),wall=System.currentTimeMillis(),delta=t-previous;previous=0;
   if(!getSystemService(PowerManager.class).isInteractive()||getSystemService(KeyguardManager.class).isKeyguardLocked()){monitor=false;return;}
   SharedPreferences p=settings(this);

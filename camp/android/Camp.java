@@ -82,13 +82,29 @@ public final class Camp extends Activity{
     runOnUiThread(()->handle(cmd,m));
    }catch(Exception ignored){}
   }}
+ void reviewGuard(){
+  AlertDialog.Builder dialog=new AlertDialog.Builder(this)
+   .setTitle("Allow the optional Shorts guard?")
+   .setMessage("Android Accessibility lets Minehealth inspect screen controls. It checks the YouTube player and visible browser addresses to detect Shorts, then presses Back or Home to leave the feed.\n\nIf you turn on scroll tolls, time in Instagram, Reddit, Snapchat or TikTok can return you to a practice question. This includes time spent messaging.\n\nChecks run on this phone. The guard does not save or send screen text, addresses or app names. Event IDs, types and times are stored locally and included in optional personal sync.\n\nYou can use Camp without this. Stop access in Android Accessibility settings at any time.")
+   .setNegativeButton("Cancel",null)
+   .setPositiveButton("Agree and open settings",(d,w)->{
+    ShortsGuard.settings(this).edit().putBoolean("consentV1",true).apply();
+    startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+   });
+  if(ShortsGuard.consent(this))dialog.setNeutralButton("Withdraw access",(d,w)->{
+    ShortsGuard.settings(this).edit().remove("consentV1").remove("pending").remove("expires").apply();
+    permissions();
+    startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+   });
+  dialog.show();
+ }
  void handle(String cmd,JSONObject m){
  try{switch(cmd){
  case "focus-clock":Bell.timer(this,m.optLong("end"),m.optBoolean("rest"));break;
  case "leaf":Bell.grove(this,m.optBoolean("cheer")?"Your partner sent a leaf.":"Your partner asked for a little encouragement.",324);break;
  case "board-status":event("board-state",ShortsGuard.state(this).toString());break;
  case "board-config":ShortsGuard.configure(this,m);event("board-state",ShortsGuard.state(this).toString());break;
- case "board-access":startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));break;
+ case "board-access":reviewGuard();break;
  case "usage":startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));break;
  case "guard":
   long until=m.optLong("until");

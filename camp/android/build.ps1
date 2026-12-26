@@ -35,11 +35,11 @@ try {
  & keytool -genkeypair -keystore "$store" -storetype PKCS12 -storepass:env CAMP_PASS -alias camp -keyalg RSA -keysize 3072 -validity 10000 -dname 'CN=Minehealth Personal Build'
  Check-BuildStep
  }
- & java -jar "$tools\lib\apksigner.jar" sign --ks "$store" --ks-pass env:CAMP_PASS --v4-signing-enabled false --out "$target\Minehealth-3.7.1.apk" "$work\aligned.apk"
+ & java -jar "$tools\lib\apksigner.jar" sign --ks "$store" --ks-pass env:CAMP_PASS --v4-signing-enabled false --out "$target\Minehealth-3.7.2.apk" "$work\aligned.apk"
  Check-BuildStep
- & java -jar "$tools\lib\apksigner.jar" verify -v "$target\Minehealth-3.7.1.apk"
+ & java -jar "$tools\lib\apksigner.jar" verify -v "$target\Minehealth-3.7.2.apk"
  Check-BuildStep
 }finally{$env:CAMP_PASS=$null}
-& "$tools\aapt.exe" dump badging "$target\Minehealth-3.7.1.apk" | Select-Object -First 15
+& "$tools\aapt.exe" dump badging "$target\Minehealth-3.7.2.apk" | Select-Object -First 15
 
 

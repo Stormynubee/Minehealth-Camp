@@ -10,7 +10,7 @@
   <a href="docs/camp/BUILD.md"><img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-92ccff?style=flat-square&amp;labelColor=20243d"></a>
   <a href="docs/camp/BUILD.md#android"><img alt="Android 8+" src="https://img.shields.io/badge/Android-8%2B-b0ee78?style=flat-square&amp;labelColor=20243d"></a>
   <a href="docs/camp/SYNC.md"><img alt="Storage local first" src="https://img.shields.io/badge/Storage-local%20first-fbd389?style=flat-square&amp;labelColor=20243d"></a>
-  <a href="CHANGELOG.md"><img alt="Camp 3.7.1" src="https://img.shields.io/badge/Camp-3.7.1-cdb4ff?style=flat-square&amp;labelColor=20243d"></a>
+  <a href="CHANGELOG.md"><img alt="Android 3.7.2" src="https://img.shields.io/badge/Android-3.7.2-cdb4ff?style=flat-square&amp;labelColor=20243d"></a>
 </p>
 <p align="center">
   <b><a href="https://github.com/Stormynubee/Minehealth-Camp/archive/refs/heads/main.zip">Download source</a> · <a href="#download-minehealth-camp">Install Camp</a> · <a href="docs/camp/BUILD.md">Native builds</a> · <a href="docs/camp/SYNC.md">Pair devices</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="CONTRIBUTING.md">Contribute</a></b>
@@ -18,15 +18,17 @@
 
 ## Download Minehealth Camp
 
-**3.7.1 · Community release candidate** &nbsp; · &nbsp; [All downloads](https://github.com/Stormynubee/Minehealth-Camp/tree/downloads-v3.7.1) &nbsp; · &nbsp; [SHA-256 checksums](https://raw.githubusercontent.com/Stormynubee/Minehealth-Camp/downloads-v3.7.1/SHA256SUMS.txt)
+**Android 3.7.2 · Windows 3.7.1 · Community release candidates** &nbsp; · &nbsp; [All downloads](https://github.com/Stormynubee/Minehealth-Camp/tree/downloads-v3.7.2) &nbsp; · &nbsp; [SHA-256 checksums](https://raw.githubusercontent.com/Stormynubee/Minehealth-Camp/downloads-v3.7.2/SHA256SUMS.txt)
 
 | Your device | Download | What you get |
 | --- | --- | --- |
-| Windows 10 or 11 · x64 | **[Download Windows ZIP](https://raw.githubusercontent.com/Stormynubee/Minehealth-Camp/downloads-v3.7.1/Minehealth-Windows-3.7.1.zip)** · 17.4 MB | Minehealth, the floating Miso desktop pet and a quick-start guide |
-| Android 8 or newer | **[Download Android APK](https://raw.githubusercontent.com/Stormynubee/Minehealth-Camp/downloads-v3.7.1/Minehealth-Community-3.7.1.apk)** · 13 MB | Minehealth with alarms, focus sessions and an in-app Miso |
+| Windows 10 or 11 · x64 | **[Download Windows ZIP](https://raw.githubusercontent.com/Stormynubee/Minehealth-Camp/downloads-v3.7.2/Minehealth-Windows-3.7.1.zip)** · 17.4 MB | Minehealth, the floating Miso desktop pet and a quick-start guide |
+| Android 8 or newer | **[Download Android APK](https://raw.githubusercontent.com/Stormynubee/Minehealth-Camp/downloads-v3.7.2/Minehealth-Community-3.7.2.apk)** · 13 MB | Minehealth with alarms, focus sessions and an in-app Miso |
 | Developer | [Source code](https://github.com/Stormynubee/Minehealth-Camp/archive/refs/heads/main.zip) | [Build instructions](docs/camp/BUILD.md) for the web and native clients |
 
 The community downloads start offline with a sample timetable. No account is needed. You can pair your own devices over private Wi-Fi. **Together, remote partner messages and always-on sync require a configured relay.** The public apps contain no private server settings. If you received a paired personal or partner edition, use the matching update from your host.
+
+> **Android installation** · The optional Shorts guard uses Accessibility. Google Play Protect may block an APK downloaded from the web even before you enable the guard. If blocked, keep Play Protect on and leave your existing installation in place. [Google’s explanation](https://developers.google.com/android/play-protect/warning-dev-guidance)
 
 ### Start with a chapter you know
 
@@ -34,7 +36,7 @@ Open **Boards**, pick your subject and use **All chapters** to select a topic. C
 
 On Windows you can optionally draft a new written question. Configure your own key in **Miso → Settings**, then open **Boards → Bank → New**. Enter the subject, chapter and marks, leaving the question and solution blank. Expand **Draft with Command Code → Generate one example**. This sends the topic, subject and marks to Command Code using your credits. Check the answer, edit it and choose **Save & practise**. No automatic changes to existing questions. Manual editing works offline. Android can receive saved questions through personal sync.
 
-On Android, **Boards → Guard → Open Accessibility settings** opens the optional Shorts guard. Review the permission before enabling it. On Windows, follow the [browser extension guide](Shorts-Guard/README.md). Normal watch pages stay available.
+On Android, **Boards → Guard → Open Accessibility settings** opens the optional Shorts guard. Read the disclosure and choose **Agree and open settings** only if you want the guard. You can cancel and use the rest of Camp. To stop it, turn off the service in Android Accessibility settings. On Windows, follow the [browser extension guide](Shorts-Guard/README.md). Normal watch pages stay available.
 
 ### Test a shared room
 
@@ -61,7 +63,7 @@ This short recording holds the dashboard in place to show each animation. In Cam
 4. Press **F11** to toggle fullscreen, including on the welcome screen. **Esc** exits fullscreen. Closing the window leaves Camp in the system tray so alarms can run.
 
 > [!IMPORTANT]
-> The Windows executables are unsigned. Download them from this repository and check the [published hashes](https://raw.githubusercontent.com/Stormynubee/Minehealth-Camp/downloads-v3.7.1/SHA256SUMS.txt). If your device blocks the app, keep its protections enabled and review the source or ask your administrator.
+> The Windows executables are unsigned. Download them from this repository and check the [published hashes](https://raw.githubusercontent.com/Stormynubee/Minehealth-Camp/downloads-v3.7.2/SHA256SUMS.txt). If your device blocks the app, keep its protections enabled and review the source or ask your administrator.
 
 ### Set up your Android phone
 
@@ -80,11 +82,11 @@ This short recording holds the dashboard in place to show each animation. In Cam
 
 <details><summary><b>Check a download in PowerShell</b></summary>
 
-Open PowerShell in the folder containing your download and run the line for your file. Compare the result with [SHA256SUMS.txt](https://raw.githubusercontent.com/Stormynubee/Minehealth-Camp/downloads-v3.7.1/SHA256SUMS.txt).
+Open PowerShell in the folder containing your download and run the line for your file. Compare the result with [SHA256SUMS.txt](https://raw.githubusercontent.com/Stormynubee/Minehealth-Camp/downloads-v3.7.2/SHA256SUMS.txt).
 
 ```powershell
 Get-FileHash .\Minehealth-Windows-3.7.1.zip -Algorithm SHA256
-Get-FileHash .\Minehealth-Community-3.7.1.apk -Algorithm SHA256
+Get-FileHash .\Minehealth-Community-3.7.2.apk -Algorithm SHA256
 ```
 
 </details>
@@ -145,7 +147,7 @@ Right-click the floating cat on Windows and choose **Focus forest**. Pick Emeral
 
 </td></tr></table>
 
-Emotes travel with encrypted notes. They remember your chosen coat, queue offline and respect mute and shared focus. Both people need the updated client to see animations. Older versions can decode the caption as a Morse note. Use Android 3.7.1 for the picker.
+Emotes travel with encrypted notes. They remember your chosen coat, queue offline and respect mute and shared focus. Both people need the updated client to see animations. Older versions can decode the caption as a Morse note. Use Android 3.7.2 for the picker.
 
 ## One cat, two devices
 
@@ -175,7 +177,7 @@ The personal timer defaults to **90 minutes of focus and 20 minutes of rest**. P
 
 ## Try Camp in a browser
 
-This standalone project continues [Minehealth](https://github.com/Stormynubee/Minehealth). Minehealth for Windows and Android is at **3.7.1** with Miso **3.7.0**. This repository contains source and a fictional schedule. The screenshots use demo data.
+This standalone project continues [Minehealth](https://github.com/Stormynubee/Minehealth). Minehealth for Windows is at **3.7.1** and Android is at **3.7.2** with Miso **3.7.0**. This repository contains source and a fictional schedule. The screenshots use demo data.
 
 For a browser preview, use Node.js 22 and Python 3. Run these commands in a directory where you keep projects.
 
