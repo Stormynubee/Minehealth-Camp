@@ -1,0 +1,124 @@
+package org.minehealth.camp;
+import android.app.*;
+import android.view.*;
+import android.content.*;
+import android.os.*;
+import android.net.Uri;
+import android.provider.Settings;
+import android.webkit.*;
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import org.json.*;
+public final class Camp extends Activity{
+ static final String ORIGIN="https://camp.minehealth.invalid/";
+ static java.lang.ref.WeakReference<Camp> current=new java.lang.ref.WeakReference<>(null);
+ static void signal(String key,String session){Camp c=current.get();if(c!=null)c.event(key,session);}
+ String route(String a){return "alarm".equals(a)?"#Alarms":"focus".equals(a)?"#Focus":"forest".equals(a)?"#Together":"daily".equals(a)?"#Camp":"";}
+ WebView web; ValueCallback<Uri[]> choose;String export;
+ public void onCreate(Bundle b){
+  super.onCreate(b);current=new java.lang.ref.WeakReference<>(this);
+  getWindow().setStatusBarColor(0xff121729);getWindow().setNavigationBarColor(0xff121729);
+  try{
+   java.util.List<android.content.pm.ShortcutInfo> actions=new ArrayList<>();
+   String[] names={"Focus timer","Alarms","Together"},ids={"focus","alarm","forest"};
+   for(int k=0;k<3;k++)actions.add(new android.content.pm.ShortcutInfo.Builder(this,ids[k]).setShortLabel(names[k]).setIcon(android.graphics.drawable.Icon.createWithResource(this,getApplicationInfo().icon)).setIntent(new Intent(this,Camp.class).setAction(ids[k])).build());
+   getSystemService(android.content.pm.ShortcutManager.class).setDynamicShortcuts(actions);
+  }catch(Exception ignored){}
+  getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+  web=new WebView(this);setContentView(web);web.setBackgroundColor(0xff11142a);
+  if(Build.VERSION.SDK_INT>=35)getWindow().getDecorView().setOnApplyWindowInsetsListener((v,insets)->{
+   android.graphics.Insets t=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
+   v.setPadding(t.left,t.top,t.right,t.bottom);return WindowInsets.CONSUMED;});
+  WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);
+  s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+  web.setWebViewClient(new WebViewClient(){
+   public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){return !r.getUrl().toString().startsWith(ORIGIN+"index.html");}
+   public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){
+    Uri u=r.getUrl();if(!u.toString().startsWith(ORIGIN))return null;
+    String name=u.getLastPathSegment();
+    if(name!=null&&name.matches("[a-z0-9._-]+")&&!name.contains(".."))try{
+     return new WebResourceResponse(name.endsWith(".js")?"application/javascript":name.endsWith(".png")?"image/png":"text/html","UTF-8",getAssets().open(name));
+    }catch(IOException ignored){}
+    return new WebResourceResponse("text/plain","UTF-8",404,"Missing",null,new ByteArrayInputStream(new byte[0]));
+   }
+  });
+  web.setWebChromeClient(new WebChromeClient(){
+   public boolean onShowFileChooser(WebView w,ValueCallback<Uri[]> cb,FileChooserParams p){
+    if(choose!=null)choose.onReceiveValue(null);choose=cb;
+    String type=Arrays.asList(p.getAcceptTypes()).contains("image/*")?"image/*":"*/*";
+    try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type),10);}catch(Exception ex){choose=null;cb.onReceiveValue(null);}return true;}
+  });
+  web.addJavascriptInterface(new Bridge(),"CampAndroid");
+  web.loadUrl(ORIGIN+"index.html"+route(getIntent().getAction()));
+ }
+ public void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);if(!route(i.getAction()).isEmpty())event("route",route(i.getAction()));}
+ void event(String type,String value){
+  runOnUiThread(()->{try{
+   JSONObject msg=new JSONObject().put("type",type).put(type.equals("response")?"body":"text",value);
+   if(type.equals("permissions"))msg.put("usage",Grove.allowed(this)).put("notify",getSystemService(NotificationManager.class).areNotificationsEnabled()).put("exact",Bell.precise(this));
+   if(web!=null)web.evaluateJavascript("window.campEvent && window.campEvent("+msg.toString()+")",null);
+  }catch(Exception ignored){}});
+ }
+ void permissions(){event("permissions","");}
+ protected void onResume(){super.onResume();permissions();try{Bell.restore(this);}catch(Exception ignored){}}
+ public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);permissions();}
+ protected void onActivityResult(int r,int code,Intent i){
+  super.onActivityResult(r,code,i);Uri url=code==RESULT_OK&&i!=null?i.getData():null;
+  if(r==10&&choose!=null){choose.onReceiveValue(url==null?null:new Uri[]{url});choose=null;}
+  if(r==20){String data=export;export=null;if(url!=null&&data!=null)new Thread(()->{
+    try(OutputStream s=getContentResolver().openOutputStream(url,"wt")){s.write(data.getBytes(StandardCharsets.UTF_8));event("feedback","Backup saved");}
+    catch(Exception ex){event("feedback","Could not save backup");}
+  }).start();}
+ }
+ public void onBackPressed(){if(web.canGoBack())web.goBack();else moveTaskToBack(true);}
+ public void onDestroy(){stopService(new Intent(this,Grove.class));if(current.get()==this)current.clear();WebView w=web;web=null;if(w!=null)w.destroy();super.onDestroy();}
+ class Bridge{
+  @JavascriptInterface public void post(String raw){
+   try{JSONObject m=new JSONObject(raw);String cmd=m.getString("cmd");
+    if("sync".equals(cmd)){new Thread(()->pair(m)).start();return;}
+    runOnUiThread(()->handle(cmd,m));
+   }catch(Exception ignored){}
+  }}
+ void handle(String cmd,JSONObject m){
+ try{switch(cmd){
+ case "focus-clock":Bell.timer(this,m.optLong("end"),m.optBoolean("rest"));break;
+ case "leaf":Bell.grove(this,m.optBoolean("cheer")?"Your partner sent a leaf.":"Your partner asked for a little encouragement.",324);break;
+ case "usage":startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));break;
+ case "guard":
+  long until=m.optLong("until");
+  Intent guard=new Intent(this,Grove.class);
+  if(until<=System.currentTimeMillis()){stopService(guard);break;}
+  if(!Grove.allowed(this)||!getSystemService(NotificationManager.class).areNotificationsEnabled()){event("guard-stopped",m.optString("session"));break;}
+  try{startForegroundService(guard.putExtra("joint",m.optBoolean("joint")).putExtra("until",until).putExtra("session",m.optString("session")).putExtra("browsers",m.optBoolean("browsers")).putExtra("extra",m.optString("extra")));}catch(Exception ignored){event("guard-stopped",m.optString("session"));event("feedback","Open Together to enable reminders.");}
+  break;
+ case "alarms":Bell.update(this,m.getJSONArray("list"));break;
+ case "status":permissions();break;
+ case "notify":if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
+  requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},2);
+  else startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName()));break;
+ case "exact":if(Build.VERSION.SDK_INT>=31)startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())));else permissions();break;
+ case "test":if(!getSystemService(NotificationManager.class).areNotificationsEnabled()){event("feedback","Enable notifications first");break;}Bell.alert(this,"_test");break;
+ case "chime":android.media.RingtoneManager.getRingtone(this,Settings.System.DEFAULT_NOTIFICATION_URI).play();break;
+ case "link":Uri u=Uri.parse(m.getString("url"));if("https".equals(u.getScheme())||"http".equals(u.getScheme()))startActivity(new Intent(Intent.ACTION_VIEW,u));break;
+ case "backup":export=m.getString("body");startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,"Minehealth.camp"),20);break;
+ }}catch(Exception e){event("feedback","Action unavailable. Check phone settings.");}
+ }
+ void pair(JSONObject m){
+ try(Socket s=new Socket()){
+  String ip=m.getString("ip"),route=m.getString("route"),body=m.getString("body");
+  if(!ip.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}")||!route.matches("[a-f0-9]{12}")||!body.matches("MH2\\.[a-zA-Z0-9+/=.]+")||body.length()>12582912)throw new IOException();
+  InetAddress address=InetAddress.getByName(ip);if(!address.isSiteLocalAddress()||!(address instanceof Inet4Address))throw new IOException();
+  s.connect(new InetSocketAddress(address,48763),3500);s.setSoTimeout(6000);
+  OutputStream out=s.getOutputStream();
+  out.write(("POST /pair/"+route+" HTTP/1.1\r\nHost: "+ip+":48763\r\nContent-Length: "+body.length()+"\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+  out.write(body.getBytes(StandardCharsets.US_ASCII));out.flush();
+  BufferedReader rd=new BufferedReader(new InputStreamReader(s.getInputStream(),StandardCharsets.US_ASCII));
+  if(!"HTTP/1.1 200 OK".equals(rd.readLine()))throw new IOException();
+  String line;int len=0;while(!(line=rd.readLine()).isEmpty())if(line.startsWith("Content-Length: "))len=Integer.parseInt(line.substring(16));
+  if(len<40||len>12582912)throw new IOException();char[] data=new char[len];int pos=0;while(pos<len){int n=rd.read(data,pos,len-pos);if(n<1)throw new IOException();pos+=n;}
+  event("response",new String(data));
+ }catch(Exception e){event("response","");}
+ }
+}
