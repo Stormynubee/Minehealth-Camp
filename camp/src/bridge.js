@@ -148,6 +148,7 @@ export function startBridge(){
  place();const data=JSON.stringify(alarms().map(a=>({id:a.id,time:a.time,kind:a.kind||'alarm'})))
  if(data!==prior){send('alarms',{list:JSON.parse(data)});prior=data}}
  onNative(async v=>{
+ if(v.type==='duo-poll'&&document.hidden&&win&&!busy&&['paired','cloud'].includes(prefs().mode))sync()
  if(v.type==='host'&&(state.ip!==v.ip||!v.ip))report({ip:v.ip,text:v.ip?'PC listening':'Check private Wi-Fi',ok:!!v.ip})
  if(v.type==='permissions')report({exact:v.exact,notify:v.notify,usage:v.usage})
  if(v.type==='incoming'&&prefs().mode==='host'){

@@ -95,7 +95,7 @@ export function GuardPanel({d,solo=false}){
  {phone&&!s.usage&&<button onClick={()=>send('usage')}>Open usage access</button>}
  <button className="switch" disabled={!watch&&phone&&(!s.usage||!s.notify)} aria-pressed={watch} onClick={()=>update({id:watch?'':f.id,share:false})}><i/>Miso reminders on this {phone?'phone':'PC'}</button>
  <small>Only for this session. After 30 seconds in a selected app, Miso nudges you. Checks stay on this device.</small>
- {watch&&!solo&&<><button className="switch" aria-pressed={pref.share} onClick={()=>update({share:!pref.share})}><i/>Notify my partner this session</button>
+ {watch&&!solo&&<><button className="switch" aria-pressed={pref.share} onClick={()=>update({share:!pref.share})}><i/>Notify my teammate this session</button>
  <small>Send a distraction signal at most every five minutes. No app name, title or URL is sent.</small></>}
  </div>
 }
@@ -149,7 +149,7 @@ export function ForestDriver(){
  return <aside className="forestToast" role="status" key={flash.id}>
  <Sparkles count={14}/><div className="miniMiso"><i className="sprite" style={{backgroundImage:'url(cat'+get('config/coat',0)+'.png)'}}/><Item name={cheer?'heart':'sprout'} size={23}/></div>
  <div><strong>{local?'Your tree is waiting':cheer?'A leaf for you':'A little boost?'}</strong>
- <small>{local?'Take a breath. Pick up where you left off.':cheer?'Your partner is cheering you on.':'Your partner got distracted.'}</small>
+ <small>{local?'Take a breath. Pick up where you left off.':cheer?'Your teammate is cheering you on.':'Your teammate got distracted.'}</small>
  {!local&&!cheer&&<button className="textbtn" onClick={()=>{pulse(d,'leaf');show(null);toast('Leaf sent')}}>Send a leaf <Leaf size={14}/></button>}</div>
  <button className="flat" aria-label="Dismiss nudge" onClick={()=>show(null)}><X size={16}/></button></aside>
 }

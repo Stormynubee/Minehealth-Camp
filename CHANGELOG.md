@@ -1,5 +1,12 @@
 # Camp release history
 
+## 3.7.0 | Board practice
+
+- Added 158 editable questions, timed starts, mistake reviews and four daily cat bosses.
+- Added optional Android Shorts guard, desktop browser filter and four offline sound loops.
+- Updated the Android icon, Morse notes and study room. See [downloads and pairing](README.md#download-minehealth-camp).
+- Windows builds are unsigned. Physical Android blocking, Edge and live two-PC pairing still need testing.
+
 ## 3.6.3 | Camp and Miso release candidate
 
 - Added [Windows and Android downloads](README.md#download-minehealth-camp), checksums, installation instructions and pairing steps. The community Android package has its own application ID.

@@ -1,0 +1,224 @@
+[
+ {
+  "id": "physics-12-electrostatics",
+  "subject": "physics",
+  "class": "12",
+  "chapter": "Electric Charges and Fields"
+ },
+ {
+  "id": "physics-12-potential",
+  "subject": "physics",
+  "class": "12",
+  "chapter": "Electrostatic Potential and Capacitance"
+ },
+ {
+  "id": "physics-12-current-electricity",
+  "subject": "physics",
+  "class": "12",
+  "chapter": "Current Electricity"
+ },
+ {
+  "id": "physics-12-moving-charges-and-magnetism",
+  "subject": "physics",
+  "class": "12",
+  "chapter": "Moving Charges & Magnetism"
+ },
+ {
+  "id": "physics-12-magnetism-and-matter",
+  "subject": "physics",
+  "class": "12",
+  "chapter": "Magnetism and Matter"
+ },
+ {
+  "id": "physics-12-electromagnetic-induction",
+  "subject": "physics",
+  "class": "12",
+  "chapter": "Electromagnetic Induction"
+ },
+ {
+  "id": "physics-12-alternating-current",
+  "subject": "physics",
+  "class": "12",
+  "chapter": "Alternating Current"
+ },
+ {
+  "id": "physics-12-electromagnetic-waves",
+  "subject": "physics",
+  "class": "12",
+  "chapter": "Electromagnetic Waves"
+ },
+ {
+  "id": "physics-12-ray-optics",
+  "subject": "physics",
+  "class": "12",
+  "chapter": "Ray Optics"
+ },
+ {
+  "id": "physics-12-wave-optics",
+  "subject": "physics",
+  "class": "12",
+  "chapter": "Wave Optics"
+ },
+ {
+  "id": "physics-12-dual-nature-of-radiation-and-matter",
+  "subject": "physics",
+  "class": "12",
+  "chapter": "Dual Nature of Radiation & Matter"
+ },
+ {
+  "id": "physics-12-atoms-and-nuclei",
+  "subject": "physics",
+  "class": "12",
+  "chapter": "Atoms"
+ },
+ {
+  "id": "physics-12-nuclei",
+  "subject": "physics",
+  "class": "12",
+  "chapter": "Nuclei"
+ },
+ {
+  "id": "physics-12-semiconductor-electronics",
+  "subject": "physics",
+  "class": "12",
+  "chapter": "Semiconductor Electronics"
+ },
+ {
+  "id": "chemistry-12-solutions",
+  "subject": "chemistry",
+  "class": "12",
+  "chapter": "Solutions"
+ },
+ {
+  "id": "chemistry-12-electrochemistry",
+  "subject": "chemistry",
+  "class": "12",
+  "chapter": "Electrochemistry"
+ },
+ {
+  "id": "chemistry-12-chemical-kinetics",
+  "subject": "chemistry",
+  "class": "12",
+  "chapter": "Chemical Kinetics"
+ },
+ {
+  "id": "chemistry-12-the-d-and-f-block-elements",
+  "subject": "chemistry",
+  "class": "12",
+  "chapter": "The d and f-Block Elements"
+ },
+ {
+  "id": "chemistry-12-coordination-compounds",
+  "subject": "chemistry",
+  "class": "12",
+  "chapter": "Coordination Compounds"
+ },
+ {
+  "id": "chemistry-12-haloalkanes-and-haloarenes",
+  "subject": "chemistry",
+  "class": "12",
+  "chapter": "Haloalkanes and Haloarenes"
+ },
+ {
+  "id": "chemistry-12-alcohols-phenols-and-ethers",
+  "subject": "chemistry",
+  "class": "12",
+  "chapter": "Alcohols, Phenols and Ethers"
+ },
+ {
+  "id": "chemistry-12-aldehydes-ketones-and-carboxylic-acids",
+  "subject": "chemistry",
+  "class": "12",
+  "chapter": "Aldehydes, Ketones & Carboxylic Acids"
+ },
+ {
+  "id": "chemistry-12-amines",
+  "subject": "chemistry",
+  "class": "12",
+  "chapter": "Amines"
+ },
+ {
+  "id": "chemistry-12-biomolecules",
+  "subject": "chemistry",
+  "class": "12",
+  "chapter": "Biomolecules"
+ },
+ {
+  "id": "maths-12-relations-and-functions",
+  "subject": "maths",
+  "class": "12",
+  "chapter": "Relations and Functions"
+ },
+ {
+  "id": "maths-12-inverse-trigonometric-functions",
+  "subject": "maths",
+  "class": "12",
+  "chapter": "Inverse Trigonometric Functions"
+ },
+ {
+  "id": "maths-12-matrices",
+  "subject": "maths",
+  "class": "12",
+  "chapter": "Matrices"
+ },
+ {
+  "id": "maths-12-determinants",
+  "subject": "maths",
+  "class": "12",
+  "chapter": "Determinants"
+ },
+ {
+  "id": "maths-12-continuity-and-differentiability",
+  "subject": "maths",
+  "class": "12",
+  "chapter": "Continuity & Differentiability"
+ },
+ {
+  "id": "maths-12-application-of-derivatives",
+  "subject": "maths",
+  "class": "12",
+  "chapter": "Application of Derivatives"
+ },
+ {
+  "id": "maths-12-integrals",
+  "subject": "maths",
+  "class": "12",
+  "chapter": "Integrals"
+ },
+ {
+  "id": "maths-12-application-of-integrals",
+  "subject": "maths",
+  "class": "12",
+  "chapter": "Application of Integrals"
+ },
+ {
+  "id": "maths-12-differential-equations",
+  "subject": "maths",
+  "class": "12",
+  "chapter": "Differential Equations"
+ },
+ {
+  "id": "maths-12-vector-algebra",
+  "subject": "maths",
+  "class": "12",
+  "chapter": "Vector Algebra"
+ },
+ {
+  "id": "maths-12-3d-geometry",
+  "subject": "maths",
+  "class": "12",
+  "chapter": "3D Geometry"
+ },
+ {
+  "id": "maths-12-linear-programming",
+  "subject": "maths",
+  "class": "12",
+  "chapter": "Linear Programming"
+ },
+ {
+  "id": "maths-12-probability",
+  "subject": "maths",
+  "class": "12",
+  "chapter": "Probability"
+ }
+]

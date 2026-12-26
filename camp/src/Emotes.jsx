@@ -84,7 +84,7 @@ export function EmoteDesk({d,quiet}){
  return <>
   {arrival&&d.paired&&!quiet&&!d.muted&&<aside className="stampArrival" role="status">
    <Miso key={arrival.id} e={emoteFor(arrival.emote)} coat={arrival.coat}/>
-   <div><small>From your partner</small><strong>{emoteFor(arrival.emote).caption}</strong>
+   <div><small>From your teammate</small><strong>{emoteFor(arrival.emote).caption}</strong>
     <button className="textbtn" onClick={()=>{openEmotes(arrival.emote);setArrival(null)}}>Reply with an emote</button></div>
    <button className="flat" aria-label="Dismiss emote" onClick={()=>setArrival(null)}><X size={16}/></button>
   </aside>}
@@ -101,7 +101,7 @@ export function EmoteDesk({d,quiet}){
      </button>)}
     </div>
     <footer>
-     <small>{!d.paired?'Pair in Together to send emotes.':!d.online?'Offline. Emotes will wait for a connection.':quiet?'Quiet focus is on. Your partner can see this after the round.':'Only your partner can see what you send.'}</small>
+     <small>{!d.paired?'Pair in Together to send emotes.':!d.online?'Offline. Emotes will wait for a connection.':quiet?'Quiet focus is on. Your teammate can see this after the round.':'Only your teammate can see what you send.'}</small>
      {d.paired?<button className="primary" onClick={sendPick}><Send size={16}/>Send to partner</button>:
       <button className="primary" onClick={()=>{dialog.current.close();location.hash='Together'}}>Open Together</button>}
     </footer>

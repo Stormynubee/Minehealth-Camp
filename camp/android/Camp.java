@@ -15,18 +15,18 @@ public final class Camp extends Activity{
  static final String ORIGIN="https://camp.minehealth.invalid/";
  static java.lang.ref.WeakReference<Camp> current=new java.lang.ref.WeakReference<>(null);
  static void signal(String key,String session){Camp c=current.get();if(c!=null)c.event(key,session);}
- String route(String a){return "alarm".equals(a)?"#Alarms":"focus".equals(a)?"#Focus":"forest".equals(a)?"#Together":"daily".equals(a)?"#Camp":"";}
+ String route(String a){return "boards".equals(a)?"#Boards":"alarm".equals(a)?"#Alarms":"focus".equals(a)?"#Focus":"forest".equals(a)?"#Together":"daily".equals(a)?"#Camp":"";}
  WebView web; ValueCallback<Uri[]> choose;String export;
  public void onCreate(Bundle b){
   super.onCreate(b);current=new java.lang.ref.WeakReference<>(this);
   getWindow().setStatusBarColor(0xff121729);getWindow().setNavigationBarColor(0xff121729);
   try{
    java.util.List<android.content.pm.ShortcutInfo> actions=new ArrayList<>();
-   String[] names={"Focus timer","Alarms","Together"},ids={"focus","alarm","forest"};
+   String[] names={"Board question","Focus timer","Alarms"},ids={"boards","focus","alarm"};
    for(int k=0;k<3;k++)actions.add(new android.content.pm.ShortcutInfo.Builder(this,ids[k]).setShortLabel(names[k]).setIcon(android.graphics.drawable.Icon.createWithResource(this,getApplicationInfo().icon)).setIntent(new Intent(this,Camp.class).setAction(ids[k])).build());
    getSystemService(android.content.pm.ShortcutManager.class).setDynamicShortcuts(actions);
   }catch(Exception ignored){}
-  getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+  if(Build.VERSION.SDK_INT>=33)setRecentsScreenshotEnabled(false);
   web=new WebView(this);setContentView(web);web.setBackgroundColor(0xff11142a);
   if(Build.VERSION.SDK_INT>=35)getWindow().getDecorView().setOnApplyWindowInsetsListener((v,insets)->{
    android.graphics.Insets t=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
@@ -39,6 +39,7 @@ public final class Camp extends Activity{
     Uri u=r.getUrl();if(!u.toString().startsWith(ORIGIN))return null;
     String name=u.getLastPathSegment();
     if(name!=null&&name.matches("[a-z0-9._-]+")&&!name.contains(".."))try{
+     if(name.endsWith(".ogg"))return new WebResourceResponse("audio/ogg",null,getAssets().open(name));
      return new WebResourceResponse(name.endsWith(".js")?"application/javascript":name.endsWith(".png")?"image/png":"text/html","UTF-8",getAssets().open(name));
     }catch(IOException ignored){}
     return new WebResourceResponse("text/plain","UTF-8",404,"Missing",null,new ByteArrayInputStream(new byte[0]));
@@ -85,6 +86,9 @@ public final class Camp extends Activity{
  try{switch(cmd){
  case "focus-clock":Bell.timer(this,m.optLong("end"),m.optBoolean("rest"));break;
  case "leaf":Bell.grove(this,m.optBoolean("cheer")?"Your partner sent a leaf.":"Your partner asked for a little encouragement.",324);break;
+ case "board-status":event("board-state",ShortsGuard.state(this).toString());break;
+ case "board-config":ShortsGuard.configure(this,m);event("board-state",ShortsGuard.state(this).toString());break;
+ case "board-access":startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));break;
  case "usage":startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));break;
  case "guard":
   long until=m.optLong("until");

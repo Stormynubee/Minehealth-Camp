@@ -1,0 +1,9 @@
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+ android:description="@string/guard_description"
+ android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewScrolled|typeViewSelected"
+ android:packageNames="com.google.android.youtube,com.android.chrome,com.brave.browser,org.mozilla.firefox,com.microsoft.emmx,com.sec.android.app.sbrowser,com.instagram.android,com.reddit.frontpage,com.snapchat.android,com.zhiliaoapp.musically,com.ss.android.ugc.trill"
+ android:accessibilityFeedbackType="feedbackGeneric"
+ android:accessibilityFlags="flagReportViewIds"
+ android:notificationTimeout="70"
+ android:canRetrieveWindowContent="true"
+ android:isAccessibilityTool="false"/>

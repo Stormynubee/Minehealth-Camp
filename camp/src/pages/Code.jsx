@@ -45,7 +45,7 @@ export default function Code() {
   const pastRobo   = roboTasks.filter((t) => t.completed || t.status === "archived" || t.status === "completed");
 
   const IDEAS = [
-    "Build a Chrome extension for JEE flashcards",
+    "Build a Chrome extension for board flashcards",
     "ESP32 line-follower with PID control",
     "Port your notes to a Python CLI",
     "Build a 4-DOF robotic arm with servos",

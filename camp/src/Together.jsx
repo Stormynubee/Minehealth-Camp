@@ -50,7 +50,7 @@ export function TogetherLink(){
  useTick()
  const offer=currentRound(d)==='offer'&&d.focus.by!==d.side
  const alert=d.unread&&!d.muted&&currentRound(d)!=='active'
- return <a className="duoLink" aria-current={location.hash==='#Together'?'page':undefined} href="#Together" aria-label={alert?'Together, unread message':offer?'Together, focus invitation':'Together'} title={offer?'Partner invited you to focus':'Together'}><Item name="lotus" size={23}/><span>Together</span>{alert?<i/>:offer?<i className="focusDot"/>:null}</a>
+ return <a className="duoLink" aria-current={location.hash==='#Together'?'page':undefined} href="#Together" aria-label={alert?'Study room, unread note':offer?'Study room, invitation':'Study room'} title={offer?'Study invitation':'Study room'}><Item name="gem" size={23}/><span>Room</span>{alert?<i/>:offer?<i className="focusDot"/>:null}</a>
 }
 export function DuoDriver(){
  const d=useDuo()
@@ -74,8 +74,8 @@ function Leave({pending=false}){
 function Cover({paired=false}){
  return <div className={'duoCover '+(paired?'paired':'')}>
   <img src="panorama.png" alt=""/><div className="duoShade"/>
-  <div className="duoIntro"><small><Item name="heart" size={20}/>TOGETHER</small>
-  <h1>{paired?'Our camp':'A camp for two'}</h1>
+  <div className="duoIntro"><small><Item name="book" size={20}/>STUDY ROOM</small>
+  <h1>{paired?'Shared desk':'Study together'}</h1>
   {!paired&&<p>Make a list together, send Morse notes and settle into the same focus session.</p>}</div>
   <div className="duoPets" aria-hidden="true"><i className="sprite" style={{backgroundImage:'url(cat0.png)'}}/><i className="sprite" style={{backgroundImage:'url(cat4.png)'}}/></div>
  </div>
@@ -84,7 +84,7 @@ function PhoneJoin({d}){
  const [code,set]=useState(''),[busy,wait]=useState(false)
  return <><Cover/><section className="panel linkMobile">
  <header><Item name="gem"/><h2>Bring your room along</h2></header>
- <p>On your PC, connect your partner first. In Together, open My phone and create a phone code. It lasts 10 minutes.</p>
+ <p>On your PC, connect your teammate first. In Room, open My phone and create a phone code. It lasts 10 minutes.</p>
  <form className="stack" onSubmit={async e=>{
   e.preventDefault();wait(true)
   try{await claimPhone(code);set('')}catch(e){toast.error(e.message)}finally{wait(false)}
@@ -123,20 +123,20 @@ function Pair({d}){
  return <><Cover/><div className="cols pairCols">
  {!cloud.guestOnly?<section className="panel"><header><Item name="house"/><h2>{d.login?'Your invite':'Start a room'}</h2></header>
  {!d.configured?<p>The room server is not configured for this build.</p>:d.login?<>{expired?<p>Invite expired. Create a fresh one.</p>:<>
- <p>Send this once to your partner through a private channel. Expires in {stamp(Date.parse(d.expires)-Date.now())}.</p>
+ <p>Send this once to your teammate through a private channel. Expires in {stamp(Date.parse(d.expires)-Date.now())}.</p>
  <code className="invite">{display}</code><button className="primary" onClick={run(async()=>{await navigator.clipboard.writeText(display);toast('Invite copied')})}><Copy size={17}/>Copy invite</button></>}
- <div className="row"><small>{d.text}</small><Leave pending/></div></>:<><p>On the host PC, create a one-time invitation for your partner. Only shared tasks, Morse notes and the focus timer belong in this room.</p>
+ <div className="row"><small>{d.text}</small><Leave pending/></div></>:<><p>On the host PC, create a one-time invitation for your teammate. Only shared tasks, Morse notes and the focus timer belong in this room.</p>
  <button className="primary" disabled={busy} onClick={()=>call(true)}><Plus size={17}/>Create invite</button></>}
  {expired&&<button onClick={()=>call(true)} disabled={busy}>Create new invite</button>}
- </section>:<section className="panel"><header><Item name="gem"/><h2>Join your partner</h2></header>
+ </section>:<section className="panel"><header><Item name="gem"/><h2>Join your teammate</h2></header>
  <p>Use the DUO invitation. Keep your personal device sync code private.</p>
  <form className="stack" onSubmit={e=>{e.preventDefault();call(false)}}>
- <input autoComplete="off" disabled={busy||d.login} value={code} onChange={e=>set(e.target.value)} aria-label="Partner invitation" placeholder="DUO-…" maxLength={56}/>
+ <input autoComplete="off" disabled={busy||d.login} value={code} onChange={e=>set(e.target.value)} aria-label="Team invitation" placeholder="DUO-…" maxLength={56}/>
  <button className="primary" disabled={busy||d.login||!d.configured||!/^duo-/i.test(code.trim())}>Join room <ArrowRight size={17}/></button></form>
  {!d.login&&d.text&&<p>{d.text}</p>}</section>}
  <section className="panel duoGuide"><header><Item name="book"/><h2>Inside the room</h2></header>
  <div><Item name="quest"/><span><b>Shared quests</b>Make a list and check things off together.</span></div>
- <div><Item name="heart"/><span><b>Morse notes</b>Type normally. Tap a message to decode it.</span></div>
+ <div><Item name="book"/><span><b>Morse notes</b>Type normally. Tap a message to decode it.</span></div>
  <div><Item name="focus"/><span><b>Quiet focus</b>Join the same timer and pause message alerts.</span></div></section></div>
  <p className="privacyLine">Both people can read and change the room. Your journals, personal quests, health logs and app activity stay separate.</p></>
 }
@@ -150,7 +150,7 @@ function Tasks({d}){
  <button aria-label="Add shared task" disabled={!draft.trim()||d.tasks.length>=100} className="primary"><Plus size={19}/></button></form>
  <div className="scroll">{d.tasks.map(t=><div className="line" key={t.id}>
  <button className={'tick '+(t.done?'done':'')} aria-pressed={t.done} aria-label={'Check '+t.title} onClick={()=>edit('check',{id:t.id,done:!t.done})}>{t.done&&<Check size={16}/>}</button>
- <div className="grow"><span className={t.done?'crossed':''}>{t.title}</span><small>{t.by===d.side?'You':'Partner'}</small></div>
+ <div className="grow"><span className={t.done?'crossed':''}>{t.title}</span><small>{t.by===d.side?'You':'Teammate'}</small></div>
  <button aria-label={'Remove '+t.title} className="flat" onClick={()=>{if(confirm('Remove this shared task from both PCs?'))edit('remove',t.id)}}><Trash2 size={16}/></button>
  </div>)}</div>{!d.tasks.length&&<p className="empty">Add the first task. Either of you can tick it off.</p>}
  </section>
@@ -164,9 +164,9 @@ function Round({d}){
  <header><Item name="focus"/><h2>Focus together</h2></header>
  {(phase==='active'||phase==='rest')&&<Grove mini running kind={get('config/seed',0)} progress={1-Math.max(0,t.end-Date.now())/(t.minutes*60000)} rest={phase==='rest'}/>}
  {!phase?<><div className="row lengths">{[25,45,60,90].map(m=><button key={m} className={mins===m?'chosen':''} onClick={()=>choose(m)}>{m}m</button>)}</div>
- <p>Starts when your partner joins. Includes a 20-minute break.</p>
+ <p>Starts when your teammate joins. Includes a 20-minute break.</p>
  <button className="primary" onClick={()=>edit('offer',{id:uid(),minutes:mins,by:d.side,time:Date.now()})}>Invite to focus</button></>:phase==='offer'?<>
- <p>{here?'Waiting for your partner':"Your partner invited you"} · {t.minutes} min</p>
+ <p>{here?'Waiting for your teammate':"Your teammate invited you"} · {t.minutes} min</p>
  <div className="row">{!here&&<button className="primary" onClick={()=>edit('join',{id:t.id,by:d.side,time:Date.now()})}>Join focus</button>}
  <button onClick={stop}>{here?'Cancel':'Decline'}</button></div></>:<>
  <small>{phase==='active'?'Quiet focus · message alerts paused':'Rest together'}</small>
@@ -179,8 +179,15 @@ function Round({d}){
 }
 function Bubble({m,mine,pending}){
  const [show,toggle]=useState(false)
+ useEffect(()=>{
+  if(!show)return
+  const cover=()=>toggle(false),timer=setTimeout(cover,20000)
+  document.addEventListener('visibilitychange',cover)
+  window.addEventListener('blur',cover)
+  return()=>{clearTimeout(timer);document.removeEventListener('visibilitychange',cover);window.removeEventListener('blur',cover)}
+ },[show])
  return <article className={mine?'outgoing':'incoming'}>
- <small>{mine?'You':'Partner'} · {new Date(m.time).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</small>
+ <small>{mine?'You':'Teammate'} · {new Date(m.time).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</small>
  {emoteFor(m.emote)?<EmoteCard m={m} mine={mine} pending={pending}/>:<button className={'noteText '+(show?'plain':'')} onClick={()=>toggle(!show)}><span>{show?decode(m.code):m.code}</span><small>{show?'Show Morse':'Decode'}</small></button>}
  </article>
 }
@@ -212,10 +219,10 @@ function Messages({d}){
  <button className="flat" title={d.muted?'Enable Miso alerts':'Mute Miso alerts'} aria-label="Toggle Miso alerts" onClick={()=>preference({muted:!d.muted})}>{d.muted?<BellOff size={19}/>:<Bell size={19}/>}</button>
  <button className="textbtn" onClick={()=>hide(!hidden)}>{hidden?'Show':'Fold'}</button></header>
  {hidden||quiet?<div className="quietLetters"><Item name="moon" size={52}/><p>{quiet?'Notes will be here after focus.':'Notes folded.'}</p></div>:<>
- <div className="letterLog" ref={log}>{d.messages.map(m=><Bubble key={m.id} m={m} mine={m.by===d.side} pending={d.pendingEmotes.includes(m.id)}/>)}{!d.messages.length&&<div className="quietLetters"><Item name="heart" size={48}/><b>.... ..</b><p>That’s HI. Send Morse or pick a Miso emote.</p></div>}</div>
+ <div className="letterLog" ref={log}>{d.messages.map(m=><Bubble key={m.id} m={m} mine={m.by===d.side} pending={d.pendingEmotes.includes(m.id)}/>)}{!d.messages.length&&<div className="quietLetters"><Item name="book" size={48}/><b>.... ..</b><p>That’s HI. Send Morse or pick a Miso emote.</p></div>}</div>
  <form onSubmit={e=>{e.preventDefault();if(text.trim()&&edit('message',text))set('')}}>
- <div className="liveCode">{text?encode(text):'Morse preview'}</div>
- <div className="row"><input aria-label="Message" autoComplete="off" value={text} maxLength={240} placeholder="Write a note…" onChange={e=>set(e.target.value)}/>
+ <div className="liveCode">{text?encode(text):'Text → Morse automatically'}</div>
+ <div className="row"><input aria-label="Message" autoComplete="off" spellCheck={false} autoCorrect="off" value={text} maxLength={240} placeholder="Type normally · sends Morse" onChange={e=>set(e.target.value)}/>
  <button className="primary" disabled={!text.trim()} aria-label="Send Morse note"><Send size={18}/></button></div></form>
  <div className="row footnote"><small>Last 60 notes &amp; emotes</small>
  {d.messages.length>0&&<button className="textbtn" onClick={()=>{if(confirm('Clear the current notes and emotes for both people?'))edit('clear',d.messages.map(m=>m.id))}}>Clear notes</button>}</div></>}

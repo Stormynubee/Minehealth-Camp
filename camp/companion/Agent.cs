@@ -48,7 +48,7 @@ public class Agent {
  static Dictionary<string,object> Request(string route,string auth,string session,object body){
    var q=(HttpWebRequest)WebRequest.Create(Api+route);
    q.Method=body==null?"GET":"POST";q.Accept="application/json";q.AllowAutoRedirect=false;
-   q.Timeout=body==null?10000:45000;q.ReadWriteTimeout=q.Timeout;q.KeepAlive=true;q.UserAgent="Miso/3.6.2";q.ServicePoint.Expect100Continue=false;
+   q.Timeout=body==null?10000:45000;q.ReadWriteTimeout=q.Timeout;q.KeepAlive=true;q.UserAgent="Miso/3.7.0";q.ServicePoint.Expect100Continue=false;
    q.AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate;
    q.Headers[HttpRequestHeader.Authorization]="Bearer "+auth;
    q.Headers["CommandCode-Session-Id"]=session;

@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.minehealth.community" android:versionCode="30603" android:versionName="3.6.3">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.minehealth.community" android:versionCode="30700" android:versionName="3.7.0">
 <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
 <uses-permission android:name="android.permission.INTERNET"/>
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
@@ -9,10 +9,15 @@
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
 <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
 <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
-<application android:label="Minehealth" android:icon="@drawable/block" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.NoActionBar" android:enableOnBackInvokedCallback="false">
+<application android:label="Minehealth" android:icon="@mipmap/launcher" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.NoActionBar" android:enableOnBackInvokedCallback="false">
 <activity android:name="org.minehealth.camp.Camp" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize">
 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
 </activity>
+<service android:name="org.minehealth.camp.ShortsGuard" android:label="Minehealth · Shorts guard" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true">
+<intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
+<meta-data android:name="android.accessibilityservice" android:resource="@xml/shorts_service"/>
+</service>
+
 <service android:name="org.minehealth.camp.Grove" android:exported="false" android:stopWithTask="true" android:foregroundServiceType="specialUse">
 <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="A user-started timed study session checks selected foreground apps locally for distraction reminders. Stops on request or timer expiry."/>
 </service>

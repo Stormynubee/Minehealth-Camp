@@ -16,7 +16,7 @@ try{state=JSON.parse(localStorage.getItem(key))||blank()}catch{}
 if(!!state.mobile!==phone&&state.auth)state=blank()
 let active=false,timer,info={text:state.auth?'Connecting…':'',online:false}
 let view
-const errorText={denied:'Invite unavailable. Check the code or ask for a fresh invitation.',paired:'A partner is already connected.',size:'Room is full. Clear old messages before sending more.',conflict:'Room changed. Refresh and try again.',unpaired:'The room is no longer paired.'}
+const errorText={denied:'Invite unavailable. Check the code or ask for a fresh invitation.',paired:'A teammate is already connected.',size:'Room is full. Clear old messages before sending more.',conflict:'Room changed. Refresh and try again.',unpaired:'The room is no longer paired.'}
 function apply(base,op){
  const d={...base}
  const x=op.value
@@ -132,7 +132,7 @@ export async function connect(code,create=false){
   if(res.body)session.data=await readData(res.body,secret)
   save({...session,rev:res.rev,paired:res.paired,expires:res.expires})
   localStorage.removeItem(key+'.retry')
-  status(res.paired?'Connected':'Waiting for partner',true)
+  status(res.paired?'Connected':'Waiting for teammate',true)
  }catch(e){if(!create&&e.message==='denied')localStorage.removeItem(key+'.retry');throw Error(explain(e))}finally{active=false}
 }
 export async function disconnect(){
@@ -178,7 +178,7 @@ export async function syncRoom(){
    save({...state,rev:w.rev,data,queue:state.queue.slice(count)})
    if(state.queue.length)schedule()
   }
-  status(r.paired?'Connected':'Waiting for partner',true)
+  status(r.paired?'Connected':'Waiting for teammate',true)
  }catch(e){
   if(e.message==='conflict'){status('Merging changes…');schedule()}
   else if(e.message==='denied'){save(blank());status('The room was closed.')}
@@ -195,7 +195,7 @@ function petMail(r){
  const info={paired,online:view.online,quiet,room:paired?petHandle:'',pending:view.pending}
  if(!paired)return info
  if(r.op==='status')return info
- if(r.room!==petHandle)return {...info,error:'Room changed. Check your partner before sending.'}
+ if(r.room!==petHandle)return {...info,error:'Room changed. Check your teammate before sending.'}
  if(r.op==='emote'){
   change('emote',{id:r.value,coat:r.coat})
   return {...info,accepted:true,pending:view.pending}

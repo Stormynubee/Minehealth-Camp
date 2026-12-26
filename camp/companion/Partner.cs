@@ -23,10 +23,10 @@ public partial class Cat {
   public Letter[] notes;
  }
  static readonly string[] stamps={"play","read","nap","chat","boop","hug","zoom","crown","dance","peek","cheer","kiss","spin","water","sun","grow"};
- static readonly string[] names={"Play","Read","Nap","Chat","Boop","Bear hug","Zoomies","Royalty","Disco","Peekaboo","On fire","Mwah","Tornado","Sip sip","Rise up","High five"};
+ static readonly string[] names={"Play","Read","Nap","Chat","Boop","Solid work","Zoomies","Royalty","Disco","Peekaboo","On fire","GG","Tornado","Sip sip","Rise up","High five"};
  static readonly int[] poses={5,1,3,6,4,4,5,0,6,2,4,4,5,0,6,4};
- static readonly string[] signs={"\u2666","\u270E","\u263E","\u2709","\u2605","\u2665","\u27A4","\u265B","\u266B","\u25C9","\u26A1","\u2764","\u2736","\u2602","\u2600","\u2726"};
- static readonly string[] captions={"Playtime?","Study buddies?","Tiny nap time","Psst, got a minute?","Boop! Got your nose.","A big hug for you","Catch me if you can!","All hail the study champ!","Dance break!","I see you!","You are on fire!","A kiss for you!","Wheeeee!","Water break together?","Good morning, sunshine!","Paw five! We did it!"};
+ static readonly string[] signs={"\u2666","\u270E","\u263E","\u2709","\u2605","\u2726","\u27A4","\u265B","\u266B","\u25C9","\u26A1","\u25C6","\u2736","\u2602","\u2600","\u2726"};
+ static readonly string[] captions={"Playtime?","Study buddies?","Tiny nap time","Psst, got a minute?","Boop! Got your nose.","Solid work today!","Catch me if you can!","All hail the study champ!","Dance break!","I see you!","You are on fire!","GG, next round?","Wheeeee!","Water break together?","Morning, team!","Paw five! We did it!"};
  int choice,mailPage;
  string roomHandle="",listKey="",unread="",openedId="",draftRoom="",noteDraft="";
  bool fetching,posting,canPost;
@@ -118,12 +118,12 @@ public partial class Cat {
     Btn("Morse notes",()=>Open(7),notes?Ink:Light,notes?White:Muted),
     Btn("Fold",Hide,Mint,Teal)),Gap(8),mailState=T("Checking your room…",13,Teal,true),Gap(8));
   DockPanel.SetDock(top,Dock.Top);panelBody.Children.Add(top);
-  post=Btn(notes?"Send":"Send to partner",PostLetter,Ink,White,40,14);
+  post=Btn(notes?"Send":"Send to teammate",PostLetter,Ink,White,40,14);
   UIElement bottom=null;
   if(notes){
    compose=Input("",240);
    compose.ToolTip="Write normally. Enter sends a Morse note.";
-   System.Windows.Automation.AutomationProperties.SetName(compose,"Note for partner");
+   System.Windows.Automation.AutomationProperties.SetName(compose,"Team note");
    compose.TextChanged+=delegate{noteDraft=compose.Text;draftRoom=roomHandle;UpdatePost();};
    compose.PreviewKeyDown+=delegate(object obj,KeyEventArgs ev){if(ev.Key==Key.Enter){ev.Handled=true;PostLetter();}};
    compose.IsEnabled=false;
@@ -143,7 +143,7 @@ public partial class Cat {
  UIElement LetterView(Letter m){
   int i=Array.IndexOf(stamps,m.emote);
   var hint=T(i<0?"Decode":"Replay",11,Muted,true);
-  var title=Pair(T((m.mine?"You":"Partner")+(m.pending?" · queued":""),12,Teal,true),hint);
+  var title=Pair(T((m.mine?"You":"Teammate")+(m.pending?" · queued":""),12,Teal,true),hint);
   string code=m.code.Length<=180?m.code:m.code.Substring(0,177)+"…";
   var text=T(code,15,Ink,true);
   UIElement display=text;
@@ -179,17 +179,17 @@ public partial class Cat {
   try{
    string reply=await Task.Run(()=>PartnerPipe.Call(PartnerPipe.Name,request));
    return Store.Json().Deserialize<Mailbox>(reply)??new Mailbox{error="Check your Minehealth version."};
-  }catch{return new Mailbox{error="Open Minehealth 3.6.2 and enter camp. It can stay in the tray."};}
+  }catch{return new Mailbox{error="Open Minehealth 3.7.0 and enter camp. It can stay in the tray."};}
   finally{channel.Release();}
  }
  void SetMailbox(Mailbox box){
   if(roomHandle!=box.room){ConcealNote();listKey="";}
   roomHandle=box.room;
   canPost=box.error==""&&box.paired&&roomHandle!=""&&!(page==7&&box.quiet);
-  mailState.Text=box.error!=""?box.error:!box.paired?"Pair once in Minehealth → Together. You can preview emotes here.":
-    box.quiet?(page==7?"Notes are folded during shared focus.":"Your partner will see this after shared focus."):
+  mailState.Text=box.error!=""?box.error:!box.paired?"Pair once in Minehealth → Room. You can preview emotes here.":
+    box.quiet?(page==7?"Notes are folded during shared focus.":"Your teammate will see this after shared focus."):
     !box.online?"Offline · sends will wait for reconnect":box.pending>0?"Connected · "+box.pending+" queued":
-    page==7?"Partner only · last 60 notes and emotes":"Connected · only your partner will see what you send.";
+    page==7?"Team only · last 60 notes and emotes":"Connected · only your teammate will see what you send.";
   if(page==7){
    compose.IsEnabled=canPost&&!posting;
    if(draftRoom!=roomHandle&&roomHandle!=""){noteDraft="";draftRoom=roomHandle;}

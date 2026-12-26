@@ -7,12 +7,13 @@ import {useTick,remaining,stamp} from './components/Pomodoro'
 import Item from './Items'
 
 const links=[
+ ['Boards','Board practice','Questions, corrections and Shorts guard','crown'],
  ['Tasks','To-do list','Personal tasks and priority','quest'],
  ['Rest','Quiet time','NSDR, yoga nidra, meditation','moon'],
  ['Profile','Profile and goals','Login and Command Code sharing','star'],
  ['Focus','Focus timer','25 / 45 / 60 / 90 min','focus'],
  ['Focus/schedule','Study schedule','Timetable, KEEP and + blocks','book'],
- ['Together','Together','Morse notes and shared quests','lotus'],
+ ['Together','Study room','Morse notes and shared quests','lotus'],
  ['Alarms','Alarms','Daily reminders and water breaks','clock'],
  ['Miso',"Miso’s den",'Travel and coats','heart'],
  ['Health','Health','Habits and check-ins','sprout'],

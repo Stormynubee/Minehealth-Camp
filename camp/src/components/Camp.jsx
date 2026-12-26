@@ -66,6 +66,7 @@ export function Habits({edit=false}){
  return <Card name="Daily habits" icon={HeartPulse} action={!edit?<a href="#Health">Manage →</a>:null}>{edit&&<Water/>}
  {list.map(([id,n])=><div key={id} className="line"><Tick done={checked(id)} label={n} on={async()=>{await tick(id);if(checked(id))celebrate("Habit checked",10)}}/><Item name={({walk:'boot',meditation:'lotus',sunlight:'sun',tidy:'book'})[id]||'star'} size={24}/><span className={'grow '+(checked(id)?'crossed':'')}>{n}</span>{edit?<button aria-label="Archive habit" className="flat" onClick={()=>{if(confirm('Archive this habit?'))put('config/habits',list.filter(h=>h[0]!==id))}}><Trash2 size={16}/></button>:<small className="gain">{checked(id)?'Done':'+10 XP'}</small>}</div>)}
  {edit&&<form className="row" onSubmit={e=>{e.preventDefault();if(name.trim()){put('config/habits',[...list,[uid(),name.trim()]]);set('')}}}><input value={name} maxLength="65" onChange={e=>set(e.target.value)} placeholder="New habit"/><button>Add</button></form>}</Card>}
+import {BoardLink} from '../Boards'
 export function Home(){
  useTick()
  let d=plan.find(d=>d.date===day()),now=new Date(Date.now()+19800000),n=now.getUTCHours()*60+now.getUTCMinutes(),slot=d?.entries.find(x=>x.start<=n&&x.end>n)
@@ -78,7 +79,7 @@ export function Home(){
  {!t?.id&&slot?.ref&&<div className="reference">{slot.ref}</div>}
  <a className="primary" href={!t?.id&&slot?'#Focus/schedule':'#Focus'}>{t?.id?'Return to timer':slot?'Open schedule':'Open focus timer'} <ChevronRight size={17}/></a></Scene>
  <div className="meterrow">{[['focus','Focus today',minToday()+' min','Focus'],['flame','Streak',p.streak+(p.streak===1?' day':' days'),'Awards'],['clock','Next alarm',next?next.time:'Set alarm','Alarms']].map(([icon,label,value,dest])=><a key={label} href={'#'+dest}><Item name={icon} size={40}/><div className="grow"><small>{label}</small><strong>{value}</strong></div><ChevronRight size={17}/></a>)}<Water stat/></div>
- <Shortcuts/><TravelKit><QuestList/><Habits/></TravelKit></>}
+ <BoardLink/><Shortcuts/><TravelKit><QuestList/><Habits/></TravelKit></>}
 export function Schedule(){
  useTick()
  let today=plan.find(x=>x.date===day()),[date,select]=useState(today?.date||plan[0].date),d=plan.find(x=>x.date===date)
@@ -98,7 +99,7 @@ export function Schedule(){
  {d.entries.map(b=><details key={b.id} className={b===active?'activeSlot':''}><summary><small>{fmt(b.start)}–{fmt(b.end)} IST</small><span className={'kind '+(b.keep?'keep':b.kind)}>{b.keep?'KEEP':b.optional?'+':b.kind}</span><span>{b.name}{get('plan/'+b.id)?' ✓':''}</span></summary><p>{b.task} {b.ref}</p>{b.kind==='break'&&<a href="#Rest">Open quiet time →</a>}{b.kind==='study'&&<button onClick={()=>put('plan/'+b.id,!get('plan/'+b.id))}>{get('plan/'+b.id)?'Reopen':'Mark done'}</button>}</details>)}
  <p>Ticks in Minehealth are separate from Focusdesk. Use one optional block for one missed core.</p>
  {d.check?.length===2&&<div className="quiz" key={date}><small>Quick check</small><p>{d.check[0]}</p><details><summary>Reveal answer</summary><p>{d.check[1]}</p></details></div>}</Card>
- <div className="stack"><Card name="Focus timer" icon={Timer}><Pomodoro/></Card><a className="tile respite" href="#Rest"><Item name="moon"/>Quiet time · NSDR, yoga nidra or meditation →</a><Woodland/><a className="tile" href="#Study"><Item name="book"/>JEE chapter tracker →</a><a className="tile" href="#Distractions"><Item name="moon"/>Distraction log →</a></div></div></>}
+ <div className="stack"><Card name="Focus timer" icon={Timer}><Pomodoro/></Card><a className="tile respite" href="#Rest"><Item name="moon"/>Quiet time · NSDR, yoga nidra or meditation →</a><Woodland/><a className="tile" href="#Study"><Item name="book"/>Class XII chapter tracker →</a><a className="tile" href="#Distractions"><Item name="moon"/>Distraction log →</a></div></div></>}
 export function AlarmList({med=false}){
  let [name,set]=useState(''),[value,at]=useState('07:00'),[id,edit]=useState(''),kind=med?'med':'alarm',rows=all(kind).sort((a,b)=>a.time.localeCompare(b.time))
  return <Card name={med?'Medication reminders':'Daily alarms'} icon={AlarmClock}>

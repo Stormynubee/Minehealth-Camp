@@ -97,7 +97,7 @@ export default function Study() {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
       <div className="lg:col-span-8 flex flex-col gap-5">
-        <BlockCard title="JEE Journey" icon={<Atom size={12} color="#000"/>} accent="var(--diamond)">
+        <BlockCard title="Class XII progress" icon={<Atom size={12} color="#000"/>} accent="var(--diamond)">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {subjectProgress.map(s => {
               const Icon = s.meta.icon;
@@ -118,7 +118,7 @@ export default function Study() {
           </div>
         </BlockCard>
 
-        <BlockCard title="JEE Syllabus — Mastery Tracker" icon={<BookOpen size={12} color="#000"/>} accent="var(--gold)" testId="jee-tracker">
+        <BlockCard title="Board chapters" icon={<BookOpen size={12} color="#000"/>} accent="var(--gold)" testId="jee-tracker">
           <div className="flex gap-2 mb-3 flex-wrap">
             {Object.keys(SUBJECT_META).map((s) => {
               const { icon: Icon, label } = SUBJECT_META[s];
@@ -129,7 +129,7 @@ export default function Study() {
               );
             })}
             <div className="ml-auto flex gap-2">
-              {["11", "12"].map((c) => (
+              {["12"].map((c) => (
                 <button key={c} onClick={() => setOpenClass(c)} className={`hotbar-slot ${openClass === c ? "active" : ""}`} data-testid={`class-${c}`}>Class {c}</button>
               ))}
             </div>

@@ -148,8 +148,8 @@ public partial class Cat {
   if(a.forestMotion&&SystemParameters.ClientAreaAnimation)bubble.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(220)));
  }
  UIElement PetalCard(string kind,string session){
-  string title=kind=="drift"?"Send a little support?":kind=="leaf"?"A leaf from your partner":kind=="grown"?"Your tree grew!":kind=="demo"?"Practice nudge":"Your tree is waiting";
-  string line=kind=="drift"?"Your partner got distracted.":kind=="leaf"?"One small step. Keep growing together.":kind=="grown"?"Stretch, rest and enjoy the view.":kind=="demo"?"Only you see this preview.":"Ready to return? Start with one line.";
+  string title=kind=="drift"?"Send a little support?":kind=="leaf"?"A leaf from your teammate":kind=="grown"?"Your tree grew!":kind=="demo"?"Practice nudge":"Your tree is waiting";
+  string line=kind=="drift"?"Your teammate got distracted.":kind=="leaf"?"One small step. Keep growing together.":kind=="grown"?"Stretch, rest and enjoy the view.":kind=="demo"?"Only you see this preview.":"Ready to return? Start with one line.";
   var dismiss=Btn("OK",()=>bubble.Hide(),Light,Ink,30,12);
   Button main=kind=="drift"?Btn("Send a leaf",()=>{
     if(!Linked||!camp.joint||camp.session!=session||camp.phase!="focus"||camp.end<=Engine.Now()){bubble.Hide();return;}

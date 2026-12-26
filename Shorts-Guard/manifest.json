@@ -1,0 +1,8 @@
+{
+ "manifest_version": 3,
+ "name": "Minehealth · No Shorts",
+ "version": "3.7.0",
+ "description":"Hide YouTube Shorts shelves and close Shorts playback while keeping normal videos available.",
+ "content_scripts":[{"matches":["https://www.youtube.com/*","https://m.youtube.com/*","https://youtube.com/*"],"css":["hide.css"],"js":["guard.js"],"run_at":"document_start"}],
+ "web_accessible_resources":[{"resources":["pause.html","pause.css","boss.png"],"matches":["https://www.youtube.com/*","https://m.youtube.com/*","https://youtube.com/*"]}]
+}

@@ -237,7 +237,16 @@ class Camp:Form {
  if(full||WindowState!=FormWindowState.Maximized)throw new Exception("Maximized restore");
  }
  
-string text=await w.ExecuteScriptAsync("document.body.innerText");File.WriteAllText("check-ui.txt",text);Environment.ExitCode=text.Contains("Quests")?0:2;Close();}
+string text=await w.ExecuteScriptAsync("document.body.innerText");File.WriteAllText("check-ui.txt",text);if(Environment.GetCommandLineArgs().Contains("--check-boards")){
+ await w.ExecuteScriptAsync("location.hash='Boards'");await Task.Delay(500);
+ if(await w.ExecuteScriptAsync("!!document.querySelector('.bPrompt')&&getComputedStyle(document.querySelector('.bFace')).backgroundImage.includes('boss.png')")!="true")throw new Exception("Practice desk missing");
+ await w.ExecuteScriptAsync("document.querySelector('.bChoices button')?.click()");await Task.Delay(500);
+ if(await w.ExecuteScriptAsync("!!document.querySelector('.bKey')")!="true")throw new Exception("Practice response missing");
+ await w.ExecuteScriptAsync("fetch('rain.ogg').then(r=>r.arrayBuffer()).then(a=>window.audioReady=a.byteLength>400000)");
+ await Task.Delay(500);
+ if(await w.ExecuteScriptAsync("window.audioReady")!="true")throw new Exception("Recording unavailable");
+ Environment.ExitCode=0;
+ }else Environment.ExitCode=(text.Contains("Quests")||text.Contains("BOARD PRACTICE")||text.Contains("Focus today"))?0:2;Close();}
  }catch(Exception err){Boot.Fail(err);Environment.ExitCode=1;exit=true;Close();}
  }
  void Emit(object obj){if(!IsDisposed&&view.CoreWebView2!=null)view.CoreWebView2.PostWebMessageAsJson(json.Serialize(obj));}
@@ -280,6 +289,7 @@ string text=await w.ExecuteScriptAsync("document.body.innerText");File.WriteAllT
  if(Convert.ToBoolean(m["cheer"]))Bloom("A leaf from your partner","You’ve got this. Keep growing together.");
  else Bloom("A little encouragement?","Your partner lost focus. Click to send a leaf.");
  break;
+ case "board-open":Bring();SetFull(true);break;
  case "fullscreen-state":Emit(new{type="fullscreen",on=full});break;
  case "fullscreen":SetFull(Convert.ToBoolean(m["on"]));break;
  case "duo-signal":

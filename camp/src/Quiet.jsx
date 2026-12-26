@@ -4,6 +4,7 @@ import {stamp,useTick} from './components/Pomodoro'
 import {celebrate} from './daily'
 import {Play,Pause,Volume2} from 'lucide-react'
 import Item from './Items'
+import {RestShelf} from './Sound'
 import {toast} from 'sonner'
 const paths=[
  {name:'NSDR',icon:'moon',mins:10,tag:'Non-sleep deep rest',steps:[
@@ -64,7 +65,7 @@ export function Quiet(){
  const p=paths[t?.index??index],left=t?.end?Math.max(0,t.end-Date.now()):t?t.left:m*60000
  const i=cue({...p,m:t?.m||m},left),log=all('calm').slice(0,5)
  const pause=()=>put('local/calm',t?{...t,left,end:t.end?0:Date.now()+left}:{id:uid(),index,m,left,voice,end:Date.now()+left})
- return <div className={t?"restPage inSession":"restPage"}>
+ return <>{!t&&<RestShelf/>}<div className={t?"restPage inSession":"restPage"}>
   <section className={'lakeView practice'+(t?.index??index)}>
    <div className="quietFocus"><small>{p.name} &nbsp; / &nbsp; {t?'Step '+(i+1)+' of '+p.steps.length:p.tag}</small>
     <div className={'quietClock '+(t?.end?'flow':'')}>{stamp(left)}</div>
@@ -76,10 +77,10 @@ export function Quiet(){
   <aside className="panel restChoices">
    <h2>Choose a practice</h2>
    {paths.map((x,j)=><button className="practice" aria-label={x.name} key={x.name} disabled={!!t} aria-pressed={p===x} onClick={()=>{pick(j);length(x.mins)}}><Item name={x.icon} size={30}/><div>{x.name}<small>{x.tag}</small></div></button>)}
-   <div className="tabs36">{[5,10,15,20,30].map(n=><button disabled={!!t} aria-pressed={(t?.m||m)===n} onClick={()=>length(n)} key={n}>{n}m</button>)}</div>
+   <div className="tabs36">{[5,10,15,20,40].map(n=><button disabled={!!t} aria-pressed={(t?.m||m)===n} onClick={()=>length(n)} key={n}>{n}m</button>)}</div>
    {'speechSynthesis' in window&&<label className="lineCheck"><input type="checkbox" checked={voice} disabled={!!t} onChange={e=>read(e.target.checked)}/><Volume2 size={16}/>Read prompts aloud</label>}
    <p>Keep Camp open for cues. Each minute earns 2 XP when you finish.</p>
    {log.length>0&&<><small>Recent visits</small>{log.map(x=><div className="quietLog" key={x.id}>{x.practice||'Quiet time'}<span>{x.duration_mins} min · {x.date===day()?'Today':x.date}</span></div>)}</>}
   </aside>
- </div>
+ </div></>
 }

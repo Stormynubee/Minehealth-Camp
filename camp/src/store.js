@@ -1,5 +1,5 @@
 import {useSyncExternalStore} from 'react'
-import syllabus from './jee.json'
+import syllabus from './boards.json'
 export const uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')
 export const day=(offset=0)=>new Date(Date.now()+19800000+offset*86400000).toISOString().slice(0,10)
 export const time=()=>new Date(Date.now()+19800000).toISOString().slice(11,16)
