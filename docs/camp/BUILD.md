@@ -1,4 +1,4 @@
-# Build Minehealth Camp 3.6.3
+# Build Minehealth Camp
 
 [Overview](../../README.md) · [Pair devices](SYNC.md) · [Release notes](../../CHANGELOG.md)
 
@@ -28,17 +28,35 @@ $loader = Join-Path $sdk 'runtimes/win-x64/native/WebView2Loader.dll'
 ./windows/build.ps1 -Sdk $managed -Loader $loader
 ```
 
-Open `artifacts/Minehealth-3.6.3.exe` at the repository root. Closing the window keeps reminders running in the tray. Choose **Quit** there before replacing the executable. Windows builds are unsigned. The app must be running and the PC awake for desktop alerts.
+Open `artifacts/Minehealth-3.7.1.exe` at the repository root. Closing the window keeps reminders running in the tray. Choose **Quit** there before replacing the executable. Windows builds are unsigned. The app must be running and the PC awake for desktop alerts.
 
 ## Android
 
 Use JDK 17, Android SDK platform 35, build tools 35.0.0 and PowerShell on Windows. Ensure the JDK tools are on PATH. Change the SDK path if necessary.
 
+### Community 3.7.3
+
+From `camp/`, prepare an isolated build directory. Use a fresh destination for each build to avoid stale Java classes. Use Python 3.10 or newer, Node.js and the Android tools above. Set `CAMP_SIGNING_DIR` to your existing signing directory for updates.
+
+```powershell
+python android/prepare_compat.py ../compat373/camp
+Set-Location ../compat373/camp
+npm ci
+npm run build
+./android/build.ps1
+```
+
+The signed APK is written to `compat373/artifacts/Minehealth-Community-3.7.3.apk`. This variant excludes the Accessibility service, automatic Shorts blocking and timed social interruptions. Check the final manifest before distribution.
+
+### Earlier 3.7.2 build with Accessibility
+
+From the original `camp/` directory after building the web client, run the following command. Google Play Protect can block installation of this variant.
+
 ```powershell
 ./android/build.ps1 -Sdk "$HOME/AppData/Local/Android/Sdk"
 ```
 
-The build verifies its APK and writes `artifacts/Minehealth-3.6.3.apk`. It targets Android 15 and runs on Android 8 or newer with a current Android System WebView. Android scheduling uses AlarmManager. Check notification and exact alarm access, then test a reminder a few minutes ahead with the screen locked. Verify snooze and dismiss.
+The build verifies its APK and writes `artifacts/Minehealth-3.7.2.apk`. It targets Android 15 and runs on Android 8 or newer with a current Android System WebView. Android scheduling uses AlarmManager. Check notification and exact alarm access, then test a reminder a few minutes ahead with the screen locked. Verify snooze and dismiss.
 
 > [!IMPORTANT]
 > The first local build creates a signing store under `MinehealthSigning/` and protects its password for the Windows account. Keep that directory private and backed up. A different key cannot update an existing installation in place. Export data before changing builds. Do not uninstall an existing app to resolve a signing mismatch without a verified backup.
@@ -51,7 +69,7 @@ The companion requires Windows, WPF and the .NET Framework. Run the build in a c
 pwsh -NoProfile -File ./companion/build.ps1
 ```
 
-Open `artifacts/Miso-3.6.3.exe` alongside Camp. Quit older Miso processes first. The tray icon keeps study tools available while the cat visits Android. The companion can run its own timer or follow a Minehealth or Together round. Its optional coach is configured separately.
+Open `artifacts/Miso-3.7.0.exe` alongside Camp. Quit older Miso processes first. The tray icon keeps study tools available while the cat visits Android. The companion can run its own timer or follow a Minehealth or Together round. Its optional coach is configured separately.
 
 ## Command Code
 

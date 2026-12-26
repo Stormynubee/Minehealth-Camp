@@ -1,5 +1,12 @@
 # Camp release history
 
+## Android 3.7.3 | Community compatibility update
+
+- Removed the Accessibility service from this APK, including the Shorts blocker and automatic scroll tolls.
+- Added **Boards → Limits** with guidance for YouTube reminders. Forest reminders remain optional.
+- Preserved the Community application ID and signing certificate. Windows stays on 3.7.1.
+- See the [build guide](docs/camp/BUILD.md#android) for this variant and the previous full build.
+
 ## Android 3.7.2 | Optional Shorts guard consent
 
 - Explain what the guard reads, which actions it takes and what enters optional personal sync.
