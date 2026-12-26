@@ -51,6 +51,10 @@ export const habitDefaults=[['walk','Take a walk'],['meditation','Meditation'],[
 export const habits=()=>get('config/habits',habitDefaults)
 export function waterTimes(){
  const w=get('config/water');if(!w?.on)return []
+ if(Number.isInteger(w.count)&&w.count>0&&w.count<=13)return Array.from({length:w.count},(_,i)=>{
+  const minutes=8*60+Math.round(i*720/Math.max(1,w.count-1))
+  return {id:'water-count-'+i,time:[Math.floor(minutes/60),minutes%60].map(n=>String(n).padStart(2,'0')).join(':'),kind:'water',name:'Water break'}
+ })
  let rows=[];for(let h=w.from;h<=w.until&&rows.length<24;h+=w.interval)rows.push({id:'water-'+h,time:String(h).padStart(2,'0')+':00',kind:'water',name:'Water break'})
  return rows
 }

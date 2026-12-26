@@ -25,12 +25,14 @@ with sync_playwright() as pl:
      js=(folder/'app.js').read_text(encoding='utf8')
      empty='{"url":"","publishableKey":"","guestOnly":false}'
      assert empty in js, 'Build with the default empty Together settings'
-     settings=json.dumps(dict(url='https://example.supabase.co',publishableKey='sb_publishable_test',guestOnly=guest))
+     # This test only contacts its in-memory route, even if it fails midway.
+     settings=json.dumps(dict(url='https://together.invalid',publishableKey='offline-fixture',guestOnly=guest))
      return route.fulfill(content_type='application/javascript',body=js.replace(empty,settings))
     return route.fulfill(path=folder/(req.url.split('/')[-1] or 'index.html'))
    assert req.url.endswith(('camp_duo','camp_pocket'))
    if p in offline:return route.abort()
-   assert req.headers['apikey'].startswith('sb_publishable_')
+   assert req.url.startswith('https://together.invalid/rest/v1/rpc/')
+   assert req.headers['apikey']=='offline-fixture'
    headers={'access-control-allow-origin':'*'}
    def reply(**kw):return route.fulfill(headers=headers,json=kw)
    r=req.post_data_json
@@ -81,7 +83,7 @@ with sync_playwright() as pl:
   if phone:
    p.set_viewport_size({'width':390,'height':844})
    p.add_init_script('window.CampAndroid={post:()=>{}}')
-  p.goto(url)
+  p.goto(url);p.get_by_text('Continue with current settings',exact=True).click()
   p.locator('.pageCamp').wait_for()
   p.locator('#gate').wait_for(state='detached')
   p.evaluate('document.fonts.ready')

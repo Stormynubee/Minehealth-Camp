@@ -1,4 +1,5 @@
 import {useEffect} from 'react'
+import {daily} from './daily'
 import {all,get,put,uid} from './store'
 import {send,onNative,win} from './bridge'
 
@@ -13,6 +14,7 @@ export function usePetBridge(d,g,shared,pulse){
  const watch=phase==='focus'&&g.id===session
  const trees=all('focus').filter(x=>Number.isInteger(x.tree))
  const model=JSON.stringify({
+  totals:win&&get('local/sendTotals')?daily().wire:undefined,
   session,joint,phase,paired:!!d.paired,online:!!d.online,
   invited:!!(d.focus&&!d.focus.end&&d.focus.by!==d.side&&Date.now()<d.focus.time+900000),
   minutes:t?.minutes||90,end:jointRest?t.end+1200000:t?.end||0,left:t?.left||0,

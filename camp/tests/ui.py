@@ -18,7 +18,7 @@ with sync_playwright() as pl:
   p.on('pageerror',lambda e:errors.append(str(e)))
   p.on('console',lambda m:errors.append(m.text[:170]) if m.type=='error' and 'favicon' not in m.text else None)
   p.set_default_timeout(14500)
-  p.goto(url);p.get_by_role('heading',name='Quests',exact=True).wait_for();p.locator('#gate').wait_for(state='detached')
+  p.goto(url);p.get_by_text('Continue with current settings',exact=True).click();p.get_by_role('heading',name='Quests',exact=True).wait_for();p.locator('#gate').wait_for(state='detached')
   p.screenshot(path=f'../camp{w}.png')
   p.get_by_placeholder('Add one clear task').fill('Finish a diagram')
   p.get_by_label('Add quest').click()

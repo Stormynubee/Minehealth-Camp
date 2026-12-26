@@ -5,8 +5,8 @@ import Item from './Items'
 import {SkyXP,LinkState} from './Expedition'
 import {Away,device} from './Passport'
 import {locationOf} from './travel'
-export const biomes=['spring','panorama','lodge']
-const labels=['Cherry valley','Sunset falls','Moonlit cabin']
+export const biomes=['spring','panorama','lodge','lake']
+const labels=['Cherry valley','Sunset falls','Moonlit cabin','Stillwater Lake']
 export function theme(){return get('local/look',{world:'auto',accent:'lime',motion:true})}
 export function world(){
  const w=theme().world

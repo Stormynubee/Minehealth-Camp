@@ -16,9 +16,9 @@ public partial class Cat {
  string session=Guid.NewGuid().ToString(),draft="",linkState="";
  bool busy=false;
  UIElement ChatPage(){
-  var h=Pair(chatTitle=T(busy?"Thinking…":linkState!=""?linkState:Store.Key()==""?"Local replies":"DeepSeek V4.1 Flash",14,Teal,true),Btn("New chat",NewChat,Light,Ink,30,13));
+  var h=Pair(chatTitle=T(busy?"Thinking…":linkState!=""?linkState:Store.Key()==""?"Local replies":Agent.Label(a.useV4),14,Teal,true),Btn("New chat",NewChat,Light,Ink,30,13));
   var p=new DockPanel{Margin=new Thickness(15,0,15,14)};
-  var top=Stack(h,Gap(7),T("Messages and study context go to Command Code. Chat stays in memory here. App activity stays local.",12,Muted),Gap(9));
+  var top=Stack(h,Gap(7),T("Command Code gets this chat"+(a.sendPlan?", your schedule and preferences":"")+(Totals()!=""?", and today's Camp totals":"")+". App activity stays local.",12,Muted),Gap(9));
   DockPanel.SetDock(top,Dock.Top);p.Children.Add(top);
   var ask=Btn("Send",Send,Ink,White,39);ask.Width=67;ask.Margin=new Thickness(8,0,0,0);
   question=Input(draft,1600);question.TextWrapping=TextWrapping.Wrap;question.AcceptsReturn=true;question.MinLines=1;question.MaxLines=4;question.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
@@ -43,17 +43,27 @@ public partial class Cat {
   b.Margin=new Thickness(mine?42:0,6,mine?0:34,2);messages.Children.Add(b);
  }
  void NewChat(){if(busy){Tell("Let me finish this answer first.");return;}session=Guid.NewGuid().ToString();history.Clear();shown.Clear();draft="";linkState="";Open(1);}
+ string Totals(){
+  var frame=CampForest.Bus.Get<CampForest.View>(CampForest.Bus.Frame,11);
+  return Engine.Numbers(frame==null?null:frame.totals);
+ }
+ bool hadTotals=false,hadPlan=false,lastV4=false;
  void Send(){if(question!=null)SendText(question.Text);}
  async void SendText(string value){
    value=value.Trim();if(busy||value=="")return;
    if(Store.LooksPrivate(value)){Tell("Please keep keys out of chat. Use Settings instead.");return;}
-   string system=e.Context();
+   string totals=Totals();
+   if(hadTotals!=(totals!="")||hadPlan!=a.sendPlan||lastV4!=a.useV4){
+    history.Clear();session=Guid.NewGuid().ToString();
+   }
+   hadTotals=totals!="";hadPlan=a.sendPlan;lastV4=a.useV4;
+   string system=(a.sendPlan?e.Context():"You are Miso, a concise, kind study companion. Never invent a schedule or claim to change the app.")+totals;
    var user=new Message("user",value);draft="";shown.Add(user);
    var turn=history.Skip(Math.Max(0,history.Count-10)).Concat(new[]{user}).ToArray();
    string local=e.Local(value);busy=true;Open(1);
-   var r=await Agent.Ask(session,system,turn);
+   var r=await Agent.Ask(session,system,turn,false,false,a.useV4);
    busy=false;bool ok=r.Error=="";
-   linkState=ok?"DeepSeek V4.1 Flash":"Offline helper";
+   linkState=ok?Agent.Label(a.useV4):"Offline helper";
    if(!ok)shown.Add(new Message("system",r.Error+" Local reply below."));
    var response=new Message("assistant",ok?r.Text:local);
    shown.Add(response);if(ok){history.Add(user);history.Add(response);}
@@ -119,11 +129,14 @@ public partial class Cat {
     Gap(9),Btn(a.snooze>e.time?"Resume watching":"Snooze for 30 minutes",()=>{a.snooze=a.snooze>e.time?0:e.time+1800000;watch.Clear();Update();},Mint),
     Gap(12),T("Extra apps · process names separated by commas",13,Ink,true),Gap(5),extra,Gap(12),
     T("Personal Pomodoro",18,Ink,true),Gap(7),Row(Stack(T("Focus minutes",13,Muted),Gap(4),work),Stack(T("Rest minutes",13,Muted),Gap(4),rest)),Gap(11),
-    T("What should your cat know?  •  Sent with chat",13,Ink,true),Gap(5),prefs,Gap(8),Btn("Save apps, timer & preferences",write,Ink,White),Gap(15),
+    T("Optional study preferences  •  Shared with plan",13,Ink,true),Gap(5),prefs,Gap(8),Btn("Save apps, timer & preferences",write,Ink,White),Gap(15),
     T("Desktop",18,Ink,true),start,Check("Keep cat on top",a.onTop,x=>{a.onTop=x;mini.Topmost=x;Save();}),
     Check("Chime when a timer ends",!a.quiet,x=>{a.quiet=!x;Save();}),
-    Gap(13),T("DeepSeek V4.1 Flash",18,Ink,true),Gap(3),
-    T((Store.Key()==""?"No key found.":File.Exists(Store.overridePath)?"Using a Windows-protected override.":"Using COMMANDCODE_API_KEY.")+" Chat and connection tests use your Command Code account. Optional pep talks may also use credits.",13,Muted),
+    Gap(13),T("Command Code",18,Ink,true),Gap(3),
+    Check("Use V4 Flash instead of V4.1 Flash",a.useV4,x=>{a.useV4=x;linkState="";Save();}),
+    Check("Share study plan and preferences with chat",a.sendPlan,x=>{a.sendPlan=x;Save();}),
+    T("For daily totals, open Minehealth, then My goals. Only chats you send can include them.",12,Muted),Gap(5),
+    T((Store.Key()==""?"No key found.":File.Exists(Store.overridePath)?"Using a Windows-protected override.":"Using a Windows environment key.")+" Chat and connection tests use your Command Code account. Optional pep talks may also use credits.",13,Muted),
     Gap(7),Btn("Test model and send a tiny check",CheckAI,Mint),
     Check("AI pep talk on a nudge · once per focus slot",a.pep,x=>{a.pep=x;Save();}),
     T("Optional replacement key · protected for this Windows user",12,Muted),Gap(6),key,Gap(5),
@@ -137,7 +150,7 @@ public partial class Cat {
  bool testing=false;
  async void CheckAI(){
   if(testing)return;testing=true;Tell("Checking Command Code…");
-  var r=await Agent.Ask(Guid.NewGuid().ToString(),"",new Message[0],true);testing=false;
+  var r=await Agent.Ask(Guid.NewGuid().ToString(),"",new Message[0],true,false,a.useV4);testing=false;
   Tell(r.Error!=""?r.Error:r.Text);
  }
 }

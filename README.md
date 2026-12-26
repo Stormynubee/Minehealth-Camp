@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/camp/cover.jpg" width="100%" alt="Minehealth 3.5 — Miso the calico cat in a pixel-art valley at sunset">
+  <img src="docs/camp/cover.jpg" width="100%" alt="Minehealth 3.6 — Miso the calico cat in a pixel-art valley at sunset">
 </p>
 
 <h1 align="center">Minehealth Camp</h1>
@@ -10,15 +10,25 @@
   <a href="docs/camp/BUILD.md"><img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-92ccff?style=flat-square&amp;labelColor=20243d"></a>
   <a href="docs/camp/BUILD.md#android"><img alt="Android 8+" src="https://img.shields.io/badge/Android-8%2B-b0ee78?style=flat-square&amp;labelColor=20243d"></a>
   <a href="docs/camp/SYNC.md"><img alt="Storage local first" src="https://img.shields.io/badge/Storage-local%20first-fbd389?style=flat-square&amp;labelColor=20243d"></a>
-  <a href="CHANGELOG.md"><img alt="Camp 3.5.0" src="https://img.shields.io/badge/Camp-3.5.0-cdb4ff?style=flat-square&amp;labelColor=20243d"></a>
+  <a href="CHANGELOG.md"><img alt="Camp 3.6.0" src="https://img.shields.io/badge/Camp-3.6.0-cdb4ff?style=flat-square&amp;labelColor=20243d"></a>
 </p>
 <p align="center">
   <b><a href="https://github.com/Stormynubee/Minehealth-Camp/archive/refs/heads/main.zip">Download source</a> · <a href="#try-camp">Quick start</a> · <a href="docs/camp/BUILD.md">Native builds</a> · <a href="docs/camp/SYNC.md">Pair devices</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="CONTRIBUTING.md">Contribute</a></b>
 </p>
 
+## Stillwater Lake
+
+![The new sign-in screen, looking across the water at dusk](docs/camp/sign-in.png)
+
+Pick a nickname after the splash screen, then set a pace for water, tasks, focus and quiet time. The optional password locks this copy of Camp when it opens. If your plan already lives on another device, choose **Continue with current settings** and [pair your devices](docs/camp/SYNC.md) before editing goals.
+
+* **To-do list** keeps personal quests in one place. Star a priority, give it a date or send it straight to the timer. Completing a quest earns 25 XP. Reopening it reverses the award.
+* **Quiet time** offers NSDR, yoga nidra and meditation with timed cues. Turn on spoken prompts where supported. A completed session earns two XP per minute.
+* **My goals** shows today’s totals and reminder count. Review exactly which numbers can go to [Miso’s optional coach](docs/camp/BUILD.md#command-code). Sharing starts off.
+
 ## A day at camp
 
-Start with one quest. Camp shows the current study block, time remaining, water count and next alarm. Check off a task to earn XP. When it’s time to work, open the cabin and leave the rest of the dashboard behind.
+Start with one quest. Camp shows the current study block, time remaining, water count and next alarm. Check off a task to earn XP. When it’s time to work, visit the lake and leave the rest of the dashboard behind.
 
 ![Base Camp with today's study block, water counter, quest log and habits](docs/camp/camp.png)
 
@@ -62,7 +72,7 @@ Right-click the floating cat on Windows and choose **Focus forest**. Pick Emeral
 
 </td></tr></table>
 
-Emotes travel with encrypted notes. They remember your chosen coat, queue offline and respect mute and shared focus. Both people need the updated client to see animations. Older versions can decode the caption as a Morse note. A phone needs a rebuild with the updated web client for the picker.
+Emotes travel with encrypted notes. They remember your chosen coat, queue offline and respect mute and shared focus. Both people need the updated client to see animations. Older versions can decode the caption as a Morse note. Use Android 3.6 for the picker.
 
 ## One cat, two devices
 
@@ -72,7 +82,7 @@ Open **More → Miso’s den → Send to phone** on a paired PC. The floating de
 
 ## Focus room
 
-![A 90-minute timer in a moonlit cabin with Miso reading at the desk](docs/camp/focus.png)
+![A 90-minute timer by the lake with Miso and a new sprout](docs/camp/focus.png)
 
 The personal timer defaults to **90 minutes of focus and 20 minutes of rest**. Pick 25, 45 or 60 minutes for a shorter session. The countdown survives a reload, and finishing a round logs the minutes without marking a scheduled task complete.
 
@@ -92,7 +102,7 @@ The personal timer defaults to **90 minutes of focus and 20 minutes of rest**. P
 
 ## Try Camp
 
-This standalone project continues [Minehealth](https://github.com/Stormynubee/Minehealth). The Windows apps are at **3.5** and the Android host is at **3.3**. This repository contains source and a fictional schedule. The screenshots use demo data.
+This standalone project continues [Minehealth](https://github.com/Stormynubee/Minehealth). The Windows apps and Android host are at **3.6**. This repository contains source and a fictional schedule. The screenshots use demo data.
 
 For a browser preview, use Node.js 22 and Python 3. Run these commands in a directory where you keep projects.
 

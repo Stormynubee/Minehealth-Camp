@@ -1,5 +1,14 @@
 # Camp release history
 
+## 3.6.0 | Stillwater Lake
+
+- Start with a local profile and optional device password. Set four daily targets, choose a water reminder count and revisit your numbers in My goals.
+- Create, filter, prioritize and edit personal to-dos. Focus on one task, earn XP and celebrate level changes with Miso.
+- Follow timed NSDR, yoga nidra or meditation cues at three quiet spots. Pausing preserves the remaining time. Early exits earn no XP.
+- Move the focus room to the lake and keep the growing tree, including in Together. The original 90-minute timer and 20-minute break still work.
+- Let Windows Miso include a previewed daily summary in chat. Choose a Flash model, test the connection and control study-plan sharing independently.
+- Android includes the updated web client and direct emotes. The tests cover local sign-in, opt-in and revocation, guided sessions, XP and three viewport widths.
+
 ## 3.5.0 | Miso emotes
 
 - Preview 16 animated Miso stickers and send one directly to your paired partner from Together or the den. The Windows cat also opens the picker from its context menu.

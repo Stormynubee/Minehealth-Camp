@@ -45,6 +45,11 @@ public partial class Cat {
     e.Tick(DateTimeOffset.Parse("2026-12-30T23:15:00+05:30").ToUnixTimeMilliseconds());Require(e.OnDuty,"casual opt in");
     var ew=new Watch();ew.Sample(e,"msedge");e.Tick(e.time+299999);Require(ew.Sample(e,"msedge")=="","edge grace");e.Tick(e.time+1);Require(ew.Sample(e,"msedge")=="Edge","edge check");ew.Allow(e,"Edge");e.Tick(e.time+2000000);Require(ew.Sample(e,"msedge")=="","allow edge");
     a.monitor=false;Require(!e.OnDuty,"watch off");
+    Require(Engine.Numbers(null)==""&&Engine.Numbers(new int[21])==""&&Engine.Numbers(new int[]{1,2})=="","no unexpected fields");
+    var sample=Enumerable.Range(0,20).ToArray();var totals=Engine.Numbers(sample);
+    Require(totals.Contains("water goal 1")&&totals.Contains("yoga nidra minutes 15")&&totals.Contains("lifetime XP 19")&&!totals.Contains("private sample"),"daily counts");
+    sample[3]=-2;Require(Engine.Numbers(sample)=="","invalid count");
+    Require(Agent.Label(true)!=Agent.Label(false)&&Agent.Friendly(401).Contains("Key")&&Agent.Friendly(429).Contains("limit"),"Command Code settings");
     var reply=Agent.Parse(Store.Json().Deserialize<Dictionary<string,object>>("{\"choices\":[{\"message\":{\"content\":\"Mew\"}}]}"));Require(reply.Text=="Mew","api reply");
     Require(!e.Context().Contains("COMMANDCODE_API_KEY"),"context");
     File.WriteAllText("qa/result.txt","Engine OK · "+n+" intervals, grace, cooldown, break, timer, mobile handoff, chat parsing.");

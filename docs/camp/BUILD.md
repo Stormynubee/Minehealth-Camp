@@ -1,4 +1,4 @@
-# Build Minehealth Camp 3.5
+# Build Minehealth Camp 3.6
 
 [Overview](../../README.md) · [Pair devices](SYNC.md) · [Release notes](../../CHANGELOG.md)
 
@@ -28,7 +28,7 @@ $loader = Join-Path $sdk 'runtimes/win-x64/native/WebView2Loader.dll'
 ./windows/build.ps1 -Sdk $managed -Loader $loader
 ```
 
-Open `artifacts/Minehealth-3.5.exe` at the repository root. Closing the window keeps reminders running in the tray. Choose **Quit** there before replacing the executable. Windows builds are unsigned. The app must be running and the PC awake for desktop alerts.
+Open `artifacts/Minehealth-3.6.exe` at the repository root. Closing the window keeps reminders running in the tray. Choose **Quit** there before replacing the executable. Windows builds are unsigned. The app must be running and the PC awake for desktop alerts.
 
 ## Android
 
@@ -38,7 +38,7 @@ Use JDK 17, Android SDK platform 35, build tools 35.0.0 and PowerShell on Window
 ./android/build.ps1 -Sdk "$HOME/AppData/Local/Android/Sdk"
 ```
 
-The build verifies its APK and writes `artifacts/Minehealth-3.3.apk`. It targets Android 15 and runs on Android 8 or newer with a current Android System WebView. Android scheduling uses AlarmManager. Check notification and exact alarm access, then test a reminder a few minutes ahead with the screen locked. Verify snooze and dismiss.
+The build verifies its APK and writes `artifacts/Minehealth-3.6.apk`. It targets Android 15 and runs on Android 8 or newer with a current Android System WebView. Android scheduling uses AlarmManager. Check notification and exact alarm access, then test a reminder a few minutes ahead with the screen locked. Verify snooze and dismiss.
 
 > [!IMPORTANT]
 > The first local build creates a signing store under `MinehealthSigning/` and protects its password for the Windows account. Keep that directory private and backed up. A different key cannot update an existing installation in place. Export data before changing builds. Do not uninstall an existing app to resolve a signing mismatch without a verified backup.
@@ -51,7 +51,17 @@ The companion requires Windows, WPF and the .NET Framework. Run the build in a c
 pwsh -NoProfile -File ./companion/build.ps1
 ```
 
-Open `artifacts/Miso-3.5.exe` alongside Camp. Quit older Miso processes first. The tray icon keeps study tools available while the cat visits Android. The companion can run its own timer or follow a Minehealth or Together round. Its optional coach is configured separately.
+Open `artifacts/Miso-3.6.exe` alongside Camp. Quit older Miso processes first. The tray icon keeps study tools available while the cat visits Android. The companion can run its own timer or follow a Minehealth or Together round. Its optional coach is configured separately.
+
+## Command Code
+
+The floating Windows app has a **Chat** tab. Its **Settings** tab accepts a Command Code provider key and stores it using Windows user protection. An override takes precedence over the COMMANDCODE_API_KEY or CMD_API_KEY environment variable. Never enter the key in a message. **Test model and send a tiny check** uses the selected provider account and can consume credits. If V4.1 Flash is unavailable, select V4 Flash and retry. The app does not switch models by itself.
+
+Daily numbers are optional. Open **Camp → My goals → Choose daily goals**, preview the numbers, enable sharing, then save. Keep Minehealth running and unlocked. When you send a message, Miso can read the latest local summary. The 20 integers cover four actuals and goals, focus minutes, open tasks, habits, reminders, minutes by practice, streak, level and XP. The summary omits names, titles, calendar text, notes, medication details, messages and codes. The plan and preferences switch in Miso is separate. Test calls and automatic pep talks omit both.
+
+Uncheck and save to stop attaching numbers to future chats. Switching data permissions starts a new provider conversation on the next message. It cannot recall previous messages. The offline helper in the main app works separately.
+
+The optional device password gates the interface on launch. It stays on this device and is excluded from private sync and backups. It does not encrypt the local database or replace the separate journal password. There is no reset service. Keep a secure backup and sign in separately on each device.
 
 ## Test the client
 

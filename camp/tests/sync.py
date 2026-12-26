@@ -31,7 +31,7 @@ with sync_playwright() as pl,tempfile.TemporaryDirectory() as tmp:
   print(req.method,a.status,len(raw));route.fulfill(status=a.status,headers=dict(a.getheaders()),body=raw)
   c.close()
  def new():
-  p=b.new_page();p.on('console',lambda m:print(m.type,m.text[:160]));p.set_default_timeout(10000);p.route('https://**/*',handler);p.goto(url)
+  p=b.new_page();p.on('console',lambda m:print(m.type,m.text[:160]));p.set_default_timeout(10000);p.route('https://**/*',handler);p.goto(url);p.get_by_text('Continue with current settings',exact=True).click()
   return p
  def task(p,v):
   p.get_by_placeholder('Add one clear task').fill(v);p.get_by_label('Add quest').click();p.get_by_label('Complete '+v).wait_for()

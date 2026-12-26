@@ -27,7 +27,7 @@ with sync_playwright() as pl,Popen(['../Wifi.exe'],stdin=PIPE,stdout=PIPE,text=T
   p.expose_function('sendFixture',fn)
   p.add_init_script("""const bridge=(m)=>window.sendFixture(m).then(v=>{if(v)window.campEvent(v)});"""+('window.chrome={webview:{postMessage:bridge,addEventListener:()=>{}}};' if p==host else 'window.CampAndroid={post:v=>bridge(JSON.parse(v))};'))
   p.route('https://camp.minehealth.invalid/**',lambda route:route.fulfill(path='web/'+(route.request.url.split('/')[-1] or 'index.html')))
-  p.goto(url)
+  p.goto(url);p.get_by_text('Continue with current settings',exact=True).click()
   v='Host example' if p==host else 'Phone example'
   p.get_by_placeholder('Add one clear task').fill(v);p.get_by_label('Add quest').click()
   p.get_by_label('Complete '+v).wait_for()

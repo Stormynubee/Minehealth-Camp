@@ -1,6 +1,8 @@
 import React,{useState,useEffect} from 'react'
 import {Plus,Trash2,Check,Star,Droplets,ChevronRight,AlarmClock,HeartPulse,Timer,BookOpen,Flame,Leaf} from 'lucide-react'
 import {useData,day,time,get,put,add,uid,all,waterTimes,checked,tick,habits,alarms,profile,minToday,days,checks,sum} from '../store'
+import {Shortcuts} from '../Daybook'
+import {celebrate,targets} from '../daily'
 import {TravelKit,QuestStart} from '../Expedition'
 import {Woodland} from '../Grove'
 import Scene,{Pet} from '../Scene'
@@ -21,17 +23,17 @@ export function QuestList(){
  return <Card name="Quests" icon={Star} action={<button className="textbtn" onClick={()=>toggle(!show)}>{show?'Open · '+pending.length:'Done · '+(tasks.length-pending.length)}</button>}>
  <form className="row" onSubmit={async e=>{e.preventDefault();if(draft.trim()){await api.post('/tasks',{title:draft.trim(),xp:25,category:'study'});set('');toggle(false)}}}><input placeholder="Add one clear task" maxLength="180" value={draft} onChange={e=>set(e.target.value)}/><button className="primary" aria-label="Add quest"><Plus size={20}/></button></form>
  <div className="scroll">{filtered.map(t=><div className="line" key={t.id}>
- <Tick done={t.completed} label={'Complete '+t.title} on={async()=>{let r=await api.patch('/tasks/'+t.id+'/toggle');toast((r.data.xp_awarded>0?'+':'')+r.data.xp_awarded+' XP')}}/>
+ <Tick done={t.completed} label={'Complete '+t.title} on={async()=>{let r=await api.patch('/tasks/'+t.id+'/toggle');if(r.data.xp_awarded>0)celebrate('One less thing!',r.data.xp_awarded);else toast('Task reopened · XP adjusted')}}/>
  <div className="grow">{t.title}<small>{t.category} · {t.xp} XP {t.id===boss?' · PRIORITY':''}</small></div>
  {!show&&<QuestStart task={t}/>}{!show&&<button className="flat" aria-label="Mark priority" onClick={()=>put('config/boss',boss===t.id?null:t.id)}><Star size={16} fill={boss===t.id?'#fbc969':'none'}/></button>}<Remove k={'task/'+t.id}/></div>)}</div>
  {!filtered.length&&<Empty><Item name="chest" size={52}/><b>{show?'No completed quests yet':tasks.length?'All quests complete!':'Your quest log is empty'}</b>{show?'Check off a quest to see it here.':tasks.length?'Enjoy the break, or add a new quest.':'Add a task above to earn 25 XP.'}</Empty>}</Card>
 }
 function Water({stat=false}){let list=all('water').filter(v=>v.date===day())
- return <div className={stat?'waterStat':'line'}><Item name="water" size={stat?40:28}/><div className="grow"><small>Water</small><strong>{list.length}<span className="units"> {list.length===1?'glass':'glasses'}</span><span className="sr-only"> today</span></strong></div><button aria-label="Undo water" disabled={!list.length} onClick={()=>put('water/'+list[0].id,null)}>−</button><button aria-label="Add water" onClick={()=>add('water',{})}>+</button></div>}
+ return <div className={stat?'waterStat':'line'}><Item name="water" size={stat?40:28}/><div className="grow"><small>Water</small><strong>{list.length}<span className="units"> {list.length===1?'glass':'glasses'}</span><span className="sr-only"> today</span></strong></div><button aria-label="Undo water" disabled={!list.length} onClick={()=>put('water/'+list[0].id,null)}>−</button><button aria-label="Add water" onClick={async()=>{await add('water',{});if(list.length+1===targets().water)toast.success('Water goal reached for today.')}}>+</button></div>}
 export function Habits({edit=false}){
  let [name,set]=useState(''),list=habits()
  return <Card name="Daily habits" icon={HeartPulse} action={!edit?<a href="#Health">Manage →</a>:null}>{edit&&<Water/>}
- {list.map(([id,n])=><div key={id} className="line"><Tick done={checked(id)} label={n} on={()=>tick(id)}/><Item name={({walk:'boot',meditation:'lotus',sunlight:'sun',tidy:'book'})[id]||'star'} size={24}/><span className={'grow '+(checked(id)?'crossed':'')}>{n}</span>{edit?<button aria-label="Archive habit" className="flat" onClick={()=>{if(confirm('Archive this habit?'))put('config/habits',list.filter(h=>h[0]!==id))}}><Trash2 size={16}/></button>:<small className="gain">{checked(id)?'Done':'+10 XP'}</small>}</div>)}
+ {list.map(([id,n])=><div key={id} className="line"><Tick done={checked(id)} label={n} on={async()=>{await tick(id);if(checked(id))celebrate("Habit checked",10)}}/><Item name={({walk:'boot',meditation:'lotus',sunlight:'sun',tidy:'book'})[id]||'star'} size={24}/><span className={'grow '+(checked(id)?'crossed':'')}>{n}</span>{edit?<button aria-label="Archive habit" className="flat" onClick={()=>{if(confirm('Archive this habit?'))put('config/habits',list.filter(h=>h[0]!==id))}}><Trash2 size={16}/></button>:<small className="gain">{checked(id)?'Done':'+10 XP'}</small>}</div>)}
  {edit&&<form className="row" onSubmit={e=>{e.preventDefault();if(name.trim()){put('config/habits',[...list,[uid(),name.trim()]]);set('')}}}><input value={name} maxLength="65" onChange={e=>set(e.target.value)} placeholder="New habit"/><button>Add</button></form>}</Card>}
 export function Home(){
  useTick()
@@ -45,7 +47,7 @@ export function Home(){
  {!t?.id&&slot?.ref&&<div className="reference">{slot.ref}</div>}
  <a className="primary" href={!t?.id&&slot?'#Focus/schedule':'#Focus'}>{t?.id?'Return to timer':slot?'Open schedule':'Open focus timer'} <ChevronRight size={17}/></a></Scene>
  <div className="meterrow">{[['focus','Focus today',minToday()+' min','Focus'],['flame','Streak',p.streak+(p.streak===1?' day':' days'),'Awards'],['clock','Next alarm',next?next.time:'Set alarm','Alarms']].map(([icon,label,value,dest])=><a key={label} href={'#'+dest}><Item name={icon} size={40}/><div className="grow"><small>{label}</small><strong>{value}</strong></div><ChevronRight size={17}/></a>)}<Water stat/></div>
- <TravelKit><QuestList/><Habits/></TravelKit></>}
+ <Shortcuts/><TravelKit><QuestList/><Habits/></TravelKit></>}
 export function Schedule(){
  useTick()
  let today=plan.find(x=>x.date===day()),[date,select]=useState(today?.date||plan[0].date),d=plan.find(x=>x.date===date)
@@ -62,10 +64,10 @@ export function Schedule(){
  {today&&d!==today&&<button className="textbtn" onClick={()=>select(today.date)}>Back to today</button>}
  <p>{d.note}</p>
  {active&&<button className="jumpTo" onClick={()=>{let row=document.querySelector('.activeSlot');if(row){row.open=true;row.scrollIntoView({block:'center'})}}}>Now · {active.shortName} ↓</button>}
- {d.entries.map(b=><details key={b.id} className={b===active?'activeSlot':''}><summary><small>{fmt(b.start)}–{fmt(b.end)} IST</small><span className={'kind '+(b.keep?'keep':b.kind)}>{b.keep?'KEEP':b.optional?'+':b.kind}</span><span>{b.name}{get('plan/'+b.id)?' ✓':''}</span></summary><p>{b.task} {b.ref}</p>{b.kind==='study'&&<button onClick={()=>put('plan/'+b.id,!get('plan/'+b.id))}>{get('plan/'+b.id)?'Reopen':'Mark done'}</button>}</details>)}
+ {d.entries.map(b=><details key={b.id} className={b===active?'activeSlot':''}><summary><small>{fmt(b.start)}–{fmt(b.end)} IST</small><span className={'kind '+(b.keep?'keep':b.kind)}>{b.keep?'KEEP':b.optional?'+':b.kind}</span><span>{b.name}{get('plan/'+b.id)?' ✓':''}</span></summary><p>{b.task} {b.ref}</p>{b.kind==='break'&&<a href="#Rest">Open quiet time →</a>}{b.kind==='study'&&<button onClick={()=>put('plan/'+b.id,!get('plan/'+b.id))}>{get('plan/'+b.id)?'Reopen':'Mark done'}</button>}</details>)}
  <p>Ticks in Minehealth are separate from Focusdesk. Use one optional block for one missed core.</p>
  {d.check?.length===2&&<div className="quiz" key={date}><small>Quick check</small><p>{d.check[0]}</p><details><summary>Reveal answer</summary><p>{d.check[1]}</p></details></div>}</Card>
- <div className="stack"><Card name="Focus timer" icon={Timer}><Pomodoro/></Card><Woodland/><a className="tile" href="#Study"><Item name="book"/>JEE chapter tracker →</a><a className="tile" href="#Distractions"><Item name="moon"/>Distraction log →</a></div></div></>}
+ <div className="stack"><Card name="Focus timer" icon={Timer}><Pomodoro/></Card><a className="tile respite" href="#Rest"><Item name="moon"/>Quiet time · NSDR, yoga nidra or meditation →</a><Woodland/><a className="tile" href="#Study"><Item name="book"/>JEE chapter tracker →</a><a className="tile" href="#Distractions"><Item name="moon"/>Distraction log →</a></div></div></>}
 export function AlarmList({med=false}){
  let [name,set]=useState(''),[value,at]=useState('07:00'),[id,edit]=useState(''),kind=med?'med':'alarm',rows=all(kind).sort((a,b)=>a.time.localeCompare(b.time))
  return <Card name={med?'Medication reminders':'Daily alarms'} icon={AlarmClock}>
@@ -79,8 +81,8 @@ function Hydration(){
  let w=get('config/water',{from:8,until:20,interval:2,on:false}),[x,set]=useState(w)
  return <Card name="Water breaks" icon={Droplets}><div className="row">
  {['from','until','interval'].map((k,i)=><label key={k}>{['From','Until','Every'][i]}<select value={x[k]} onChange={e=>set({...x,[k]:+e.target.value})}>{(i===2?[1,2,3,4]:Array.from({length:24},(_,n)=>n)).map(v=><option key={v} value={v}>{v}{i===2?' h':':00'}</option>)}</select></label>)}</div>
- <p>{w.on?'Alerts at '+waterTimes().map(v=>v.time).join(', ')+' IST.':'Optional daytime reminders, currently off.'}</p>
- <div className="row"><button disabled={x.from>x.until} onClick={()=>{put('config/water',{...x,on:true});if(phone&&!status().notify)send('notify')}}>{w.on?'Update times':'Turn on'}</button>{w.on&&<button onClick={()=>put('config/water',{...w,on:false})}>Turn off</button>}</div></Card>
+ {w.on&&w.count>0&&<p>{w.count} reminders from your goals. Updating the controls here switches to hourly intervals.</p>}<p>{w.on?'Alerts at '+waterTimes().map(v=>v.time).join(', ')+' IST.':'Optional daytime reminders, currently off.'}</p>
+ <div className="row"><button disabled={x.from>x.until} onClick={()=>{put('config/water',{...x,count:null,on:true});if(phone&&!status().notify)send('notify')}}>{w.on?'Update times':'Turn on'}</button>{w.on&&<button onClick={()=>put('config/water',{...w,on:false})}>Turn off</button>}</div></Card>
 }
 export function Alarms(){
  let s=React.useSyncExternalStore(watchSync,status)
@@ -94,7 +96,4 @@ export function Health(){
  <div className="row">{[1,2,3,4,5].map(v=><button key={v} className={v===n?'chosen':''} onClick={()=>set(v)}>{v}</button>)}</div>
  <textarea value={txt} placeholder="What did you notice?" onChange={e=>write(e.target.value)}/><button className="primary" onClick={()=>{add('skin',{note:txt,severity:n});write('');toast('Entry saved')}}>Save entry</button>
  {rows.slice(0,10).map(r=><div className="line" key={r.id}><div className="grow"><small>{r.date} · {r.severity}/5</small>{r.note}</div><Remove k={'skin/'+r.id}/></div>)}</Card><Calm/></div></div>}
-export function Calm(){useTick();let t=get('local/calm'),n=t?Math.max(0,Math.ceil((t.end-Date.now())/1000)):0
- return <Card name="Quiet time"><p>Meditation or a screen break · {sum(all('calm'),'duration_mins')} min logged</p>
- {t?<div className="row"><strong>{Math.floor(n/60)}:{String(n%60).padStart(2,'0')}</strong>{!n&&<button onClick={()=>{add('calm',{duration_mins:t.m});put('local/calm',null)}}>Log session</button>}<button onClick={()=>put('local/calm',null)}>Cancel</button></div>:<div className="row">{[5,10,15,20,30].map(m=><button key={m} onClick={()=>put('local/calm',{m,end:Date.now()+60000*m})}>{m}m</button>)}</div>}</Card>}
-
+export function Calm(){return <Card name="Quiet time"><p>{sum(all('calm'),'duration_mins')} min logged · NSDR, yoga nidra and meditation</p><a href="#Rest">{get('local/calm')?'Continue session':'Visit the lake'} →</a></Card>}

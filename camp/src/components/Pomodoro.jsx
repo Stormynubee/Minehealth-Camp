@@ -1,5 +1,6 @@
 import React,{useState,useRef,useEffect} from 'react'
 import {get,put,batch,day,uid} from '../store'
+import {celebrate} from '../daily'
 import {toast} from 'sonner'
 import {send,phone,status} from '../bridge'
 import {Grove,SeedPicker,GuardPanel} from '../Grove'
@@ -15,7 +16,7 @@ export function TimerDriver(){
  let rest=t.phase==='focus',end=t.end+1200000
  let changes=[['clock/current',rest&&end>Date.now()?{...t,phase:'rest',end,left:1200000}:{...initial,minutes:t.minutes,left:t.minutes*60000}]]
  if(rest)changes.push(['focus/'+t.id,{id:t.id,date:new Date(t.end+19800000).toISOString().slice(0,10),tree:t.tree??0,subject:t.subject||'Study',duration_mins:t.minutes}])
- processing.current=true;batch(changes).then(()=>{toast(rest?'Focus complete. Time for a break.':'Break complete.');if(!phone||!status().notify)send('chime')}).finally(()=>processing.current=false)
+ processing.current=true;batch(changes).then(()=>{if(rest)celebrate('Tree grown. Time to rest!',t.minutes);else toast('Break complete.');if(!phone||!status().notify)send('chime')}).finally(()=>processing.current=false)
  })
  return null
 }
@@ -38,6 +39,6 @@ export default function Pomodoro(){
  <button className="linkBtn" onClick={()=>ref.current.showModal()}><Maximize2 size={16}/>Enter focus room</button>
  <p>20 min rest follows. Your chart stays unchanged.</p><GuardPanel solo/>
  <dialog ref={ref} className="room" aria-label="Focus room">
- <img src="lodge.png" alt=""/><Motes/><button className="roomExit" aria-label="Exit focus room" onClick={()=>ref.current.close()}><X size={24}/></button>
+ <img src="lake.png" alt=""/><Motes/><button className="roomExit" aria-label="Exit focus room" onClick={()=>ref.current.close()}><X size={24}/></button>
  <div className="roomMain">{forest}{face}<div className="roomTask">{rest?'Time to stretch and rest.':t.subject||'One task at a time'}</div>{controls}</div><Pet pose={rest?3:1}/></dialog></div>
 }

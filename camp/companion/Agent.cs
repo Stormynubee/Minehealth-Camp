@@ -10,6 +10,8 @@ namespace Miso {
 public class Answer {public string Text="",Error="";}
 public class Agent {
  public const string Id="deepseek/deepseek-v4.1-flash";
+ public const string Alternative="deepseek/deepseek-v4-flash";
+ public static string Label(bool v4){return v4?"DeepSeek V4 Flash":"DeepSeek V4.1 Flash";}
  const string Api="https://api.commandcode.ai/provider/v1/";
  public static string Friendly(int n){
    switch(n){
@@ -18,7 +20,10 @@ public class Agent {
     case 403:return "Check Provider API and model access on your plan.";
     case 404:return "This provider route or model is unavailable.";
     case 429:return "Rate limit reached. Try again later.";
-    case 400:return "The provider declined the request. Check model access.";
+    case 400:return "Request declined. Start a new chat or switch Flash versions in Settings.";
+    case 413:return "Message too large. Start a new chat or turn off schedule sharing.";
+    case 408:case 504:return "Command Code timed out. Try a shorter message.";
+    case 500:case 502:case 503:return "Command Code is temporarily unavailable. Try again later.";
     default:return n==0?"Can’t reach Command Code right now.":"Command Code returned HTTP "+n+".";
    }
  }
@@ -44,22 +49,25 @@ public class Agent {
   if(s.Length==0||Store.LooksPrivate(s))return new Answer{Error="No readable reply. Try a shorter prompt."};
   return new Answer{Text=s.Length>6500?s.Substring(0,6500):s};
  }
- public static Task<Answer> Ask(string session,string system,Message[] turns,bool test=false,bool mini=false){
+ public static Task<Answer> Ask(string session,string system,Message[] turns,bool test=false,bool mini=false,bool v4=false){
   return Task.Run(delegate(){
    var auth=Store.Key();
+   string modelId=v4?Alternative:Id;
+   if(String.IsNullOrWhiteSpace(session))session=Guid.NewGuid().ToString();
    if(String.IsNullOrWhiteSpace(auth))return new Answer{Error="Add a Command Code key in Settings."};
    try{
     if(test){
       var catalog=Request("models",auth,session,null);
-      bool match=((System.Collections.IEnumerable)catalog["data"]).OfType<Dictionary<string,object>>().Any(x=>x.ContainsKey("id")&&(x["id"] as string)==Id);
-      if(!match)return new Answer{Error="V4.1 Flash isn’t in the current model list. No substitute was selected."};
+      bool match=((System.Collections.IEnumerable)catalog["data"]).OfType<Dictionary<string,object>>().Any(x=>x.ContainsKey("id")&&(x["id"] as string)==modelId);
+      if(!match)return new Answer{Error=Label(v4)+" is unavailable. Try the other Flash version in Settings."};
       system="Reply only with OK.";turns=new[]{new Message("user","Connection check")};
     }
     var msgs=new List<Message>{new Message("system",system)};msgs.AddRange(turns);
-    var result=Parse(Request("chat/completions",auth,session,new{model=Id,messages=msgs,max_tokens=test?120:mini?200:1400,stream=false}));
-    if(test&&result.Error=="")result.Text="Connected to DeepSeek V4.1 Flash.";
+    var result=Parse(Request("chat/completions",auth,session,new{model=modelId,messages=msgs,max_tokens=test?512:mini?400:1800,stream=false}));
+    if(test&&result.Error=="")result.Text="Connected to "+Label(v4)+".";
     return result;
    }catch(WebException ex){
+     if(ex.Status==WebExceptionStatus.Timeout)return new Answer{Error=Friendly(408)};
      using(var res=ex.Response as HttpWebResponse){return new Answer{Error=Friendly(res==null?0:(int)res.StatusCode)};}
    }catch{return new Answer{Error="Couldn’t read the provider response. Check the connection in Settings."};}
   });

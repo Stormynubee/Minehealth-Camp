@@ -8,6 +8,10 @@ import './camp.css'
 import './world.css'
 import './together.css'
 import './expedition.css'
+import './lake.css'
+import {Landing,Profile} from './Landing'
+import {Tasks,Rewards} from './Daybook'
+import {Quiet,QuietDriver} from './Quiet'
 import {Finder,TimerStrip} from './Expedition'
 import Together,{DuoDriver,TogetherLink,WindowControls} from './Together'
 import Item from './Items'
@@ -24,16 +28,17 @@ import Creative from './pages/Creative'
 import Career from './pages/Career'
 import Awards from './pages/Achievements'
 import Distractions from './pages/Focus'
-const pages={Camp:[Home,House,'Base camp'],Health:[Health,HeartPulse,'Health & habits'],Focus:[Schedule,Timer,'Focus & schedule'],Alarms:[Alarms,AlarmClock,'Alarms & goals'],More:[More,Grid2X2,'Inventory'],Study:[Study,BookOpen,'Study quest'],Journal:[Vault,NotebookPen,'Private journal'],Miso:[Companion,Cat,'Companions'],Awards:[Awards,Trophy,'Achievements'],Code:[Code,CodeXml,'Code & robotics'],Career:[Career,Briefcase,'Career log'],Creative:[Creative,Palette,'Creative desk'],Distractions:[Distractions,Target,'Focus log'],Sync:[Connect,Cloud,'Sync & backup'],Together:[Together,HeartPulse,'Together']}
-const art={Camp:'house',Health:'heart',Focus:'focus',Alarms:'clock',More:'bag',Study:'book',Journal:'quest',Miso:'lotus',Awards:'crown',Code:'gem',Career:'boot',Creative:'sun',Distractions:'moon',Sync:'chest'}
-const catalog={Study:'JEE chapters and revision',Journal:'Locked notes and photos',Miso:'Coats, name and offline helper',Awards:'Badges and milestones',Code:'Projects and practice',Career:'Track opportunities',Creative:'Ideas and hobbies',Distractions:'Reflect on interruptions',Sync:'Pair devices and export data'}
-function More(){return <div className="inventory">{[['My camp','Miso','Awards','Sync'],['Study tools','Study','Distractions','Journal'],['Workshop','Code','Creative','Career']].map(([title,...keys])=><section key={title}><small>{title}</small><div className="tiles">{keys.map(k=><a className="tile" href={'#'+k} key={k}><Item name={art[k]} size={40}/><div className="grow"><h3>{k==='Miso'?'Miso’s den':pages[k][2]}</h3><span>{catalog[k]}</span></div><ChevronRight size={18}/></a>)}</div></section>)}</div>}
+const pages={Camp:[Home,House,'Base camp'],Health:[Health,HeartPulse,'Health & habits'],Focus:[Schedule,Timer,'Focus & schedule'],Alarms:[Alarms,AlarmClock,'Alarms & goals'],More:[More,Grid2X2,'Inventory'],Tasks:[Tasks,Target,'To-do list'],Rest:[Quiet,HeartPulse,'Quiet time'],Profile:[Profile,Settings,'Profile & goals'],Study:[Study,BookOpen,'Study quest'],Journal:[Vault,NotebookPen,'Private journal'],Miso:[Companion,Cat,'Companions'],Awards:[Awards,Trophy,'Achievements'],Code:[Code,CodeXml,'Code & robotics'],Career:[Career,Briefcase,'Career log'],Creative:[Creative,Palette,'Creative desk'],Distractions:[Distractions,Target,'Focus log'],Sync:[Connect,Cloud,'Sync & backup'],Together:[Together,HeartPulse,'Together']}
+const art={Profile:'star',Tasks:'quest',Rest:'moon',Camp:'house',Health:'heart',Focus:'focus',Alarms:'clock',More:'bag',Study:'book',Journal:'quest',Miso:'lotus',Awards:'crown',Code:'gem',Career:'boot',Creative:'sun',Distractions:'moon',Sync:'chest'}
+const catalog={Profile:'Daily targets and local sign-in',Tasks:'Plan, prioritize and focus',Rest:'NSDR, yoga nidra and meditation',Study:'JEE chapters and revision',Journal:'Locked notes and photos',Miso:'Coats, name and offline helper',Awards:'Badges and milestones',Code:'Projects and practice',Career:'Track opportunities',Creative:'Ideas and hobbies',Distractions:'Reflect on interruptions',Sync:'Pair devices and export data'}
+function More(){return <div className="inventory">{[['Daily routine','Tasks','Rest','Profile'],['My camp','Miso','Awards','Sync'],['Study tools','Study','Distractions','Journal'],['Workshop','Code','Creative','Career']].map(([title,...keys])=><section key={title}><small>{title}</small><div className="tiles">{keys.map(k=><a className="tile" href={'#'+k} key={k}><Item name={art[k]} size={40}/><div className="grow"><h3>{k==='Miso'?'Miso’s den':pages[k][2]}</h3><span>{catalog[k]}</span></div><ChevronRight size={18}/></a>)}</div></section>)}</div>}
 function current(){let k=location.hash==='#Focus/schedule'?'Focus':location.hash.slice(1);return Object.hasOwn(pages,k)?k:'Camp'}
 class Boundary extends React.Component{
  state={bad:false};static getDerivedStateFromError(){return {bad:true}}
  render(){return this.state.bad?<div className="panel">This view could not load. Your other tools are available. <a href="#Camp">Back to camp</a></div>:this.props.children}}
 function Main(){
  useEffect(()=>{window.campReady?.()},[])
+ const [entered,enter]=useState(()=>!!get('local/arrived')&&!get('local/signin'))
  useData();let [key,go]=useState(current),[refresh,bump]=useState(0),[date,change]=useState(day())
  useEffect(()=>{let nav=()=>{go(current());window.scrollTo(0,0)},imported=e=>{if(['Study','Awards','Creative','Career','Code','Distractions'].includes(current())&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName))bump(n=>n+1);toast(e.detail+' changes synced')}
  window.addEventListener('hashchange',nav);window.addEventListener('camp-import',imported)
@@ -42,7 +47,8 @@ function Main(){
  return ()=>{off();clearInterval(ticker);window.removeEventListener('hashchange',nav);window.removeEventListener('camp-import',imported)}},[])
  let [View,,name]=pages[key],p=profile(),t=theme(),sub=!!catalog[key]
  React.useLayoutEffect(()=>{document.documentElement.dataset.accent=t.accent;document.documentElement.dataset.motion=String(t.motion);document.title='Minehealth | '+name},[t.accent,t.motion,key])
- return <><Toaster theme="dark" position="top-center"/><TimerDriver/><DuoDriver/>
+ if(!entered)return <Landing enter={()=>{window.scrollTo(0,0);enter(true)}}/>
+ return <><Rewards/><QuietDriver/><Toaster theme="dark" position="top-center"/><TimerDriver/><DuoDriver/>
  <div className="skybar"><div className="bar"><a className="brand" href="#Camp"><Item name="grass" size={40}/><span>Mine<b>health</b></span></a>
  <nav aria-label="Main">{Object.keys(pages).slice(0,5).map(k=>{let active=key===k||k==='More'&&sub;return <a key={k} aria-current={active?'page':undefined} className={active?'here':''} href={'#'+k}><Item name={art[k]} size={24}/>{k}</a>})}</nav>
  <Finder/><TogetherLink/><a className="level" href="#Awards" title={p.total_xp+' XP total'}><Item name="star" size={28}/><div><div>Lv. {p.level}<span>{p.total_xp%500} / 500 XP</span></div><div className="track"><i style={{width:(p.total_xp%500)/5+'%'}}/></div></div></a>

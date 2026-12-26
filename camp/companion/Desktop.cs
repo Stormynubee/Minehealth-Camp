@@ -149,7 +149,7 @@ public partial class Cat {
    action=2;actionTo=e.time+18500;Say(hint,app);
    if(a.pep&&pepped!=target&&!busy&&Store.Key()!=""){
      pepped=target;
-     var r=await Agent.Ask(Guid.NewGuid().ToString(),e.Context(),new[]{new Message("user","Give me one playful, kind, concrete return-to-focus prompt in at most 13 words.")},false,true);
+     var r=await Agent.Ask(Guid.NewGuid().ToString(),"You are a supportive study companion.",new[]{new Message("user","Give me one playful, kind, concrete return-to-focus prompt in at most 13 words.")},false,true,a.useV4);
      if(!exiting&&e.OnDuty&&bubble.IsVisible&&e.Scope==target&&r.Error==""&&r.Text.Length<=100&&Watch.Match(a,Watch.Foreground())==app)
        Say(app+" · "+r.Text,app);
    }

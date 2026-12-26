@@ -27,7 +27,7 @@ with sync_playwright() as pl:
   def go(page):
    p.goto(url+'/#'+page)
    p.locator('.page'+page).wait_for()
-  p.goto(url);p.get_by_role('heading',name='Quests',exact=True).wait_for();p.locator('#gate').wait_for(state='detached')
+  p.goto(url);p.get_by_text('Continue with current settings',exact=True).click();p.get_by_role('heading',name='Quests',exact=True).wait_for();p.locator('#gate').wait_for(state='detached')
   p.evaluate('document.fonts.ready')
   assert p.evaluate("document.fonts.check('20px Campfire')")
   shot('Sunset')

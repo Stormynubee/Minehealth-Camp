@@ -145,13 +145,14 @@ class Camp:Form {
  var w=view.CoreWebView2;
  w.Settings.AreBrowserAcceleratorKeysEnabled=false;w.Settings.AreDevToolsEnabled=false;w.Settings.AreDefaultContextMenusEnabled=false;w.Settings.AreHostObjectsAllowed=false;
  w.SetVirtualHostNameToFolderMapping("camp.minehealth.invalid",Path.Combine(Boot.Dir,"web"),CoreWebView2HostResourceAccessKind.Deny);
- w.NavigationStarting+=(o,a)=>{if(!a.Uri.StartsWith("https://camp.minehealth.invalid/index.html",StringComparison.Ordinal))a.Cancel=true;};
+ w.NavigationStarting+=(o,a)=>{if(!Boot.Test){petModel="";Bus.Clear(Bus.Frame);}if(!a.Uri.StartsWith("https://camp.minehealth.invalid/index.html",StringComparison.Ordinal))a.Cancel=true;};
  w.NewWindowRequested+=(o,a)=>a.Handled=true;
  w.PermissionRequested+=(o,a)=>a.State=CoreWebView2PermissionState.Deny;
  w.WebMessageReceived+=Receive;
  w.Navigate("https://camp.minehealth.invalid/index.html");
  if(!Boot.Test)timer.Start();
  if(Boot.Test){await Task.Delay(3800);
+ await w.ExecuteScriptAsync("document.querySelector('.quickEntry')?.click()");await Task.Delay(800);
  if(Environment.GetCommandLineArgs().Contains("--check-forest")){
  await w.ExecuteScriptAsync("window.campEvent({type:'forest-command',action:{cmd:'start',minutes:45,tree:1,session:''}});location.hash='Focus'");
  await Task.Delay(600);

@@ -4,6 +4,7 @@ import {phone,win,onNative,send,status,watchSync} from './bridge'
 import {useDuo,change,syncRoom} from './duo'
 import Item from './Items'
 import {usePetBridge} from './petBridge'
+import {celebrate} from './daily'
 import {toast} from 'sonner'
 import {X,Leaf,ArrowRight} from 'lucide-react'
 const kinds=['Emerald','Sakura','Honey','Frost']
@@ -140,7 +141,7 @@ export function ForestDriver(){
  useEffect(()=>{
   const t=d.focus
   if(t?.end&&t.end<=Date.now()&&!get('focus/'+t.id)){
-   put('focus/'+t.id,{id:t.id,date:new Date(t.end+19800000).toISOString().slice(0,10),subject:'Together',tree:get('config/seed',0),duration_mins:t.minutes})
+   put('focus/'+t.id,{id:t.id,date:new Date(t.end+19800000).toISOString().slice(0,10),subject:'Together',tree:get('config/seed',0),duration_mins:t.minutes}).then(()=>celebrate('A tree for two!',t.minutes))
   }
  },[d.focus?.id,d.focus?.end,!!shared])
  if(!flash||!f||(!shared&&flash.kind!=='local'))return null

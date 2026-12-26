@@ -17,7 +17,7 @@ with sync_playwright() as pl:
  p.set_default_timeout(5500)
  p.on('pageerror',lambda e:errors.append(str(e)))
  p.clock.install(time="2026-12-25T04:30:00Z")
- p.goto(url+'/#Focus')
+ p.goto(url+'/#Focus');p.get_by_text('Continue with current settings',exact=True).click()
  p.get_by_text('Enter focus room').click()
  room=p.locator('dialog[open]')
  assert room.locator('.digits').inner_text()=='90:00'

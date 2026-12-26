@@ -38,7 +38,7 @@ with sync_playwright() as pl:
   p.set_default_timeout(20000)
   p.route('https://**/*',serve)
   p.add_init_script('window.CampAndroid={post:()=>{}}' if phone else 'window.chrome={webview:{postMessage:()=>{},addEventListener:()=>{}}}')
-  p.goto(url+'#Sync')
+  p.goto(url+'#Sync');p.get_by_text('Continue with current settings',exact=True).click()
   p.get_by_label('Connection',exact=True).select_option('paired')
   if phone:
    p.get_by_label('Minehealth pairing code').fill('f'*32)

@@ -38,7 +38,7 @@ public class State: Pocket {
  public bool showTree=true,forestMotion=true,allBrowsers=false;
  public bool monitor=false,edge=true,discord=true,watchAuto=true,quiet=false,onTop=true,pep=false,casual=false;
  public string extra="", context="",grant="",grantedScope="";
- public bool onboarded=false;
+ public bool onboarded=false,useV4=false,sendPlan=false;
  public long snooze=0;
  public double left=-1,top=-1;
 }
@@ -67,7 +67,7 @@ public static class Store{
  public static string overridePath {get{return FileOf("secret.bin");}}
  public static string Key(){
    try{if(File.Exists(overridePath))return Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(overridePath),null,DataProtectionScope.CurrentUser));}catch{}
-   return (Environment.GetEnvironmentVariable("COMMANDCODE_API_KEY",EnvironmentVariableTarget.User)??Environment.GetEnvironmentVariable("COMMANDCODE_API_KEY")??"").Trim();
+   return (Environment.GetEnvironmentVariable("COMMANDCODE_API_KEY",EnvironmentVariableTarget.User)??Environment.GetEnvironmentVariable("COMMANDCODE_API_KEY")??Environment.GetEnvironmentVariable("CMD_API_KEY",EnvironmentVariableTarget.User)??Environment.GetEnvironmentVariable("CMD_API_KEY")??"").Trim();
  }
  public static void SetKey(string s){
   if(s.Length==0){if(File.Exists(overridePath))File.Delete(overridePath);return;}
@@ -75,7 +75,7 @@ public static class Store{
   Directory.CreateDirectory(Folder);
   File.WriteAllBytes(overridePath,ProtectedData.Protect(Encoding.UTF8.GetBytes(s),null,DataProtectionScope.CurrentUser));
  }
- public static bool LooksPrivate(string s){return Regex.IsMatch(s??"",@"(user_|sk-|Bearer\s+|api[_ -]?key\s*[:=])[\w\-]{12,}",RegexOptions.IgnoreCase);}
+ public static bool LooksPrivate(string s){return Regex.IsMatch(s??"",@"(user_|sk-|DUO-|PHONE-|Bearer\s+|api[_ -]?key\s*[:=])[\w\-]{12,}",RegexOptions.IgnoreCase);}
  public static string Portable(Pocket a){
   return Json().Serialize(new Pocket{name=a.name,coat=a.coat,work=a.work,rest=a.rest,done=a.done,rounds=a.rounds,mode=a.mode,end=a.end,paused=a.paused,span=a.span,origin=a.origin})
   .Replace("<",@"\u003c").Replace(">",@"\u003e").Replace("&",@"\u0026");
@@ -128,6 +128,11 @@ public class Engine{
     if(day==null)return "Custom Pomodoro available";
     var d=day.entries.FirstOrDefault(b=>b.start>ist.TimeOfDay.TotalMinutes);
     return d==null?"End of the study day":Entry.Format(d.start)+"   "+d.shortName;
+ }
+ public static string Numbers(int[] a){
+  if(a==null||a.Length!=20||a.Any(n=>n<0||n>99999999))return "";
+  string[] keys={"water glasses","water goal","completed to-dos","task goal","focus sessions","session goal","quiet minutes","quiet goal in minutes","focus minutes","open tasks","habits checked","available habits","scheduled water reminders","other alarms","NSDR minutes","yoga nidra minutes","meditation minutes","streak in days","level","lifetime XP"};
+  return "\nMinehealth totals today (IST, zero goals are off, reminders are not actual drinks): "+String.Join(", ",keys.Select((key,i)=>key+" "+a[i]))+".";
  }
  public string Context(){
   var sb=new StringBuilder(Store.Read("coach"));

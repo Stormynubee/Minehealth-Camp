@@ -8,5 +8,5 @@ Copy-Item -LiteralPath $Loader -Destination "$staging\WebView2Loader.dll"
 Copy-Item -Recurse -Force -LiteralPath web -Destination $staging
 Compress-Archive -Path "$staging\*" -DestinationPath ../camp34-build.zip -Force
 $compiler="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-& $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /win32icon:windows\camp.ico /win32manifest:windows\camp.manifest /resource:..\camp34-build.zip,bundle "/out:$dest\Minehealth-3.5.exe" /r:System.Security.dll /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "/r:$Sdk\Microsoft.Web.WebView2.Core.dll" "/r:$Sdk\Microsoft.Web.WebView2.WinForms.dll" windows\App.cs windows\Guard.cs windows\ForestGuard.cs windows\ForestBus.cs
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /win32icon:windows\camp.ico /win32manifest:windows\camp.manifest /resource:..\camp34-build.zip,bundle "/out:$dest\Minehealth-3.6.exe" /r:System.Security.dll /r:System.Web.Extensions.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "/r:$Sdk\Microsoft.Web.WebView2.Core.dll" "/r:$Sdk\Microsoft.Web.WebView2.WinForms.dll" windows\App.cs windows\Guard.cs windows\ForestGuard.cs windows\ForestBus.cs
 if($LASTEXITCODE){throw 'C# compile failed'}
