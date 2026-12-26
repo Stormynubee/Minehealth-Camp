@@ -69,7 +69,7 @@ function Clock({start,ended}){
  useTick()
  return <small className="bClock"><Clock3 size={14}/>{stamp((ended||Date.now())-start)}</small>
 }
-function Answer({q,m,advance,toll,edit,run,paused,pausedTotal}){
+function Answer({learn,skip,q,m,advance,toll,edit,run,paused,pausedTotal}){
  const [opened]=useState(()=>Date.now()-pausedTotal),started=opened+pausedTotal,[done,mark]=useState(null),[work,type]=useState(''),[shown,reveal]=useState(false)
  const [guessed,guess]=useState(false),[tag,setTag]=useState(''),[clue,note]=useState('')
  const [prior]=useState(()=>m.seen.get(q.id)?.review)
@@ -107,12 +107,13 @@ function Answer({q,m,advance,toll,edit,run,paused,pausedTotal}){
  <Clock start={started} ended={hold||done?.at||paused}/></div>
  <div className="bRow"><span className="bTopic">{q.chapter}</span>{!toll&&!done&&!run&&<button className="bIcon" aria-label="Edit this question" onClick={()=>edit(q)}><Pencil size={15}/></button>}</div>
  <h2 className="bPrompt"><Text value={q.prompt}/></h2>
+ {!done&&!toll&&!run&&!shown&&<div className="bHelp"><button onClick={learn}><BookOpen size={16}/> Learn first</button><button onClick={skip}>Skip ungraded <ArrowRight size={15}/></button></div>}
  {automatic?<div className="bChoices">{order.map((v,i)=><button key={i} disabled={!!done} className={done?(v.correct?'right':choice===i?'wrong':'dim'):''} onClick={()=>submit(v.correct,i)}>
  <b>{'ABCD'[i]}</b><span>{v.label}</span>{done&&v.correct&&<Check size={17}/>}</button>)}</div>:
  <><textarea readOnly={shown} aria-label="Working" rows="3" placeholder="Work on paper or jot down a first step here…" value={work} onChange={e=>type(e.target.value)} maxLength="2400"/>
  {!shown&&<button className="bAction" onClick={()=>{freeze(Date.now());reveal(true)}}>Compare my answer <ArrowRight size={17}/></button>}</>}
  {!done&&<div className="bRow bUnder"><label className="bCheck"><input type="checkbox" checked={guessed} onChange={e=>guess(e.target.checked)}/>I’m guessing</label>
- {!toll&&<button className="bText" onClick={()=>advance(q)}>Skip for now →</button>}</div>}
+ {!toll&&(run||shown)&&<button className="bText" onClick={()=>advance(q)}>Skip for now →</button>}</div>}
  {shown&&<section className={'bKey '+(done&&!correct?'retry':'')}>
  <div className="bRow"><b>{done?(correct?'Correct · −1 HP':done.result==='guessed'?'Guess saved for review':'Try this again later'):'Worked answer'}</b>
  {done&&<small>{done.result==='slow'?'Slow · ':''}{done.secs}s</small>}</div>
@@ -160,7 +161,10 @@ export default function Boards(){
  useEffect(()=>{if(breakEnd&&(Date.now()>=breakEnd||t||r))endBreak()},[breakEnd,Math.ceil((breakEnd-Date.now())/1000),t?.id,r?.id])
  useEffect(()=>{if(t){open('');card(null)}},[t?.id])
  const initial=useRef(null)
- const signature=[s.filter,s.mode,t?.id,r?.id,version].join('|')
+ const [learn,study]=useState(false)
+ useEffect(()=>{if(t||r)study(false)},[t?.id,r?.id])
+ const topics=[...new Set(m.deck.filter(x=>!x.hidden&&(s.filter==='Mix'||x.subject===s.filter)).map(x=>x.chapter))].sort()
+ const signature=[s.filter,s.chapter,s.mode,t?.id,r?.id,version].join('|')
  if(initial.current?.signature!==signature){
   const id=t?(retry?.id===t.id?retry.qid:shortCard(t).id):r&&!r.answered?r.qid:selected
   const q=(t&&retry?.id!==t.id?shortCard(t):m.deck.find(x=>x.id===id&&!x.hidden&&(!t||x.choices.length)))||(t?shortCard(t):m.next())
@@ -168,11 +172,14 @@ export default function Boards(){
  }
  const q=initial.current.q
  const chooseCard=async q=>{
+  study(false)
   await put('local/boardPage',q?{date:day(),qid:q.id}:null)
   open('');choose(q?.id||'');restart(n=>n+1)
   window.scrollTo(0,0)
  }
  const change=async data=>{
+  if('filter' in data)data.chapter=''
+  study(false)
   choose('');await batch([['config/boards',{...s,...data}],['local/boardPage',null]])
   restart(n=>n+1)
  }
@@ -192,7 +199,7 @@ export default function Boards(){
  if(t&&phone&&devices())return <div className="bBlank"><TollNotice t={t}/><p>{status().text}</p><a href="#Sync">Check pairing</a></div>
  return <div className="bDesk">
  <div className="bTop"><div className="bTitle"><small>CLASS XII &nbsp; / &nbsp; BOARD PRACTICE</small>
- <h1>{examNext?(dayCount===0?examNext[1]+' today':dayCount+' day'+(dayCount===1?'':'s')+' to '+examNext[1]):'One question at a time'}</h1></div>
+ <h1>{examNext?(dayCount===0?examNext[1]+' today':dayCount+' day'+(dayCount===1?'':'s')+' to '+examNext[1]):'Practice at your pace'}</h1></div>
  <div className="bBar">
  <button disabled={!!t} onClick={()=>open('bank')}><BookOpen size={17}/> Bank</button>
  <button disabled={!!t} onClick={()=>open('review')}><NotebookPen size={17}/> Review {due>0&&<b>{due}</b>}</button>
@@ -207,12 +214,20 @@ export default function Boards(){
  <button onClick={()=>finish()}>{left?'End timer':'Keep going'}</button></div>:
  <div className="bFilters">
  <select aria-label="Subject" value={s.filter} onChange={e=>change({filter:e.target.value})}><option value="Mix">Mixed subjects</option>{subjects.map(n=><option key={n}>{n}</option>)}</select>
+ <select aria-label="Chapter" value={s.chapter||''} onChange={e=>change({chapter:e.target.value,mode:'Mixed'})}><option value="">All chapters</option>{topics.map(c=><option key={c}>{c}</option>)}</select>
  <select aria-label="Question type" value={s.mode} onChange={e=>change({mode:e.target.value})}><option value="Mixed">All formats</option><option value="Quick">Quick checks</option><option value="Paper">On paper</option><option value="Due">Due now</option><option value="Mine">My questions</option></select>
- <button className="bAction" disabled={!!breakStart} onClick={()=>begin(selected&&m.log[0]?.qid===q?.id?m.next({omit:q?.id}):q)}><Timer size={17}/> Start 90s</button>
+ <button className="bAction" disabled={!!breakStart||!q} onClick={()=>{study(false);begin(selected&&m.log[0]?.qid===q?.id?m.next({omit:q?.id}):q)}}><Timer size={17}/> Start 90s</button>
  </div>}
  {!t&&timeLeft>0?<div className="bBreak"><h2>{stamp(timeLeft)}</h2><p>Stand up or look outside. Your question will be waiting.</p><button onClick={endBreak}>Back to practice</button></div>:null}
  {
- q?<Answer paused={breakStart} pausedTotal={pausedTotal} key={signature+q.id} q={q} m={m} run={r} advance={advance} toll={t} edit={edit}/>:<div className="bQuestion"><h2>{s.mode==='Due'?'No reviews due in this selection.':'No questions in this selection.'}</h2><div className="bInline"><button className="bAction" onClick={()=>change({filter:'Mix',mode:'Mixed'})}>Mixed practice</button><button onClick={()=>edit(null)}>Add a question</button></div></div>}
+ q&&learn&&!r&&!t&&!breakStart?<article className="bQuestion bLearn">
+ <small>WORKED EXAMPLE · UNGRADED</small><h2>{q.chapter}</h2>
+ <p><Text value={q.prompt}/></p>
+ <div className="bMethod"><b>How to solve it</b><Text value={q.answer}/>{q.choices.length>0&&<strong>Answer · {q.choices[0]}</strong>}</div>
+ <p>Cover the steps and explain the first one from memory.</p>
+ <div className="bInline"><button className="bAction" onClick={()=>study(false)}>Try it myself</button>
+ <button onClick={()=>{study(false);advance(q)}}>Skip without scoring</button></div>
+ </article>:q?<Answer learn={()=>study(true)} skip={()=>advance(q)} paused={breakStart} pausedTotal={pausedTotal} key={signature+q.id} q={q} m={m} run={r} advance={advance} toll={t} edit={edit}/>:<div className="bQuestion"><h2>{s.mode==='Due'?'No reviews due in this selection.':'No questions in this selection.'}</h2><div className="bInline"><button className="bAction" onClick={()=>change({filter:'Mix',mode:'Mixed'})}>Mixed practice</button><button onClick={()=>edit(null)}>Add a question</button></div></div>}
  </section>
  <div className="bSide"><AudioShelf compact/></div>
  <div className="bBase"><div><small>{m.scene?'On your schedule':'Your pace'}</small><p>{m.scene?.brief||'Work on paper. Check the method. Retry what you miss.'}</p><a href="#Focus/schedule">Timetable →</a></div>

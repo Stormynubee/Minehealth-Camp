@@ -1,5 +1,12 @@
 # Camp release history
 
+## 3.7.1 | Learn before practising
+
+- Choose a chapter, read an ungraded worked example, then retry or skip.
+- Updated the practice layout for phones and desktop.
+- Added optional Windows question drafts through Command Code. Review the result before saving.
+- Includes Miso 3.7.0. Community builds still require a configured relay for Room.
+
 ## 3.7.0 | Board practice
 
 - Added 158 editable questions, timed starts, mistake reviews and four daily cat bosses.

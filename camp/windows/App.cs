@@ -250,6 +250,17 @@ string text=await w.ExecuteScriptAsync("document.body.innerText");File.WriteAllT
  }catch(Exception err){Boot.Fail(err);Environment.ExitCode=1;exit=true;Close();}
  }
  void Emit(object obj){if(!IsDisposed&&view.CoreWebView2!=null)view.CoreWebView2.PostWebMessageAsJson(json.Serialize(obj));}
+ bool generating;
+ async void Draft(Dictionary<string,object> request){
+  string id=Convert.ToString(request["id"]);
+  if(generating){Emit(new{type="bank-draft",id,error="A draft is already running."});return;}
+  generating=true;
+  try{
+   var result=await BoardDraft.Make(request);
+   Emit(new{type="bank-draft",id,error=result.Error,text=result.Text});
+  }catch{Emit(new{type="bank-draft",id,error="Check your chapter and Miso settings."});}
+  finally{generating=false;}
+ }
  void Receive(object sender,CoreWebView2WebMessageReceivedEventArgs args){
  if(!args.Source.StartsWith("https://camp.minehealth.invalid/"))return;
  try{
@@ -289,6 +300,7 @@ string text=await w.ExecuteScriptAsync("document.body.innerText");File.WriteAllT
  if(Convert.ToBoolean(m["cheer"]))Bloom("A leaf from your partner","You’ve got this. Keep growing together.");
  else Bloom("A little encouragement?","Your partner lost focus. Click to send a leaf.");
  break;
+ case "bank-generate":Draft(m);break;
  case "board-open":Bring();SetFull(true);break;
  case "fullscreen-state":Emit(new{type="fullscreen",on=full});break;
  case "fullscreen":SetFull(Convert.ToBoolean(m["on"]));break;

@@ -33,11 +33,11 @@ export function progress(attempts,date){
  due.sort((a,b)=>a.due.localeCompare(b.due))
  return {seen,due}
 }
-export function nextCard(cards,attempts,{date,filter='Mix',mode='Mixed',short=false,first='Physics',scheduled=[],omit='',offset=0}){
+export function nextCard(cards,attempts,{date,filter='Mix',mode='Mixed',chapter='',short=false,first='Physics',scheduled=[],omit='',offset=0}){
  const {seen,due}=progress(attempts,date)
  const recent=attempts.slice().sort((a,b)=>b.at-a.at)
  const today=recent.filter(x=>x.date===date),i=today.length+offset
- const valid=cards.filter(q=>!q.hidden&&(short?q.choices.length:(filter==='Mix'||q.subject===filter)
+ const valid=cards.filter(q=>!q.hidden&&(short?q.choices.length:(!chapter||q.chapter===chapter)&&(filter==='Mix'||q.subject===filter)
     &&(mode!=='Quick'||q.choices.length)&&(mode!=='Paper'||!q.choices.length)&&(mode!=='Mine'||q.custom)))
  if(!valid.length)return null
  const eligible=valid.length===1?valid:valid.filter(q=>q.id!==omit)

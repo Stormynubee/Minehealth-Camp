@@ -2,7 +2,7 @@ import React,{useState,useEffect} from 'react'
 import {Pencil,Plus,RefreshCw,ShieldCheck,X,RotateCcw} from 'lucide-react'
 import {toast} from 'sonner'
 import {uid,day,put,get} from './store'
-import {phone,send,status,sync,watchSync} from './bridge'
+import {win,onNative,phone,send,status,sync,watchSync} from './bridge'
 import {configureBoard,guard,base,devices} from './boardState'
 import {subjects} from './boardEngine'
 import {Guides,AudioShelf} from './Sound'
@@ -42,6 +42,33 @@ export function SessionOptions({m,close}){
  <p>A correct answer removes one HP. A miss or guess goes into review. A slow correct answer still counts. After a win you can stop or keep going. A new round starts at midnight IST.</p>
  <button className="bAction">Save target</button></form>
 }
+function Generator({draft,apply}){
+ const [pending,set]=useState(''),[error,warn]=useState('')
+ useEffect(()=>{
+  if(!pending)return
+  const stop=onNative(v=>{
+   if(v.type!=='bank-draft'||v.id!==pending)return
+   set('')
+   if(v.error)return warn(v.error)
+   try{
+    const {question,solution}=JSON.parse(v.text.trim().replace(/^\x60{3}(json)?\s*|\x60{3}$/gi,''))
+    if([question,solution].some((x,i)=>typeof x!=='string'||!x.trim()||x.length>[2000,3500][i]))throw Error()
+    apply(question,solution)
+    warn('Draft ready. Check the solution against your textbook before saving.')
+   }catch{warn('The reply was incomplete. Try again or write the question yourself.')}
+  })
+  const timer=setTimeout(()=>{set('');warn('Request timed out. Your bank is unchanged.')},55000)
+  return ()=>{clearTimeout(timer);stop()}
+ },[pending])
+ const run=()=>{
+  const id=uid();set(id);warn('')
+  send('bank-generate',{id,subject:draft.subject,chapter:draft.chapter.trim(),marks:String(draft.marks)})
+ }
+ return <details className="bGen"><summary>Draft with Command Code</summary>
+ <p>{win?'Enter a chapter above. Only the subject, topic and marks go to Command Code via your Miso key. Uses API credits. Start with a blank question and solution.':'Generate a draft on Windows and sync it here, or write your own below.'}</p>
+ {win&&<button type="button" disabled={!!pending||!draft.chapter.trim()||!!draft.prompt||!!draft.answer||!!draft.choices.length} onClick={run}>{pending?'Writing…':'Generate one example'}</button>}
+ <p role="status">{error}</p></details>
+}
 export function Editor({card,onDone}){
  const blank={subject:'Physics',prompt:'',answer:'',chapter:'',choices:[],marks:2,secs:150,kind:'Paper',id:'',tip:''}
  const [draft,set]=useState(card||blank)
@@ -61,6 +88,7 @@ export function Editor({card,onDone}){
  <h3>{edit?'Edit '+id:'Add a board question'}</h3>
  <div className="bCols"><label>Subject<select value={draft.subject} onChange={e=>update('subject',e.target.value)}>{subjects.map(s=><option key={s}>{s}</option>)}</select></label>
  <label>Chapter or reference<input maxLength="90" placeholder="e.g. NCERT 3.2 Q5" value={draft.chapter} onChange={e=>update('chapter',e.target.value)}/></label></div>
+ {!edit&&!mc&&<Generator key={draft.subject+':'+draft.chapter+':'+draft.marks} draft={draft} apply={(prompt,answer)=>set(old=>old.prompt||old.answer?old:{...old,prompt,answer})}/>}
  <label>Question<textarea required maxLength="2000" rows="3" value={draft.prompt} onChange={e=>update('prompt',e.target.value)}/></label>
  <label className="bCheck"><input type="checkbox" checked={mc} onChange={e=>{auto(e.target.checked);if(!draft.choices.length)update('choices',['','','',''])}}/>Automatically mark four choices</label>
  {mc&&<div className="bCols">{['Correct answer','Other choice 1','Other choice 2','Other choice 3'].map((n,i)=><label key={n}>{n}<input required maxLength="175" value={draft.choices[i]||''} onChange={e=>{const a=[...draft.choices];a[i]=e.target.value;update('choices',a)}}/></label>)}</div>}
