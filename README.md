@@ -1,3 +1,5 @@
+🍪 **cookie**
+
 <p align="center">
   <img src="docs/camp/cover.jpg" width="100%" alt="Minehealth 3.6 — Miso the calico cat in a pixel-art valley at sunset">
 </p>
