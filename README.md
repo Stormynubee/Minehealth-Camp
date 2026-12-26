@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/camp/cover.jpg" width="100%" alt="Minehealth 3.4 — Miso the calico cat in a pixel-art valley at sunset">
+  <img src="docs/camp/cover.jpg" width="100%" alt="Minehealth 3.5 — Miso the calico cat in a pixel-art valley at sunset">
 </p>
 
 <h1 align="center">Minehealth Camp</h1>
@@ -10,7 +10,7 @@
   <a href="docs/camp/BUILD.md"><img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-92ccff?style=flat-square&amp;labelColor=20243d"></a>
   <a href="docs/camp/BUILD.md#android"><img alt="Android 8+" src="https://img.shields.io/badge/Android-8%2B-b0ee78?style=flat-square&amp;labelColor=20243d"></a>
   <a href="docs/camp/SYNC.md"><img alt="Storage local first" src="https://img.shields.io/badge/Storage-local%20first-fbd389?style=flat-square&amp;labelColor=20243d"></a>
-  <a href="CHANGELOG.md"><img alt="Camp 3.4.0" src="https://img.shields.io/badge/Camp-3.4.0-cdb4ff?style=flat-square&amp;labelColor=20243d"></a>
+  <a href="CHANGELOG.md"><img alt="Camp 3.5.0" src="https://img.shields.io/badge/Camp-3.5.0-cdb4ff?style=flat-square&amp;labelColor=20243d"></a>
 </p>
 <p align="center">
   <b><a href="https://github.com/Stormynubee/Minehealth-Camp/archive/refs/heads/main.zip">Download source</a> · <a href="#try-camp">Quick start</a> · <a href="docs/camp/BUILD.md">Native builds</a> · <a href="docs/camp/SYNC.md">Pair devices</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="CONTRIBUTING.md">Contribute</a></b>
@@ -48,6 +48,22 @@ Right-click the floating cat on Windows and choose **Focus forest**. Pick Emeral
 
 [Configure a room](docs/camp/SYNC.md#together) to share a checklist, exchange Morse notes and run a joint timer. Each person chooses whether to share a distraction signal for that round. The signal leaves out the app name, title and URL. **Send a leaf** makes the other cat react. Your own journal and health records stay outside the room.
 
+### Send Miso to say it
+
+<table>
+<tr><td width="46%"><img alt="Miso's emote picker with Zoomies selected and a private preview" src="docs/camp/emotes.png" width="100%"></td>
+<td valign="middle">
+
+**16 playable emotes** · Give your partner a paw five after a tough problem, send a sleepy cat at bedtime or unleash the Zoomies.
+
+1. Open **Together → Emotes**, **Miso’s den → More emotes** or right-click the floating cat and choose **Send an emote**.
+2. Choose a pose. The preview stays on your device.
+3. Select **Send to partner**. Tap the received sticker to replay it, or choose **Reply with an emote**.
+
+</td></tr></table>
+
+Emotes travel with encrypted notes. They remember your chosen coat, queue offline and respect mute and shared focus. Both people need the updated client to see animations. Older versions can decode the caption as a Morse note. A phone needs a rebuild with the updated web client for the picker.
+
 ## One cat, two devices
 
 Open **More → Miso’s den → Send to phone** on a paired PC. The floating desktop cat disappears. Open Camp on Android to receive Miso. When the phone acknowledges the trip, the PC shows where Miso landed.
@@ -76,7 +92,7 @@ The personal timer defaults to **90 minutes of focus and 20 minutes of rest**. P
 
 ## Try Camp
 
-This standalone project continues [Minehealth](https://github.com/Stormynubee/Minehealth). The Windows apps are at **3.4** and the Android host is at **3.3**. This repository contains source and a fictional schedule. The screenshots use demo data.
+This standalone project continues [Minehealth](https://github.com/Stormynubee/Minehealth). The Windows apps are at **3.5** and the Android host is at **3.3**. This repository contains source and a fictional schedule. The screenshots use demo data.
 
 For a browser preview, use Node.js 22 and Python 3. Run these commands in a directory where you keep projects.
 

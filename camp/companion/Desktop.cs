@@ -92,7 +92,7 @@ public partial class Cat {
  void Menu(){
   var menu=new ContextMenu();
   Action<string,Action> item=(s,f)=>{var m=new MenuItem{Header=s};m.Click+=delegate{f();};menu.Items.Add(m);};
-  item("Study room",()=>Open(0));item("Focus forest",()=>Open(5));item("Preview forest nudge",()=>Petal("demo"));item("Chat with "+a.name,()=>Open(1));item("Throw yarn",()=>Play(5));item("Pet & phone",()=>Open(2));
+  item("Study room",()=>Open(0));item("Focus forest",()=>Open(5));item("Send an emote",OpenEmotes);item("Preview forest nudge",()=>Petal("demo"));item("Chat with "+a.name,()=>Open(1));item("Throw yarn",()=>Play(5));item("Pet & phone",()=>Open(2));
   item(a.monitor?"Turn watching off":"Enable focus watch",()=>{a.monitor=!a.monitor;a.snooze=0;watch.Clear();Save();if(bubble!=null)bubble.Hide();Refresh();});
   item(a.snooze>e.time?"End snooze":"Snooze for 30 min",()=>{a.snooze=a.snooze>e.time?0:e.time+1800000;Save();Refresh();});
   item("Settings",()=>Open(3));item("Quit Miso",Quit);menu.IsOpen=true;

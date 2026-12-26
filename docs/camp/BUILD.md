@@ -1,4 +1,4 @@
-# Build Minehealth Camp 3.4
+# Build Minehealth Camp 3.5
 
 [Overview](../../README.md) · [Pair devices](SYNC.md) · [Release notes](../../CHANGELOG.md)
 
@@ -28,7 +28,7 @@ $loader = Join-Path $sdk 'runtimes/win-x64/native/WebView2Loader.dll'
 ./windows/build.ps1 -Sdk $managed -Loader $loader
 ```
 
-Open `artifacts/Minehealth-3.4.exe` at the repository root. Closing the window keeps reminders running in the tray. Choose **Quit** there before replacing the executable. Windows builds are unsigned. The app must be running and the PC awake for desktop alerts.
+Open `artifacts/Minehealth-3.5.exe` at the repository root. Closing the window keeps reminders running in the tray. Choose **Quit** there before replacing the executable. Windows builds are unsigned. The app must be running and the PC awake for desktop alerts.
 
 ## Android
 
@@ -51,7 +51,7 @@ The companion requires Windows, WPF and the .NET Framework. Run the build in a c
 pwsh -NoProfile -File ./companion/build.ps1
 ```
 
-Open `artifacts/Miso-3.4.exe` alongside Camp. Quit older Miso processes first. The tray icon keeps study tools available while the cat visits Android. The companion can run its own timer or follow a Minehealth or Together round. Its optional coach is configured separately.
+Open `artifacts/Miso-3.5.exe` alongside Camp. Quit older Miso processes first. The tray icon keeps study tools available while the cat visits Android. The companion can run its own timer or follow a Minehealth or Together round. Its optional coach is configured separately.
 
 ## Test the client
 

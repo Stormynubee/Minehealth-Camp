@@ -22,7 +22,7 @@ body:
     id: version
     attributes:
       label: App and OS version
-      placeholder: Camp 3.4.0 on Windows 11
+      placeholder: Camp 3.5.0 on Windows 11
   - type: textarea
     id: steps
     attributes:

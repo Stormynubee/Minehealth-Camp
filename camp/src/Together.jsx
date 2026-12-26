@@ -1,5 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react'
 import {Maximize,Minimize,Copy,Check,Trash2,Send,Plus,Bell,BellOff,RefreshCw,X,ArrowRight} from 'lucide-react'
+import {EmoteDesk,EmoteButton,EmoteCard} from './Emotes'
+import {emoteFor} from './emoteCatalog'
 import {toast} from 'sonner'
 import {GuardPanel,Grove,ForestDriver,pulse} from './Grove'
 import {uid,get} from './store'
@@ -55,7 +57,7 @@ export function DuoDriver(){
   send('duo-signal',{signal,until:'0'})
   document.documentElement.dataset.letter=signal?'yes':'no'
  },[signal])
- return <ForestDriver/>
+ return <><ForestDriver/><EmoteDesk d={d} quiet={focus}/></>
 }
 function run(fn){return async()=>{try{await fn()}catch(e){toast.error(e.message)}}}
 function edit(kind,value){try{change(kind,value);return true}catch(e){toast.error(e.message);return false}}
@@ -170,11 +172,11 @@ function Round({d}){
  {phase==='active'&&<button className="leafBtn" onClick={()=>{pulse(d,'leaf');toast('Leaf sent')}}><Item name="sprout" size={20}/>Send encouragement</button>}
  </section>
 }
-function Bubble({m,mine}){
+function Bubble({m,mine,pending}){
  const [show,toggle]=useState(false)
  return <article className={mine?'outgoing':'incoming'}>
  <small>{mine?'You':'Partner'} · {new Date(m.time).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</small>
- <button className={'noteText '+(show?'plain':'')} onClick={()=>toggle(!show)}><span>{show?decode(m.code):m.code}</span><small>{show?'Show Morse':'Decode'}</small></button>
+ {emoteFor(m.emote)?<EmoteCard m={m} mine={mine} pending={pending}/>:<button className={'noteText '+(show?'plain':'')} onClick={()=>toggle(!show)}><span>{show?decode(m.code):m.code}</span><small>{show?'Show Morse':'Decode'}</small></button>}
  </article>
 }
 function Messages({d}){
@@ -201,17 +203,17 @@ function Messages({d}){
   return()=>{list?.removeEventListener('scroll',seen);window.removeEventListener('focus',seen);window.removeEventListener('scroll',seen);document.removeEventListener('visibilitychange',seen)}
  },[d.latest,d.messages.length,hidden,quiet])
  return <section className="panel letters">
- <header><Item name="book"/><h2>Morse notes</h2>
+ <header><Item name="book"/><h2>Notes</h2><EmoteButton/>
  <button className="flat" title={d.muted?'Enable Miso alerts':'Mute Miso alerts'} aria-label="Toggle Miso alerts" onClick={()=>preference({muted:!d.muted})}>{d.muted?<BellOff size={19}/>:<Bell size={19}/>}</button>
  <button className="textbtn" onClick={()=>hide(!hidden)}>{hidden?'Show':'Fold'}</button></header>
  {hidden||quiet?<div className="quietLetters"><Item name="moon" size={52}/><p>{quiet?'Notes will be here after focus.':'Notes folded.'}</p></div>:<>
- <div className="letterLog" ref={log}>{d.messages.map(m=><Bubble key={m.id} m={m} mine={m.by===d.side}/>)}{!d.messages.length&&<div className="quietLetters"><Item name="heart" size={48}/><b>.... ..</b><p>That’s HI. Send a note and tap it to decode.</p></div>}</div>
+ <div className="letterLog" ref={log}>{d.messages.map(m=><Bubble key={m.id} m={m} mine={m.by===d.side} pending={d.pendingEmotes.includes(m.id)}/>)}{!d.messages.length&&<div className="quietLetters"><Item name="heart" size={48}/><b>.... ..</b><p>That’s HI. Send Morse or pick a Miso emote.</p></div>}</div>
  <form onSubmit={e=>{e.preventDefault();if(text.trim()&&edit('message',text))set('')}}>
  <div className="liveCode">{text?encode(text):'Morse preview'}</div>
  <div className="row"><input aria-label="Message" autoComplete="off" value={text} maxLength={240} placeholder="Write a note…" onChange={e=>set(e.target.value)}/>
  <button className="primary" disabled={!text.trim()} aria-label="Send Morse note"><Send size={18}/></button></div></form>
- <div className="row footnote"><small>Last 60 notes · tap to decode</small>
- {d.messages.length>0&&<button className="textbtn" onClick={()=>{if(confirm('Clear the current messages for both people?'))edit('clear',d.messages.map(m=>m.id))}}>Clear notes</button>}</div></>}
+ <div className="row footnote"><small>Last 60 notes &amp; emotes</small>
+ {d.messages.length>0&&<button className="textbtn" onClick={()=>{if(confirm('Clear the current notes and emotes for both people?'))edit('clear',d.messages.map(m=>m.id))}}>Clear notes</button>}</div></>}
  </section>
 }
 export default function Together(){

@@ -16,6 +16,8 @@ Use private vulnerability reporting under the repository’s Security tab if ava
 
 The desktop bridge exchanges timers, tree progress and short-lived commands. Foreground checks are opt-in. A title match can include a study video. Partner alerts need separate permission and omit titles, app names and URLs. Turn off the older Focus watch separately. A partner can see and edit shared tasks and notes and can disconnect the room.
 
+Emotes include a preset ID, coat number and Morse caption inside the encrypted note history. Previewing an emote does not send it. A linked phone can also view the history.
+
 Keep the Windows room owner profile, phone code and personal sync code private. Send a partner only the temporary DUO invite. Revoke a linked phone if you lose access to it.
 
 ## Deployment boundaries

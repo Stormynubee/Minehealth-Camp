@@ -1,5 +1,11 @@
 # Camp release history
 
+## 3.5.0 | Miso emotes
+
+- Preview 16 animated Miso stickers and send one directly to your paired partner from Together or the den. The Windows cat also opens the picker from its context menu.
+- Replay and reply in the shared history. Emotes queue during outages, respect quiet focus and mute controls, and include a Morse caption for older clients.
+- Added simulated PC and phone checks for replies, reconnect, preview privacy and quiet delivery.
+
 ## 3.4.0 | Miso's focus forest
 
 - Grow a five-stage tree beside the Windows cat. Collect four tree varieties, pause a round or preview a reminder privately.

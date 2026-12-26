@@ -2,6 +2,7 @@ import {useSyncExternalStore} from 'react'
 import {seal,openBox,send,onNative,win,phone} from './bridge'
 import {uid} from './store'
 import {encode} from './morse'
+import {emoteFor,validCoat} from './emoteCatalog'
 import cloud from './roomConfig'
 
 // A separate local store and separate endpoint. Never read the personal snapshot.
@@ -48,6 +49,7 @@ function refresh(){
  const unread=data.messages.filter(m=>m.by!==state.side&&!state.seen.includes(m.id))
  view={...data,side:state.side,paired:state.paired,expires:state.expires,code:state.paired?'':state.secret,
   unread:unread.length,latest:unread.at(-1)?.id,pending:state.queue.length,muted:state.muted,watch:state.watch,
+  pendingEmotes:state.queue.filter(op=>op.kind==='message'&&op.value.emote).map(op=>op.value.id),
   mobile:state.mobile,configured:!!cloud.url,login:!!state.auth,...info}
  emit()
 }
@@ -101,6 +103,11 @@ async function readData(body,secret){
  const valid=m=>m&&id(m.id)&&['host','guest'].includes(m.by)
  if(!Array.isArray(value.messages)||!Array.isArray(value.tasks)||value.messages.length>60||value.tasks.length>100)throw Error('invalid')
  if(!value.messages.every(m=>valid(m)&&Number.isSafeInteger(m.time)&&typeof m.code==='string'&&m.code.length<=13000&&/^[. \/-]+$/.test(m.code)))throw Error('invalid')
+ // An unknown sticker from a newer client degrades to its ordinary Morse text.
+ for(const m of value.messages){
+  const e=emoteFor(m.emote)
+  if(!e||!validCoat(m.coat)||m.code!==encode(e.caption)){delete m.emote;delete m.coat}
+ }
  if(!value.tasks.every(t=>valid(t)&&typeof t.title==='string'&&t.title.length<=140&&typeof t.done==='boolean'))throw Error('invalid')
  const f=value.focus
  for(const p of [f?.hostPulse,f?.guestPulse])if(p&&(!valid(p)||!['leaf','drift'].includes(p.kind)||p.session!==f.id||!Number.isSafeInteger(p.time)))throw Error('invalid')
@@ -139,7 +146,12 @@ function schedule(){clearTimeout(timer);timer=setTimeout(syncRoom,160)}
 export function change(kind,value){
  if(!state.paired)return
  if(state.queue.length>=80)throw Error('Reconnect before making more changes.')
- if(kind==='message')value={id:uid(),by:state.side,time:Date.now(),code:encode(value.trim())}
+ if(kind==='emote'){
+  const e=emoteFor(value.id)
+  if(!e||!validCoat(value.coat))throw Error('Choose a Miso emote.')
+  kind='message'
+  value={id:uid(),by:state.side,time:Date.now(),code:encode(e.caption),emote:e.id,coat:value.coat}
+ }else if(kind==='message')value={id:uid(),by:state.side,time:Date.now(),code:encode(value.trim())}
  if(kind==='add')value={id:uid(),title:value.trim(),done:false,by:state.side}
  save({...state,queue:[...state.queue,{kind,value}]})
  schedule()

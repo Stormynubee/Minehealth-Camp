@@ -63,6 +63,10 @@ public partial class Cat {
    if(page==1&&panel!=null&&panel.IsVisible){Open(1);question.Focus();}
    else if(!exiting)Say("Your reply is ready. Tap me to read it.",null,1);
  }
+ void OpenEmotes(){
+  if(!Linked){Tell("Open Minehealth to share Miso emotes.");return;}
+  RequestCamp("emotes");
+ }
  UIElement PetPage(){
   var name=Input(a.name,18);var save=Btn("Rename",()=>{if(name.Text.Trim().Length==0||Store.LooksPrivate(name.Text)){Tell("Choose a short name.");return;}a.name=name.Text.Trim();Update();},Ink,White,36,13);save.Margin=new Thickness(8,0,0,0);
   var skins=Row(Enumerable.Range(0,5).Select(j=>{
@@ -71,6 +75,7 @@ public partial class Cat {
   var sizes=Row(Enumerable.Range(0,3).Select(j=>(UIElement)Btn(new[]{"Tiny","Regular","Big cat"}[j],()=>{a.size=j;ResizeCat();Update();},a.size==j?Mint:Light)).ToArray());
   var p=Padded(Pair(name,save),Gap(13),T("Choose a coat",15,Ink,true),Gap(7),skins,Gap(10),sizes,Gap(13),
     Row(Btn("Head pats",()=>Play(4),Blush),Btn("Yarn ball",()=>Play(5),Gold),Btn("Nap",()=>{Play(3);actionTo=Engine.Now()+9000;},Mint)),
+    Gap(9),Btn("Send an emote",OpenEmotes,Ink,White,36,14),
     Gap(12),T(a.done.Count+" chart sessions ticked  •  "+a.rounds+" personal rounds",13,Muted,true,true),Gap(12),
     Row(Btn("Move to phone",ExportPhone,Ink,White,38,14),Btn("Bring back",ImportPhone,Light,Ink,38,14)),
     Gap(6),T("Save a portable HTML copy with your cat, timer and ticks. Transfer it privately. Return with Pocket’s JSON export. No keys or messages travel.",12,Muted));
