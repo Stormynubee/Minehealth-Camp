@@ -1,7 +1,7 @@
 import {useSyncExternalStore} from 'react'
 import {seal,openBox,send,onNative,win,phone} from './bridge'
 import {uid} from './store'
-import {encode} from './morse'
+import {encode,decode} from './morse'
 import {emoteFor,validCoat} from './emoteCatalog'
 import cloud from './roomConfig'
 
@@ -56,6 +56,7 @@ function refresh(){
 refresh()
 function save(next){
  localStorage.setItem(key,JSON.stringify(next))
+ if(state.auth!==next.auth||state.secret!==next.secret)petHandle=uid()
  state=next
  refresh()
 }
@@ -185,7 +186,50 @@ export async function syncRoom(){
   else status(e.message==='size'?errorText.size:'Offline · retrying')
  }finally{active=false}
 }
+// Miso uses the same queue as Together. A random UI handle expires on a room
+// change. Neither the room secret nor the personal sync key crosses this link.
+let petHandle=''
+function petMail(r){
+ const paired=!!state.paired
+ const quiet=!!(view.focus?.end>Date.now())
+ const info={paired,online:view.online,quiet,room:paired?petHandle:'',pending:view.pending}
+ if(!paired)return info
+ if(r.op==='status')return info
+ if(r.room!==petHandle)return {...info,error:'Room changed. Check your partner before sending.'}
+ if(r.op==='emote'){
+  change('emote',{id:r.value,coat:r.coat})
+  return {...info,accepted:true,pending:view.pending}
+ }
+ if(quiet)return info
+ if(r.op==='write'){
+  if(typeof r.value!=='string'||!r.value.trim()||r.value.length>240||encode(r.value.trim()).length>13000)
+   return {...info,error:'Enter a note up to 240 characters.'}
+  change('message',r.value)
+  return {...info,accepted:true,pending:view.pending}
+ }
+ if(r.op==='reveal'){
+  const m=view.messages.find(m=>m.id===r.value&&!m.emote)
+  return m?{...info,plain:decode(m.code)}:info
+ }
+ if(r.op==='notes'){
+  const pending=new Set(state.queue.filter(op=>op.kind==='message').map(op=>op.value.id))
+  const notes=view.messages.map(m=>({id:m.id,mine:m.by===state.side,code:m.code,
+   emote:m.emote,coat:m.coat,pending:pending.has(m.id)}))
+  return {...info,notes,latest:view.latest}
+ }
+ if(r.op==='seen'&&r.value&&r.value===view.latest)markSeen()
+ return info
+}
+function petRequest(e){
+ if(e.type!=='pet-mail')return
+ let reply
+ try{reply=petMail(JSON.parse(e.request))}
+ catch{reply={error:'Could not queue that. Check your room and try again.'}}
+ send('pet-reply',{ticket:e.ticket,reply:JSON.stringify(reply)})
+}
+
 export function startDuo(){
+ if(win&&!petHandle){petHandle=uid();onNative(petRequest)}
  syncRoom()
  setInterval(()=>{if(!document.hidden)syncRoom()},5000)
  if(win)onNative(e=>{if(e.type==='duo-poll'&&document.hidden)syncRoom()})

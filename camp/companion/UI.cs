@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Markup;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Input;
 using System.Windows.Media.Effects;
@@ -53,7 +54,18 @@ public partial class Cat {
  static ControlTemplate Rounded=(ControlTemplate)XamlReader.Parse(@"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Button'><Border x:Name='B' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' CornerRadius='10' Padding='{TemplateBinding Padding}'><ContentPresenter VerticalAlignment='Center' HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}'/></Border><ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='B' Property='Opacity' Value='.83'/></Trigger><Trigger Property='IsPressed' Value='True'><Setter TargetName='B' Property='Opacity' Value='.6'/></Trigger><Trigger Property='IsEnabled' Value='False'><Setter TargetName='B' Property='Opacity' Value='.52'/></Trigger></ControlTemplate.Triggers></ControlTemplate>");
  static Button Btn(object label,Action act,string bg=Light,string fg=Ink,double h=36,double size=14){
   var b=new Button{Content=label,MinHeight=h,Padding=new Thickness(9,4,9,4),Background=C(bg),Foreground=C(fg),BorderThickness=new Thickness(0),Template=Rounded,FontFamily=new FontFamily("Segoe UI Semibold"),FontSize=size,HorizontalContentAlignment=HorizontalAlignment.Center,Cursor=Cursors.Hand};
-  b.Click+=delegate{act();};return b;
+  b.RenderTransformOrigin=new Point(.5,.5);
+   var bounce=new ScaleTransform();b.RenderTransform=bounce;
+   b.Click+=delegate{
+    if(SystemParameters.ClientAreaAnimation){
+     var curve=new DoubleAnimationUsingKeyFrames();
+     double[] scales={.945,1.025,1};
+     for(int i=0;i<3;i++)curve.KeyFrames.Add(new EasingDoubleKeyFrame(scales[i],KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(i*95)),new QuadraticEase{EasingMode=EasingMode.EaseOut}));
+     curve.FillBehavior=FillBehavior.Stop;
+     bounce.BeginAnimation(ScaleTransform.ScaleXProperty,curve);bounce.BeginAnimation(ScaleTransform.ScaleYProperty,curve);
+    }
+    act();
+   };return b;
  }
  static CheckBox Check(string label,bool initial,Action<bool> change){
   var b=new CheckBox{FontSize=14,Foreground=C(Ink),IsChecked=initial,Margin=new Thickness(1,6,1,6),Cursor=Cursors.Hand,VerticalContentAlignment=VerticalAlignment.Center,Content=new TextBlock{Text=label,TextWrapping=TextWrapping.Wrap,MaxWidth=308,Margin=new Thickness(5,0,0,0)}};
@@ -94,7 +106,7 @@ public partial class Cat {
   return 0;
  }
  void Animate(){
-  DrawForest();var p=Pose();
+  DrawForest();AnimateStamp();var p=Pose();
   if(miniPet!=null){
    if(p==0&&mini!=null&&mini.IsMouseOver){var x=Mouse.GetPosition(miniPet).X; p=x<miniPet.ActualWidth*.45?7:8;}
    miniPet.Source=Frame(a.coat,p,frame);
@@ -102,7 +114,7 @@ public partial class Cat {
   if(roomPet!=null)roomPet.Source=Frame(a.coat,p,frame);
  }
  UIElement Page(int n){
-  ResetGardenRefs();page=n;roomPet=null;clock=null;chatTitle=null;messages=null;question=null;
+  ResetGardenRefs();ResetPartner();page=n;roomPet=null;clock=null;chatTitle=null;messages=null;question=null;
   var h=Btn("—",Hide,Light,Ink,30,16);h.Width=36;h.ToolTip="Back to desktop cat";
   var right=Btn("⋯",Menu,Light,Ink,30,17);right.Width=36;right.Margin=new Thickness(0,0,7,0);right.ToolTip="Quick actions";
   var left=Stack(T(a.name,19,Ink,true),subtitle=T("Your study cat",12,Muted));
@@ -115,9 +127,9 @@ public partial class Cat {
   nav.Margin=new Thickness(13,0,13,10);
   var head=Stack(title,nav);
   notice=T("",13,Teal,true,true);notice.Visibility=Visibility.Collapsed;notice.Margin=new Thickness(12,0,12,8);head.Children.Add(notice);
-  var content=n==0?FocusPage():n==1?ChatPage():n==2?PetPage():n==3?SettingsPage():n==5?ForestPage():PlanPage();
+  var content=n==0?FocusPage():n==1?ChatPage():n==2?PetPage():n==3?SettingsPage():n==5?ForestPage():n==6||n==7?PartnerPage():PlanPage();
   DockPanel dock=new DockPanel();DockPanel.SetDock(head,Dock.Top);dock.Children.Add(head);
-  if(n==1)dock.Children.Add(content);
+  if(n==1||n==6||n==7)dock.Children.Add(content);
   else{body=Scroll(content);dock.Children.Add(body);}
   var border=Box(dock,Paper,0,20,Ink);border.BorderThickness=new Thickness(2);border.Margin=new Thickness(10);Shadow(border);
   Refresh();return border;

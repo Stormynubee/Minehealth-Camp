@@ -66,6 +66,24 @@ class Camp:Form {
  LeafPopup bloom;
  bool animate=true,joint=false;
  string petModel="",lastTestSession="";bool testWatch;long testEnd;
+ // Marshal pipe requests onto the WebView thread. A late response is never
+ // used for the next request, and signed-out views cannot access the room.
+ string mailTicket;
+ TaskCompletionSource<string> mailReply;
+ async Task<string> Mail(string request){
+  const string unavailable="{\"error\":\"Unlock Minehealth and enter camp first.\"}";
+  string ticket=Guid.NewGuid().ToString("N");
+  var result=new TaskCompletionSource<string>();
+  BeginInvoke(new Action(()=>{
+   if(IsDisposed||result.Task.IsCompleted||petModel==""){result.TrySetResult(unavailable);return;}
+   mailTicket=ticket;mailReply=result;
+   try{Emit(new{type="pet-mail",ticket=ticket,request=request});}
+   catch{result.TrySetResult(unavailable);}
+  }));
+  await Task.WhenAny(result.Task,Task.Delay(3400)).ConfigureAwait(false);
+  result.TrySetResult("{\"error\":\"No response. Check notes before trying again.\"}");
+  return await result.Task.ConfigureAwait(false);
+ }
  void ForestTick(){
   if(Boot.Test)return;
   if(petModel!=""&&ticks%4==0)Bus.Send(Bus.Frame,petModel);
@@ -84,6 +102,20 @@ class Camp:Form {
  if(bloom!=null&&!bloom.IsDisposed)bloom.Close();
  bloom=new LeafPopup(header,line,animate,()=>{Bring();if(header=="Your tree is waiting"&&!joint)Emit(new{type="route",text="#Focus"});else Emit(new{type="together"});});
  bloom.Show();
+ }
+ // WebView2 can consume a function key before the page sees it. Handle it
+ // locally, then resize outside the synchronous accelerator callback.
+ bool f11Down;
+ void ScreenKeyDown(object sender,KeyEventArgs e){
+  if(e.KeyData!=Keys.F11)return;
+  e.Handled=true;
+  if(f11Down)return;
+  f11Down=true;
+  BeginInvoke(new Action(()=>{if(!IsDisposed&&Visible)SetFull(!full);}));
+ }
+ void ScreenKeyUp(object sender,KeyEventArgs e){
+  if(e.KeyCode!=Keys.F11)return;
+  f11Down=false;e.Handled=true;
  }
  void SetFull(bool on){
  if(on!=full){
@@ -114,6 +146,9 @@ class Camp:Form {
  Text="Minehealth | Base camp";BackColor=Color.FromArgb(16,28,38);Size=new Size(1210,850);MinimumSize=new Size(430,560);StartPosition=FormStartPosition.CenterScreen;
  Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
  view.Dock=DockStyle.Fill;Controls.Add(view);
+ view.KeyDown+=ScreenKeyDown;view.KeyUp+=ScreenKeyUp;
+ KeyDown+=ScreenKeyDown;KeyUp+=ScreenKeyUp;
+ Deactivate+=(s,e)=>{f11Down=false;};
  if(!Boot.Test){
  var menu=new ContextMenuStrip();menu.Items.Add("Open Minehealth",null,(s,e)=>Bring());menu.Items.Add("Quit",null,(s,e)=>{exit=true;Close();});
  tray=new NotifyIcon{Visible=true,Icon=Icon,Text="Minehealth",ContextMenuStrip=menu};
@@ -150,9 +185,25 @@ class Camp:Form {
  w.PermissionRequested+=(o,a)=>a.State=CoreWebView2PermissionState.Deny;
  w.WebMessageReceived+=Receive;
  w.Navigate("https://camp.minehealth.invalid/index.html");
- if(!Boot.Test)timer.Start();
+ if(!Boot.Test){PartnerPipe.Start(Mail);timer.Start();}
  if(Boot.Test){await Task.Delay(3800);
+ if(Environment.GetCommandLineArgs().Contains("--check-full")){
+  var f11=new KeyEventArgs(Keys.F11);
+  ScreenKeyDown(view,f11);
+  ScreenKeyDown(view,new KeyEventArgs(Keys.F11));
+  await Task.Delay(450);
+  if(!f11.Handled||!full||Bounds!=Screen.FromControl(this).Bounds)throw new Exception("F11 on welcome or repeat failed");
+  ScreenKeyUp(view,new KeyEventArgs(Keys.F11));
+  if(await w.ExecuteScriptAsync("document.querySelector('.expand')?.getAttribute('aria-label')")!="\"Exit full screen\"")throw new Exception("Welcome state failed");
+ }
  await w.ExecuteScriptAsync("document.querySelector('.quickEntry')?.click()");await Task.Delay(800);
+ if(Environment.GetCommandLineArgs().Contains("--check-full")){
+  if(await w.ExecuteScriptAsync("document.querySelector('.expand')?.getAttribute('aria-label')")!="\"Exit full screen\"")throw new Exception("Sign-in state lost");
+  ScreenKeyDown(view,new KeyEventArgs(Keys.F11));
+  ScreenKeyUp(view,new KeyEventArgs(Keys.F11));
+  await Task.Delay(450);
+  if(full||FormBorderStyle!=FormBorderStyle.Sizable)throw new Exception("F11 did not exit");
+ }
  if(Environment.GetCommandLineArgs().Contains("--check-forest")){
  await w.ExecuteScriptAsync("window.campEvent({type:'forest-command',action:{cmd:'start',minutes:45,tree:1,session:''}});location.hash='Focus'");
  await Task.Delay(600);
@@ -206,6 +257,12 @@ string text=await w.ExecuteScriptAsync("document.body.innerText");File.WriteAllT
  Emit(new{type="duo-key",value=owner});
  }catch{Emit(new{type="duo-key",value=""});}
  break;
+ case "pet-reply":
+ if(mailReply!=null&&mailTicket==Convert.ToString(m["ticket"])){
+  var result=mailReply;mailReply=null;mailTicket=null;
+  result.TrySetResult(Convert.ToString(m["reply"]));
+ }
+ break;
  case "forest-frame":
  if(Boot.Test){
  var v=json.Deserialize<CampForest.View>(Convert.ToString(m["model"]));lastTestSession=v.session;testWatch=v.watch;testEnd=v.end;
@@ -223,6 +280,7 @@ string text=await w.ExecuteScriptAsync("document.body.innerText");File.WriteAllT
  if(Convert.ToBoolean(m["cheer"]))Bloom("A leaf from your partner","You’ve got this. Keep growing together.");
  else Bloom("A little encouragement?","Your partner lost focus. Click to send a leaf.");
  break;
+ case "fullscreen-state":Emit(new{type="fullscreen",on=full});break;
  case "fullscreen":SetFull(Convert.ToBoolean(m["on"]));break;
  case "duo-signal":
  var token=Convert.ToString(m["signal"]);

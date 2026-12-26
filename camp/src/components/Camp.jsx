@@ -28,8 +28,39 @@ export function QuestList(){
  {!show&&<QuestStart task={t}/>}{!show&&<button className="flat" aria-label="Mark priority" onClick={()=>put('config/boss',boss===t.id?null:t.id)}><Star size={16} fill={boss===t.id?'#fbc969':'none'}/></button>}<Remove k={'task/'+t.id}/></div>)}</div>
  {!filtered.length&&<Empty><Item name="chest" size={52}/><b>{show?'No completed quests yet':tasks.length?'All quests complete!':'Your quest log is empty'}</b>{show?'Check off a quest to see it here.':tasks.length?'Enjoy the break, or add a new quest.':'Add a task above to earn 25 XP.'}</Empty>}</Card>
 }
-function Water({stat=false}){let list=all('water').filter(v=>v.date===day())
- return <div className={stat?'waterStat':'line'}><Item name="water" size={stat?40:28}/><div className="grow"><small>Water</small><strong>{list.length}<span className="units"> {list.length===1?'glass':'glasses'}</span><span className="sr-only"> today</span></strong></div><button aria-label="Undo water" disabled={!list.length} onClick={()=>put('water/'+list[0].id,null)}>−</button><button aria-label="Add water" onClick={async()=>{await add('water',{});if(list.length+1===targets().water)toast.success('Water goal reached for today.')}}>+</button></div>}
+function Water({stat=false}){
+ const list=all('water').filter(v=>v.date===day())
+ const id='liquid'+React.useId().replace(/[^a-z0-9]/gi,'')
+ const goal=targets().water,level=list.length?Math.max(3,Math.min(9,Math.round(9*list.length/(goal||1)))):0
+ async function pour(){
+  await add('water',{})
+  if(list.length+1===goal)toast.success('Water goal reached for today.')
+ }
+ const size=stat?40:28
+ return <div data-hydration="" className={stat?'waterStat':'line'}>
+  <button type="button" className="pourBottle" aria-label="Log a glass" title="Add a glass of water" onClick={pour}>
+   <svg className="item" data-item="water" aria-hidden="true" shapeRendering="crispEdges" viewBox="0 0 16 16" width={size} height={size}>
+    <defs><clipPath id={id}><path d="M6 5h4v2h1v1h1v1h1v4h-1v1H4v-1H3V9h1V8h1V7h1z"/></clipPath></defs>
+    <path fill="#10172e" d="M5 0h6v3h1v2h-1v1h1v1h1v1h1v6h-1v1h-2v1H5v-1H3v-1H2V8h1V7h1V6h1V5H4V3h1z"/>
+    <path fill="#a96a42" d="M6 1h4v2H6z"/><path fill="#ffc272" d="M6 1h3v1H6z"/>
+    <path fill="#80cef1" d="M5 3h6v2H5zM5 14h6v1H5z"/><path fill="#e1ffff" d="M5 3h5v1H5z"/>
+    <g clipPath={'url(#'+id+')'}>
+     <rect width="16" height="16" fill="#385889"/>
+     <g className="liquid" style={{transform:'translateY('+(9-level)+'px)'}}>
+      <path d="M2 5h12v10H2z" fill="#34bafb"/><path d="M2 9h12v6H2z" fill="#2478f4"/>
+      <path d="M2 12h12v3H2z" fill="#385bc6"/>
+     </g>
+     <path className="meniscus" style={{transform:'translateY('+(9-level)+'px)'}} fill="#8affff" d="M1 5h6v1h3V5h5v1h-4v1H6V6H1z"/>
+     {[5,8,10].map((x,i)=><rect key={i} x={x} y={11+i} width="1" height="1" className="bubbleBit" fill="#e2ffff"/>)}
+    </g>
+    <path fill="#c0faff" d="M6 5h1v2H6zM5 7h1v1H5zM4 8h1v2H4zM3 10h1v2H3zM6 14h3v1H6z"/>
+   </svg>
+  </button>
+  <div className="grow"><small>Water</small><strong aria-live="polite">{list.length}<span className="units"> {list.length===1?'glass':'glasses'}</span><span className="sr-only"> today</span></strong></div>
+  <button data-pour="out" aria-label="Undo water" disabled={!list.length} onClick={()=>put('water/'+list[0].id,null)}>-</button>
+  <button aria-label="Add water" onClick={pour}>+</button>
+ </div>
+}
 export function Habits({edit=false}){
  let [name,set]=useState(''),list=habits()
  return <Card name="Daily habits" icon={HeartPulse} action={!edit?<a href="#Health">Manage →</a>:null}>{edit&&<Water/>}
@@ -74,8 +105,8 @@ export function AlarmList({med=false}){
  <form className="stack" onSubmit={async e=>{e.preventDefault();if(!name.trim()||!value)return
  let key=id||uid();await put(kind+'/'+key,{...get(kind+'/'+key,{}),kind,id:key,time:value,on:true,name:name.trim()});edit('');set('');toast('Saved for '+value+' IST');if(phone&&!status().notify)send('notify')}}>
  <input required maxLength="64" placeholder={med?'Reminder name':'Alarm name'} value={name} onChange={e=>set(e.target.value)}/>
- <div className="row"><input type="time" required aria-label="Time in IST" value={value} onChange={e=>at(e.target.value)}/><button className="primary">{id?'Save changes':'Add reminder'}</button>{id&&<button type="button" onClick={()=>{edit('');set('')}}>Cancel</button>}</div></form>
- {rows.map(r=><div className="line" key={r.id}>{med&&<Tick done={checked('med-'+r.id)} label="Taken today" on={()=>tick('med-'+r.id)}/>}<div className="grow"><strong>{r.time}</strong> {r.name}<small>{r.on===false?'Off':'Daily · IST'}{med&&checked('med-'+r.id)?' · Taken today':''}</small></div><button className="flat" onClick={()=>{edit(r.id);set(r.name);at(r.time)}}>Edit</button><button aria-label={'Toggle '+r.name} aria-pressed={r.on!==false} onClick={()=>put(kind+'/'+r.id,{...r,on:r.on===false})}>{r.on===false?'Off':'On'}</button><Remove k={kind+'/'+r.id}/></div>)}
+ <div className="row"><input type="time" required aria-label="Time in IST" value={value} onChange={e=>at(e.target.value)}/><button className="primary" data-feedback="clock">{id?'Save changes':'Add reminder'}</button>{id&&<button type="button" onClick={()=>{edit('');set('')}}>Cancel</button>}</div></form>
+ {rows.map(r=><div className="line" key={r.id}>{med&&<Tick done={checked('med-'+r.id)} label="Taken today" on={()=>tick('med-'+r.id)}/>}<div className="grow"><strong>{r.time}</strong> {r.name}<small>{r.on===false?'Off':'Daily · IST'}{med&&checked('med-'+r.id)?' · Taken today':''}</small></div><button className="flat" onClick={()=>{edit(r.id);set(r.name);at(r.time)}}>Edit</button><button data-feedback="clock" aria-label={'Toggle '+r.name} aria-pressed={r.on!==false} onClick={()=>put(kind+'/'+r.id,{...r,on:r.on===false})}>{r.on===false?'Off':'On'}</button><Remove k={kind+'/'+r.id}/></div>)}
  {!rows.length&&<Empty>No reminders yet. Times repeat daily in India.</Empty>}</Card>}
 function Hydration(){
  let w=get('config/water',{from:8,until:20,interval:2,on:false}),[x,set]=useState(w)

@@ -30,7 +30,7 @@ export default function Pomodoro(){
   save({...t,tree:t.id?t.tree:get('config/seed',0),id:t.id||uid(),left,end:t.end?0:Date.now()+left})
  }
  const face=<><small>{rest?'Personal break':'Personal focus'}</small><b className="digits">{stamp(left)}</b><div className="track"><i style={{width:Math.max(0,100-100*left/((rest?20:t.minutes)*60000))+'%'}}/></div></>
- const controls=<div className="row center controls"><button className="primary" onClick={play}>{t.end?<Pause size={17}/>:<Play fill="currentColor" size={16}/>}{t.end?'Pause':t.id?'Resume':'Start'}</button><button title="Reset timer" aria-label="Reset timer" onClick={()=>reset(t.minutes)}><RotateCcw size={17}/></button></div>
+ const controls=<div className="row center controls"><button data-feedback="focus" className="primary" onClick={play}>{t.end?<Pause size={17}/>:<Play fill="currentColor" size={16}/>}{t.end?'Pause':t.id?'Resume':'Start'}</button><button title="Reset timer" aria-label="Reset timer" onClick={()=>reset(t.minutes)}><RotateCcw size={17}/></button></div>
  const forest=<Grove progress={rest?1:Math.max(0,1-left/(t.minutes*60000))} kind={t.id?t.tree??0:get('config/seed',0)} running={!!t.id} rest={rest}/>
  return <div className="timer">{forest}{!t.id&&<SeedPicker/>}{face}
  <div className="row center lengths">{[25,45,60,90].map(m=><button className={!rest&&t.minutes===m?'chosen':''} disabled={!!t.end} key={m} onClick={()=>reset(m)}>{m}m</button>)}</div>

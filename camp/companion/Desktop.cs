@@ -81,7 +81,7 @@ public partial class Cat {
     if(!clicked)return;clicked=false;mini.ReleaseMouseCapture();
     if(moving){a.left=mini.Left;a.top=mini.Top;Save();}
     else {
-      if(hasLetter)try{using(var ev=EventWaitHandle.OpenExisting(@"Local\MinehealthTogether32")){ev.Set();return;}}catch{}
+      if(hasLetter){Open(7);return;}
       if(panel!=null&&panel.IsVisible)Hide();else Open(0);
     }
   };
@@ -92,7 +92,7 @@ public partial class Cat {
  void Menu(){
   var menu=new ContextMenu();
   Action<string,Action> item=(s,f)=>{var m=new MenuItem{Header=s};m.Click+=delegate{f();};menu.Items.Add(m);};
-  item("Study room",()=>Open(0));item("Focus forest",()=>Open(5));item("Send an emote",OpenEmotes);item("Preview forest nudge",()=>Petal("demo"));item("Chat with "+a.name,()=>Open(1));item("Throw yarn",()=>Play(5));item("Pet & phone",()=>Open(2));
+  item("Study room",()=>Open(0));item("Focus forest",()=>Open(5));item("Send an emote",OpenEmotes);item("Morse notes",()=>Open(7));item("Preview forest nudge",()=>Petal("demo"));item("Chat with "+a.name,()=>Open(1));item("Throw yarn",()=>Play(5));item("Pet & phone",()=>Open(2));
   item(a.monitor?"Turn watching off":"Enable focus watch",()=>{a.monitor=!a.monitor;a.snooze=0;watch.Clear();Save();if(bubble!=null)bubble.Hide();Refresh();});
   item(a.snooze>e.time?"End snooze":"Snooze for 30 min",()=>{a.snooze=a.snooze>e.time?0:e.time+1800000;Save();Refresh();});
   item("Settings",()=>Open(3));item("Quit Miso",Quit);menu.IsOpen=true;
@@ -108,6 +108,7 @@ public partial class Cat {
      double h=Math.Min(708,Bounds().Height-6);
      panel=Glass(Math.Min(432,Bounds().Width),h,true);
      panel.ShowInTaskbar=true;panel.Title="Miso • Focus room";
+     panel.Deactivated+=delegate{ConcealNote();};
      panel.KeyDown+=delegate(object o,KeyEventArgs ev){if(ev.Key==Key.Escape)Hide();};
      panel.Closing+=delegate(object o,System.ComponentModel.CancelEventArgs ev){if(!exiting){ev.Cancel=true;Hide();}};
    }
@@ -117,8 +118,9 @@ public partial class Cat {
    }
    panel.Content=Page(n);panel.Show();panel.Activate();panel.UpdateLayout();Refresh();
    if(n==1){chatScroll.ScrollToEnd();question.Focus();}
+   if(n==6||n==7)PollMail();
  }
- void Hide(){if(panel!=null)panel.Hide();}
+ void Hide(){if(panel!=null){if(page==6||page==7){ResetPartner();panel.Content=null;}panel.Hide();}}
  bool Confirm(string t){return MessageBox.Show(panel,t,"Miso • Study cat",MessageBoxButton.YesNo,MessageBoxImage.Question)==MessageBoxResult.Yes;}
  void Save(){if(!Store.Save(a))Tell("Can’t save preferences. Export a phone copy before quitting.");}
  void Update(){Save();Animate();if(panel!=null&&panel.IsVisible)Open(page);Refresh();}
@@ -183,6 +185,7 @@ public partial class Cat {
  }
  void Beat(){
    CampCheck();ReadForest();
+   if(counts%2==0)PollMail();
   bool planting=a.mode=="focus";
   var prev=e.slot;string oldscope=e.Scope;
   bool end=e.Tick(Engine.Now());bool changed=prev!=e.slot;

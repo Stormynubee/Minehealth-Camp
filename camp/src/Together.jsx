@@ -27,18 +27,23 @@ export function WindowControls(){
  }
  useEffect(()=>{
   const off=onNative(e=>{if(e.type==='fullscreen')set(e.on);if(e.type==='together'){location.hash='Together';setTimeout(()=>window.dispatchEvent(new Event('open-notes')),180)}})
-  const browser=()=>set(!!document.fullscreenElement)
+  if(win)send("fullscreen-state")
+  const browser=()=>{if(!win)set(!!document.fullscreenElement)}
   const key=e=>{
+   if(e.key==='F11'&&!e.altKey&&!e.ctrlKey&&!e.shiftKey&&!e.metaKey){
+    e.preventDefault()
+    if(!e.repeat)toggle()
+    return
+   }
    if(e.repeat)return
-   if(e.key==='F11'){e.preventDefault();toggle()}
    if(e.key==='Escape'&&full&&win&&!document.querySelector('dialog[open]')){e.preventDefault();send('fullscreen',{on:false})}
   }
   document.addEventListener('fullscreenchange',browser)
-  document.addEventListener('keydown',key)
-  return()=>{off();document.removeEventListener('fullscreenchange',browser);document.removeEventListener('keydown',key)}
+  document.addEventListener('keydown',key,true)
+  return()=>{off();document.removeEventListener('fullscreenchange',browser);document.removeEventListener('keydown',key,true)}
  },[full])
  if(phone)return null
- return <button title={full?'Exit full screen (Esc)':'Full screen (F11)'} aria-label={full?'Exit full screen':'Full screen'} className="expand flat" onClick={toggle}>{full?<Minimize size={19}/>:<Maximize size={19}/>}</button>
+ return <button aria-keyshortcuts="F11" title={full?'Exit full screen (Esc)':'Full screen (F11)'} aria-label={full?'Exit full screen':'Full screen'} className="expand flat" onClick={toggle}>{full?<Minimize size={19}/>:<Maximize size={19}/>}</button>
 }
 export function TogetherLink(){
  const d=useDuo()

@@ -309,5 +309,5 @@ for(const [name,[colors,str]] of Object.entries(atlas)){
 }
 export default function Item({name,size=32}){
  let [w,h,paths]=icons[name]||icons.gem
- return <svg className="item" aria-hidden="true" shapeRendering="crispEdges" viewBox={'0 0 '+w+' '+h} width={size} height={size}>{paths}</svg>
+ return <svg className="item" data-item={name} aria-hidden="true" shapeRendering="crispEdges" viewBox={'0 0 '+w+' '+h} width={size} height={size}>{paths}</svg>
 }

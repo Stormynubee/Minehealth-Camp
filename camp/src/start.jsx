@@ -9,6 +9,7 @@ import './world.css'
 import './together.css'
 import './expedition.css'
 import './lake.css'
+import './feedback'
 import {Landing,Profile} from './Landing'
 import {Tasks,Rewards} from './Daybook'
 import {Quiet,QuietDriver} from './Quiet'
@@ -47,7 +48,7 @@ function Main(){
  return ()=>{off();clearInterval(ticker);window.removeEventListener('hashchange',nav);window.removeEventListener('camp-import',imported)}},[])
  let [View,,name]=pages[key],p=profile(),t=theme(),sub=!!catalog[key]
  React.useLayoutEffect(()=>{document.documentElement.dataset.accent=t.accent;document.documentElement.dataset.motion=String(t.motion);document.title='Minehealth | '+name},[t.accent,t.motion,key])
- if(!entered)return <Landing enter={()=>{window.scrollTo(0,0);enter(true)}}/>
+ if(!entered)return <><Landing enter={()=>{window.scrollTo(0,0);enter(true)}}/><div className="welcomeWindow"><WindowControls/></div></>
  return <><Rewards/><QuietDriver/><Toaster theme="dark" position="top-center"/><TimerDriver/><DuoDriver/>
  <div className="skybar"><div className="bar"><a className="brand" href="#Camp"><Item name="grass" size={40}/><span>Mine<b>health</b></span></a>
  <nav aria-label="Main">{Object.keys(pages).slice(0,5).map(k=>{let active=key===k||k==='More'&&sub;return <a key={k} aria-current={active?'page':undefined} className={active?'here':''} href={'#'+k}><Item name={art[k]} size={24}/>{k}</a>})}</nav>

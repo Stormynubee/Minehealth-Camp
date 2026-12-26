@@ -9,6 +9,24 @@ using System.Threading.Tasks;
 namespace Miso {
 public class Answer {public string Text="",Error="";}
 public class Agent {
+ // The framework compiler otherwise defaults to SSL3 / TLS 1.0.
+ static Agent(){
+  try{ServicePointManager.SecurityProtocol=(SecurityProtocolType)0;}
+  catch(NotSupportedException){ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;}
+ }
+ public static string Transport(WebExceptionStatus status){
+  switch(status){
+   case WebExceptionStatus.NameResolutionFailure:return "Windows could not find api.commandcode.ai. Check your internet or DNS, then retry.";
+   case WebExceptionStatus.ProxyNameResolutionFailure:return "Windows could not reach your proxy. Check proxy settings.";
+   case WebExceptionStatus.TrustFailure:return "Windows could not verify Command Code’s certificate. Check your system clock and network.";
+   case WebExceptionStatus.SecureChannelFailure:return "Windows could not open a secure connection to Command Code. Check Windows updates or your proxy.";
+   case WebExceptionStatus.Timeout:return Friendly(408);
+   case WebExceptionStatus.ConnectFailure:return "Command Code connection blocked or offline. Check your network or firewall.";
+   case WebExceptionStatus.ConnectionClosed:case WebExceptionStatus.ReceiveFailure:case WebExceptionStatus.SendFailure:
+    return "Connection interrupted. Check your network before retrying.";
+   default:return Friendly(0);
+  }
+ }
  public const string Id="deepseek/deepseek-v4.1-flash";
  public const string Alternative="deepseek/deepseek-v4-flash";
  public static string Label(bool v4){return v4?"DeepSeek V4 Flash":"DeepSeek V4.1 Flash";}
@@ -30,7 +48,7 @@ public class Agent {
  static Dictionary<string,object> Request(string route,string auth,string session,object body){
    var q=(HttpWebRequest)WebRequest.Create(Api+route);
    q.Method=body==null?"GET":"POST";q.Accept="application/json";q.AllowAutoRedirect=false;
-   q.Timeout=body==null?10000:45000;q.ReadWriteTimeout=q.Timeout;q.KeepAlive=true;
+   q.Timeout=body==null?10000:45000;q.ReadWriteTimeout=q.Timeout;q.KeepAlive=true;q.UserAgent="Miso/3.6.2";q.ServicePoint.Expect100Continue=false;
    q.AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate;
    q.Headers[HttpRequestHeader.Authorization]="Bearer "+auth;
    q.Headers["CommandCode-Session-Id"]=session;
@@ -67,7 +85,7 @@ public class Agent {
     if(test&&result.Error=="")result.Text="Connected to "+Label(v4)+".";
     return result;
    }catch(WebException ex){
-     if(ex.Status==WebExceptionStatus.Timeout)return new Answer{Error=Friendly(408)};
+     if(ex.Response==null)return new Answer{Error=Transport(ex.Status)};
      using(var res=ex.Response as HttpWebResponse){return new Answer{Error=Friendly(res==null?0:(int)res.StatusCode)};}
    }catch{return new Answer{Error="Couldn’t read the provider response. Check the connection in Settings."};}
   });

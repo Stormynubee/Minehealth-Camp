@@ -1,5 +1,6 @@
 import React,{useState,useRef} from 'react'
-import {ArrowRight,ArrowLeft,Lock,Minus,Plus} from 'lucide-react'
+import {createPortal} from 'react-dom'
+import {ArrowRight,ArrowLeft,Lock,Minus,Plus,Eye,X} from 'lucide-react'
 import {toast} from 'sonner'
 import {get,batch,put,uid,profile,waterTimes} from './store'
 import {fields,targets,daily} from './daily'
@@ -81,7 +82,7 @@ export function Landing({enter,settings=false}){
     {Array.from({length:13},(_,i)=><option key={i} value={i+1}>{i+1} · {i?'8 am to 8 pm':'8 am'} IST</option>)}
    </select></label>
    {win&&<><label className="lineCheck"><input type="checkbox" checked={share} onChange={e=>consent(e.target.checked)}/>Include daily totals when I ask Miso via Command Code</label>
-    <details><summary>Preview shared numbers</summary><Numbers goals={goals} reminders={remind}/></details></>}
+    <SharedPreview goals={goals} reminders={remind}/></>}
    <p className="asideCopy">Your name, goals and logs follow private device sync. Your partner won’t see them.</p>
   </>}
   {error&&<p role="alert">{error}</p>}
@@ -96,6 +97,39 @@ export function Landing({enter,settings=false}){
  })}</div><Numbers/>
  <p>{win?(get('local/sendTotals')?'Daily totals are included when you send a Miso chat.':'Daily totals are private. You can opt in on the goals screen.'):'Manage optional Command Code sharing on your PC.'}</p>
  <a href="#Sync">Connect my devices →</a></section></div>:<div className={"arrival "+(step?"chooseGoals":"")}><Motes/><div className="shore"><span className="shoreStar">✦</span> Stillwater Lake <span>Camp journal &nbsp; / &nbsp; 01</span></div>{form}</div>
+}
+function SharedPreview({goals,reminders}){
+ const modal=useRef(null)
+ function preview(){
+  const el=modal.current
+  if(!el||el.open)return
+  el.classList.toggle('reserveGutter',document.documentElement.clientWidth<innerWidth)
+  el.showModal()
+  el.querySelector('.previewBody').scrollTop=0
+ }
+ function close(){modal.current?.close()}
+ return <>
+  <button type="button" className="previewTrigger" aria-haspopup="dialog" onClick={preview}>
+   <Eye size={16} aria-hidden="true"/>Preview shared numbers
+  </button>
+  {createPortal(<dialog ref={modal} className="numbersPreview" aria-labelledby="previewTitle" aria-describedby="previewNote"
+   onClick={e=>{if(e.target===e.currentTarget)close()}}>
+   <div className="previewSheet">
+    <div className="previewHeading">
+     <Item name="star" size={26}/><h2 id="previewTitle">Daily totals</h2>
+     <button type="button" aria-label="Close preview" onClick={close}><X size={18}/></button>
+    </div>
+    <div className="previewBody" tabIndex={0} role="region" aria-label="Daily totals and goals">
+     <p id="previewNote">These are the numbers Miso can include in a Command Code chat. Opening this preview sends nothing.</p>
+     <div className="previewCaption">Today / goal</div>
+     <Numbers goals={goals} reminders={reminders}/>
+    </div>
+    <div className="previewFooter"><span>Only you see this preview.</span>
+     <button type="button" className="primary" onClick={close}>Done</button>
+    </div>
+   </div>
+  </dialog>,document.body)}
+ </>
 }
 function Numbers({goals,reminders="keep"}){
  return <dl className="campNumbers">{daily().rows.map(([k,v,g],i)=><div key={k}><dt>{k}</dt><dd>{k==="Water reminders"&&reminders!=="keep"?reminders:v}{(goals?.[fields[i]?.[0]]??g)>0?' / '+(goals?.[fields[i]?.[0]]??g):''}</dd></div>)}</dl>

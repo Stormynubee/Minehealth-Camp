@@ -53,6 +53,45 @@ public partial class Cat {
     var reply=Agent.Parse(Store.Json().Deserialize<Dictionary<string,object>>("{\"choices\":[{\"message\":{\"content\":\"Mew\"}}]}"));Require(reply.Text=="Mew","api reply");
     Require(!e.Context().Contains("COMMANDCODE_API_KEY"),"context");
     File.WriteAllText("qa/result.txt","Engine OK · "+n+" intervals, grace, cooldown, break, timer, mobile handoff, chat parsing.");
+    Require(Agent.Transport(System.Net.WebExceptionStatus.NameResolutionFailure).Contains("DNS"),"DNS hint");
+    Require(Agent.Transport(System.Net.WebExceptionStatus.TrustFailure).Contains("certificate"),"certificate hint");
+    Require((System.Net.ServicePointManager.SecurityProtocol&(System.Net.SecurityProtocolType.Ssl3|System.Net.SecurityProtocolType.Tls))==0,"legacy transport");
+    string pipeName=CampForest.PartnerPipe.Name+".check."+Guid.NewGuid().ToString("N");
+    var serverTest=CampForest.PartnerPipe.Listen(pipeName,s=>{
+      Require(s==".... ..","mail request");return System.Threading.Tasks.Task.FromResult("HI "+new string('.',24000));
+    },true);
+    if(serverTest.IsFaulted)throw serverTest.Exception;
+    string received=CampForest.PartnerPipe.Call(pipeName,".... ..");
+    serverTest.GetAwaiter().GetResult();Require(received=="HI "+new string('.',24000),"mail reply");
+    var pet=new Cat(true);
+    var sheet=pet.Page(6);
+    Require(!pet.post.IsEnabled&&pet.options.Length==16,"local preview");
+    for(int i=0;i<16;i++){
+     pet.Pick(i);Require(pet.stageName.Text==names[i]&&pet.stageCaption.Text==captions[i],"pick");
+    }
+    pet.Pick(5);
+    var connected=new Mailbox{room="fixture",paired=true,online=true};
+    pet.SetMailbox(connected);
+    Require(pet.post.IsEnabled,"can send emote");
+    Draw(sheet,432,708,"emotes");
+    Draw(sheet,382,545,"emotes-small");
+    var inbox=pet.Page(7);
+    connected.notes=new[]{new Letter{id="1",code=".... .."},new Letter{id="2",mine=true,code=".... . .-.. .-.. --- / .-- --- .-. .-.. -.."},new Letter{id="3",emote="hug",coat=2},new Letter{id="4",mine=true,pending=true,code=".-. . .- -.. -.-- ..--.."}};
+    pet.SetMailbox(connected);
+    Require(!pet.post.IsEnabled&&pet.thread.Children.Count==4,"no empty messages");
+    pet.compose.Text="Study together?";
+    Require(pet.post.IsEnabled,"can send Morse");
+    Draw(inbox,432,708,"inbox");
+    Draw(inbox,382,545,"inbox-small");
+    pet.openedNote=T("private");pet.openedHint=T("Hide");pet.openedCode=".... ..";
+    var oldNote=pet.openedNote;
+    pet.ConcealNote();Require(oldNote.Text==".... .."&&pet.openedNote==null,"fold plaintext");
+    connected.quiet=true;pet.SetMailbox(connected);
+    Require(!pet.post.IsEnabled&&pet.thread.Children.Count==0&&pet.compose.Text=="","quiet focus");
+    pet.SetMailbox(new Mailbox());
+    Require(!pet.post.IsEnabled&&pet.thread.Children.Count==0,"disconnected");
+    pet.ResetPartner();Require(pet.thread==null&&pet.compose==null&&pet.roomHandle=="","folded");
+    File.AppendAllText("qa/result.txt","\nPassed per-user pipe, all 16 emotes, Morse UI, conceal, offline, focus and transport checks.");
     cat=new Cat(true);
     for(int i=0;i<5;i++){
       var v=cat.Page(i);Draw(v,432,708,"page"+i);cat.Refresh();Draw(v,432,708,"page"+i);

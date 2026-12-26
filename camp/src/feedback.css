@@ -1,0 +1,25 @@
+.campFx{position:fixed;z-index:2147483000;pointer-events:none!important;width:0;height:0;isolation:isolate;overflow:visible}
+.campFx *{pointer-events:none!important}
+.campFx i,.campFx b{position:absolute;display:block;padding:0;margin:0;left:-2px;top:-2px;width:4px;height:4px;border:0;opacity:0;z-index:2;box-shadow:0 1px 2px #0a192980}
+.campFx b{width:32px;height:32px;left:-16px;top:-16px;z-index:0;border:2px solid;border-radius:50%;box-shadow:none}
+.campFx .pixelGlint{width:8px;height:8px;clip-path:polygon(37% 0,63% 0,63% 37%,100% 37%,100% 63%,63% 63%,63% 100%,37% 100%,37% 63%,0 63%,0 37%,37% 37%)}
+.campFx svg.item{opacity:0;transform-origin:center;z-index:1}
+[data-hydration] button.pourBottle{background:transparent!important;display:grid;place-items:center;flex:none;padding:0!important;width:40px!important;height:40px!important;min-width:0;border:0!important;box-shadow:none!important;min-height:0;margin:0}
+[data-hydration].line button.pourBottle{width:32px!important}
+.pourBottle .bubbleBit{opacity:0}
+.pourBottle .liquid,.pourBottle .meniscus{transform-box:view-box}
+@media(prefers-reduced-motion:reduce){.campFx{display:none}}
+html[data-motion="false"] .campFx{display:none}
+
+.meterrow .waterStat button.pourBottle svg.item{display:block!important;flex:none;margin:0}
+@media(max-width:520px){
+ .meterrow .waterStat button.pourBottle{width:28px!important;height:38px!important}
+ .meterrow .waterStat button.pourBottle svg.item{width:26px!important;height:30px!important}
+}
+@media(max-width:360px){
+ .meterrow .waterStat{padding-inline:6px;gap:3px}
+ .meterrow .waterStat button.pourBottle{width:22px!important}
+ .meterrow .waterStat button.pourBottle svg.item{width:22px!important;height:26px!important}
+ .meterrow .waterStat small{font-size:9px;letter-spacing:0}
+ .meterrow .waterStat button:not(.pourBottle){min-width:26px;width:26px}
+}

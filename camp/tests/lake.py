@@ -25,10 +25,20 @@ with sync_playwright() as engine:
         p.on('pageerror', lambda e: errors.append(str(e)))
         p.clock.install(time='2026-12-26T05:10:00Z')
         p.add_init_script("""window.frames36=[];
-        window.chrome.webview={addEventListener(){},postMessage(m){
+        window.chrome=window.chrome||{};window.chrome.webview={addEventListener(){},postMessage(m){
+          if(m.cmd==='fullscreen'||m.cmd==='fullscreen-state'){
+            if(m.cmd==='fullscreen')window.mockFull=!!m.on
+            window.campEvent({type:'fullscreen',on:!!window.mockFull})
+          }
           if(m.cmd==='forest-frame')frames36.push(JSON.parse(m.model))
         }}""")
         p.goto(url)
+        def until(condition):
+            for _ in range(120):
+                if p.evaluate(condition):
+                    return
+                p.wait_for_timeout(80)
+            raise AssertionError(condition)
         def button(text):
             p.get_by_role('button', name=text, exact=True).first.click()
 
@@ -39,7 +49,32 @@ with sync_playwright() as engine:
 
         p.locator('.arrivalCard').wait_for()
         p.locator('#gate').wait_for(state='detached')
+        def preview():
+            trigger=p.get_by_role('button',name='Preview shared numbers')
+            trigger.evaluate("el=>el.scrollIntoView({block:'center',behavior:'instant'})")
+            p.wait_for_timeout(120)
+            def layout():
+                return p.evaluate('''()=>[scrollY,...['.arrivalCard','.arrivalActions'].map(sel=>{
+                    const {x,y,width,height}=document.querySelector(sel).getBoundingClientRect()
+                    return [x,y,width,height].map(Math.round)
+                })]''')
+            initial=layout()
+            trigger.click()
+            dialog=p.get_by_role('dialog',name='Daily totals',exact=True)
+            dialog.wait_for()
+            assert initial==layout(),(initial,layout())
+            assert dialog.locator('dd').count()==16
+            assert dialog.locator('.previewBody').evaluate('el=>el.scrollWidth<=el.clientWidth')
+            p.keyboard.press('Escape')
+            dialog.wait_for(state='hidden')
+            assert initial==layout()
+            expect(trigger).to_be_focused()
+            trigger.press('Enter')
+            button('Done')
+            assert initial==layout()
         shot('start')
+        p.keyboard.press('F11')
+        expect(p.locator('.expand')).to_have_attribute('aria-label','Exit full screen')
         p.get_by_placeholder('Name or nickname').fill('Sam')
         p.get_by_label('Device password (optional)').fill('demotesting')
         p.get_by_label('Repeat password').fill('demotesting')
@@ -47,9 +82,13 @@ with sync_playwright() as engine:
         button('More Glasses of water')
         p.get_by_label('Water breaks per day',exact=False).select_option('5')
         shot('goals')
+        preview()
+        expect(p.locator('.expand')).to_have_attribute('aria-label','Exit full screen')
+        p.keyboard.press('Escape')
+        expect(p.locator('.expand')).to_have_attribute('aria-label','Full screen')
         button('Enter camp')
         p.locator('.footpath').wait_for()
-        p.wait_for_function('frames36.length > 0')
+        until('frames36.length > 0')
         assert 'totals' not in p.evaluate('frames36.at(-1)')
         shot('camp')
         button('Add water')
@@ -96,8 +135,9 @@ with sync_playwright() as engine:
         p.goto(url+'#Profile')
         button('Choose daily goals')
         p.get_by_label('Include daily totals',exact=False).check()
+        preview()
         button('Save changes')
-        p.wait_for_function('frames36.at(-1).totals?.length === 20')
+        until('frames36.at(-1).totals?.length === 20')
         nums=p.evaluate('frames36.at(-1).totals')
         assert nums[:8]==[1,7,1,3,0,2,15,10] and nums[12]==5 and nums[14:17]==[5,5,5] and nums[-1]==65, nums
         assert all(isinstance(x,int) for x in nums)
@@ -110,7 +150,7 @@ with sync_playwright() as engine:
         button('Choose daily goals')
         p.get_by_label('Include daily totals',exact=False).uncheck()
         button('Save changes')
-        p.wait_for_function('!frames36.at(-1).totals')
+        until('!frames36.at(-1).totals')
         p.reload()
         p.get_by_label('Camp password').fill('wrong')
         button('Unlock camp')

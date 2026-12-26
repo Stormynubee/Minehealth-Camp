@@ -76,7 +76,8 @@ with sync_playwright() as pl:
    if op!='read':db['rev']+=1
    return reply(**{**db,'body':db['body'] if op in ('read','join') and r.get('expected')!=db['rev'] else None})
   p.route('https://**/*',serve)
-  if not phone:p.add_init_script("""window.signals=[];window.guards=[];window.notices=[];window.petFrames=[];window.chrome.webview={addEventListener(){},postMessage(m){
+  if not phone:p.add_init_script("""window.chrome=window.chrome||{};window.signals=[];window.guards=[];window.notices=[];window.petFrames=[];window.chrome.webview={addEventListener(){},postMessage(m){
+    if(m.cmd==='pet-reply')window.mail=JSON.parse(m.reply);
     if(m.cmd==='duo-key')window.campEvent({type:'duo-key',value:'%s'});
     if(m.cmd==='forest-frame')petFrames.push(JSON.parse(m.model));if(m.cmd==='forest-react')notices.push(m);if(m.cmd==='guard')guards.push(m);if(m.cmd==='leaf')notices.push(m);if(m.cmd==='duo-signal')signals.push(m);
    }}"""%('' if guest else seed))
@@ -99,7 +100,14 @@ with sync_playwright() as pl:
  def add(p,title):
   p.get_by_label('Shared task',exact=True).fill(title)
   click(p,'Add shared task')
+ def pet(p,op,room='',value='',coat=0):
+  return p.evaluate("""request=>{
+   window.mail=null
+   campEvent({type:'pet-mail',ticket:'test',request:JSON.stringify(request)})
+   return window.mail
+  }""",dict(op=op,room=room,value=value,coat=coat))
  a=page()
+ assert not pet(a,'status')['paired']
  a.get_by_placeholder('Add one clear task').fill('Private physics notes')
  click(a,'Add quest')
  a.get_by_label('Complete Private physics notes').wait_for()
@@ -123,6 +131,7 @@ with sync_playwright() as pl:
    picker.screenshot(path='../Emotes-preview.png')
  a.set_viewport_size({'width':1920,'height':1056})
  click(a,'Open Together')
+ wait(a,"typeof window.chrome.webview.postMessage==='function'")
  click(a,'Create invite')
  code=a.locator('.invite').inner_text()
  assert len(code)==43
@@ -212,6 +221,34 @@ with sync_playwright() as pl:
  b.get_by_label('Replay High five').wait_for()
  assert b.get_by_label('Replay High five').count()==1
  print('PASS emote preview, direct replies, replay, reconnect and history',flush=True)
+ ra,rb=pet(a,'status')['room'],pet(b,'status')['room']
+ assert ra and rb and ra!=rb
+ assert pet(a,'write',rb,'do not send').get('error')
+ assert pet(a,'write',ra,'a'*241).get('error')
+ assert pet(a,'emote',ra,'invalid').get('error')
+ oldurl=a.url
+ offline.add(a)
+ assert pet(a,'emote',ra,'hug',2)['accepted']
+ assert pet(a,'write',ra,'Hello 🌙')['accepted']
+ assert a.url==oldurl and not a.locator('dialog.stampBook[open]').count()
+ assert pet(a,'notes',ra)['notes'][-1]['pending']
+ offline.clear()
+ sync(a)
+ flush(a)
+ sync(b)
+ wait(b,"JSON.parse(localStorage.getItem('camp.together.1')).data.messages.some(m=>m.emote==='hug' && m.coat===2)")
+ inbox=pet(b,'notes',rb)
+ assert inbox['notes'][-2]['emote']=='hug' and not inbox['notes'][-2]['mine']
+ note=inbox['notes'][-1]
+ assert 'plain' not in note and note['code'].startswith('.... . .-.. .-.. ---')
+ assert pet(b,'reveal',rb,note['id'])['plain']=='HELLO 🌙'
+ assert pet(b,'write',rb,'Got it!')['accepted']
+ flush(b)
+ sync(a)
+ wait(a,"JSON.parse(localStorage.getItem('camp.together.1')).data.messages.at(-1).by==='guest'")
+ assert pet(a,'reveal',ra,pet(a,'notes',ra)['notes'][-1]['id'])['plain']=='GOT IT!'
+ assert not any(k in inbox for k in ['tasks','secret','auth','code','profile'])
+ print('PASS in-pet emote, offline note, decode, reply, room validation and no window switch',flush=True)
  offline.add(a)
  add(a,'Read the next section')
  a.locator('.roomStatus').get_by_text('Offline',exact=False).wait_for()
@@ -263,6 +300,8 @@ with sync_playwright() as pl:
  sync(b)
  wait(b,"JSON.parse(localStorage.getItem('camp.together.1')).data.messages.some(m=>m.emote==='dance')")
  assert not b.locator('.stampArrival').count() and not b.get_by_label('Replay Disco').count()
+ assert pet(b,'notes',rb)['quiet'] and 'notes' not in pet(b,'notes',rb)
+ assert not pet(b,'write',rb,'quiet').get('accepted')
  def pet(p,cmd):
   p.evaluate("cmd=>campEvent({type:'forest-command',action:{cmd,session:petFrames.at(-1).session}})",cmd)
  wait(a,"petFrames.at(-1).joint&&petFrames.at(-1).phase==='focus'")
