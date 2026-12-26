@@ -1,0 +1,37 @@
+name: Camp checks
+on:
+  pull_request:
+    paths: ['camp/**', '.github/workflows/camp.yml']
+  push:
+    branches: [main]
+    paths: ['camp/**', '.github/workflows/camp.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: camp-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  client:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: camp
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: camp/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: npm run build
+      - run: python -m pip install playwright==1.58.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python check.py
