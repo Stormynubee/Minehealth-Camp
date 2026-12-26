@@ -1,0 +1,2 @@
+898d0f22a9904fe10fb31cf78a69d4a423a477b2dfb28a30452d20d60023db0e  Minehealth-Windows-3.7.1.zip
+5b3db816e73bfb3914b2832c055213f45869042a5b85249f093eea0c408efed5  Minehealth-Community-3.7.2.apk
