@@ -1,0 +1,116 @@
+<p align="center">
+  <img src="docs/camp/cover.jpg" width="100%" alt="Minehealth 3.4 — Miso the calico cat in a pixel-art valley at sunset">
+</p>
+
+<h1 align="center">Minehealth Camp</h1>
+<p align="center">
+  Plant a tree for your next study block. Grow a forest with Miso, solo or with a friend.
+</p>
+<p align="center">
+  <a href="docs/camp/BUILD.md"><img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-92ccff?style=flat-square&amp;labelColor=20243d"></a>
+  <a href="docs/camp/BUILD.md#android"><img alt="Android 8+" src="https://img.shields.io/badge/Android-8%2B-b0ee78?style=flat-square&amp;labelColor=20243d"></a>
+  <a href="docs/camp/SYNC.md"><img alt="Storage local first" src="https://img.shields.io/badge/Storage-local%20first-fbd389?style=flat-square&amp;labelColor=20243d"></a>
+  <a href="CHANGELOG.md"><img alt="Camp 3.4.0" src="https://img.shields.io/badge/Camp-3.4.0-cdb4ff?style=flat-square&amp;labelColor=20243d"></a>
+</p>
+<p align="center">
+  <b><a href="https://github.com/Stormynubee/Minehealth-Camp/archive/refs/heads/main.zip">Download source</a> · <a href="#try-camp">Quick start</a> · <a href="docs/camp/BUILD.md">Native builds</a> · <a href="docs/camp/SYNC.md">Pair devices</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="CONTRIBUTING.md">Contribute</a></b>
+</p>
+
+## A day at camp
+
+Start with one quest. Camp shows the current study block, time remaining, water count and next alarm. Check off a task to earn XP. When it’s time to work, open the cabin and leave the rest of the dashboard behind.
+
+![Base Camp with today's study block, water counter, quest log and habits](docs/camp/camp.png)
+
+<table>
+<tr>
+  <td width="33%" valign="top"><img width="100%" alt="Camp on a phone" src="docs/camp/mobile.png"><br><b>Camp in your pocket</b><br>Log a glass of water or start a quest from the home screen.</td>
+  <td width="33%" valign="top"><img width="100%" alt="Timetable showing protected sessions and breaks" src="docs/camp/plan.png"><br><b>Keep your breaks</b><br>Jump to the active block. KEEP protects core sessions. Use a + slot for one missed task.</td>
+  <td width="33%" valign="top"><img width="100%" alt="Miso reading in a cabin with a selection of five coats" src="docs/camp/den.png"><br><b>Meet Miso</b><br>Pick a coat, play with the cat or send Miso to your other device.</td>
+</tr>
+</table>
+
+## Miso’s focus forest
+
+<p align="center"><img src="docs/camp/forest.png" alt="Miso’s Forest tab, the floating cat with a growing cherry tree, and the Send a leaf prompt" width="780"></p>
+
+Right-click the floating cat on Windows and choose **Focus forest**. Pick Emerald, Sakura, Honey or Frost. Your tree grows through five stages as the timer runs. Pause and the tree waits. Finish the round to keep it. Ending a round early leaves your existing trees untouched.
+
+| Timer | Where the round lives |
+| --- | --- |
+| On this PC | Miso works offline, even when Camp is closed. |
+| Minehealth | Start when Miso shows the Minehealth badge to use Camp’s timer and optional phone sync. |
+| Together | Invite a partner from Camp. Both people join the round before the shared timer starts. |
+
+**Preview nudge** stays on your desktop. With reminders enabled, Miso hops after 30 seconds in a selected app and waits five minutes before nudging again. A study video can match too. You can turn reminders off at any time.
+
+## A camp for two
+
+[Configure a room](docs/camp/SYNC.md#together) to share a checklist, exchange Morse notes and run a joint timer. Each person chooses whether to share a distraction signal for that round. The signal leaves out the app name, title and URL. **Send a leaf** makes the other cat react. Your own journal and health records stay outside the room.
+
+## One cat, two devices
+
+Open **More → Miso’s den → Send to phone** on a paired PC. The floating desktop cat disappears. Open Camp on Android to receive Miso. When the phone acknowledges the trip, the PC shows where Miso landed.
+
+**Send to PC** takes Miso home. **Call Miso here** asks the device holding Miso to start a return trip. An offline handoff waits for the next sync. [How travel and pairing work →](docs/camp/SYNC.md)
+
+## Focus room
+
+![A 90-minute timer in a moonlit cabin with Miso reading at the desk](docs/camp/focus.png)
+
+The personal timer defaults to **90 minutes of focus and 20 minutes of rest**. Pick 25, 45 or 60 minutes for a shorter session. The countdown survives a reload, and finishing a round logs the minutes without marking a scheduled task complete.
+
+<details>
+<summary><b>What else is in the inventory?</b></summary>
+
+| Area | Tools |
+| --- | --- |
+| Health | Editable habits, water breaks, medication reminders, weekly check-ins and a symptom log |
+| Alarms | Daily reminders in India Standard Time, Android snooze and Windows tray alerts |
+| Study | A 22-day sample plan, self-check questions, an 83-chapter JEE tracker and a distraction log |
+| Journal | Password-protected entries with optional photos |
+| Workshop | Coding projects, robotics, career entries and creative ideas |
+| Collection | Quest XP, streaks, achievements, three landscapes and five cat coats |
+
+</details>
+
+## Try Camp
+
+This standalone project continues [Minehealth](https://github.com/Stormynubee/Minehealth). The Windows apps are at **3.4** and the Android host is at **3.3**. This repository contains source and a fictional schedule. The screenshots use demo data.
+
+For a browser preview, use Node.js 22 and Python 3. Run these commands in a directory where you keep projects.
+
+```sh
+git clone https://github.com/Stormynubee/Minehealth-Camp.git
+cd Minehealth-Camp/camp
+npm ci
+npm run build
+python -m http.server 4173 --bind 127.0.0.1 --directory web
+```
+
+Open [localhost:4173](http://127.0.0.1:4173). Add a quest, reload and check that it stayed in your camp. The preview works without an account. Native alarms, the Windows tray and the floating pet need the [platform builds](docs/camp/BUILD.md).
+
+> [!TIP]
+> The repository ships with an example calendar and empty cloud settings. To start the sample on another date, run `node sample.cjs YYYY-MM-DD` before building. This regenerates `src/plan.json`, so save custom edits first.
+
+## Choose where your records live
+
+| Mode | When the PC is off | Setup |
+| --- | --- | --- |
+| Local only · default | The phone keeps working independently. | None |
+| Private Wi-Fi | Changes wait on each device until they reconnect. | Pair with a Windows host on your home network. |
+| Cloud | The phone can exchange changes with an available relay. | Configure your own Supabase project or HTTPS server. |
+
+Camp encrypts sync snapshots before sending them. Keep an encrypted backup and store the password separately. The journal has its own password. See [privacy and security](SECURITY.md) before using real records.
+
+## Around the repository
+
+| Path | What lives here |
+| --- | --- |
+| [camp/src](camp/src) | Shared React UI, IndexedDB store, sync client and Miso handoff |
+| [camp/windows](camp/windows) · [camp/android](camp/android) | Windows WebView2 host, Wi-Fi relay and Android alarm service |
+| [camp/companion](camp/companion) | WPF desktop cat, focus forest, local reminders and portable planner |
+| [camp/server](camp/server) | Optional SQLite relay, Docker configuration and Supabase schema |
+| [camp/tests](camp/tests) | Browser, timer, Together, pairing and relay checks |
+
+[Automated checks](https://github.com/Stormynubee/Minehealth-Camp/actions/workflows/camp.yml) · [Build and test](docs/camp/BUILD.md) · [Sync protocol](docs/camp/SYNC.md) · [Report a bug](https://github.com/Stormynubee/Minehealth-Camp/issues/new/choose) · [Release history](CHANGELOG.md)

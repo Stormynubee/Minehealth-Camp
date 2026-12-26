@@ -1,0 +1,38 @@
+# Camp release history
+
+## 3.4.0 | Miso's focus forest
+
+- Grow a five-stage tree beside the Windows cat. Collect four tree varieties, pause a round or preview a reminder privately.
+- Use a standalone timer or follow Minehealth and Together. Accept a nudge, send a leaf or stop sharing for the round.
+- The standalone repository ships with a sample schedule, empty service settings and separate Windows host setup. Android remains on 3.3.
+
+## 3.3.0 | Focus across devices
+
+- Added personal timer sync, forest progress, optional distraction reminders and phone linking for Together.
+- Added tests for phone updates, offline recovery, consent changes and session expiry.
+
+## 3.2.0 | Together
+
+- Added invitations, shared tasks, Morse notes and joint focus rounds.
+- Kept private activity separate from the room.
+
+Earlier entries describe the original [Minehealth project](https://github.com/Stormynubee/Minehealth).
+
+## 3.1.0 · Miso travels
+
+- Send Miso from Windows to Android, request a return trip and see when the other device acknowledges arrival.
+- The WPF pet follows the travel state through a local marker. The tray menu stays accessible while Miso is away.
+- Added a Supabase relay option alongside local storage, private Wi-Fi and the self-hosted HTTPS relay.
+- Added checks for a rejected pairing code, an offline return, a restart during travel and a two-way Wi-Fi exchange.
+- Repository builds use a sample calendar, blank cloud settings and opt-in desktop focus monitoring.
+
+## 3.0.0 · Base Camp
+
+- Reworked the shared Windows and Android interface with three landscapes, a custom pixel font, a mobile navigation bar and grouped tools.
+- Added the cabin focus room, separate phone tabs for timer and schedule, coat previews and trophy progress.
+- Kept the existing IndexedDB format and the 90-minute focus and 20-minute rest defaults.
+
+## 2.0.1 · Native hosts
+
+- Added desktop and phone hosts around the shared client, with local records, alarms, encrypted backups and LAN pairing.
+- Kept the original web dashboard and its API available separately.
