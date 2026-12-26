@@ -28,6 +28,15 @@
 
 The community downloads start offline with a sample timetable. No account is needed. You can pair your own devices over private Wi-Fi. **Together, remote partner messages and always-on sync require a configured relay.** The public apps contain no private server settings. If you received a paired personal or partner edition, use the matching update from your host.
 
+<details>
+<summary><b>Watch the four dashboard icons in action</b></summary>
+
+![A bottle fills on tap, the alarm rings, the hourglass flips and the streak flares](docs/camp/controls.gif)
+
+This short recording holds the dashboard in place to show each animation. In Camp, the clock, hourglass and flame also open their screens.
+
+</details>
+
 ### Set up your Windows PC
 
 1. Download the Windows ZIP above. Right-click it, choose **Extract All** and pick a folder you plan to keep.
