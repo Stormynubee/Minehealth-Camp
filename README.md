@@ -10,11 +10,59 @@
   <a href="docs/camp/BUILD.md"><img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-92ccff?style=flat-square&amp;labelColor=20243d"></a>
   <a href="docs/camp/BUILD.md#android"><img alt="Android 8+" src="https://img.shields.io/badge/Android-8%2B-b0ee78?style=flat-square&amp;labelColor=20243d"></a>
   <a href="docs/camp/SYNC.md"><img alt="Storage local first" src="https://img.shields.io/badge/Storage-local%20first-fbd389?style=flat-square&amp;labelColor=20243d"></a>
-  <a href="CHANGELOG.md"><img alt="Camp 3.6.0" src="https://img.shields.io/badge/Camp-3.6.0-cdb4ff?style=flat-square&amp;labelColor=20243d"></a>
+  <a href="CHANGELOG.md"><img alt="Camp 3.6.0" src="https://img.shields.io/badge/Camp-3.6.3-cdb4ff?style=flat-square&amp;labelColor=20243d"></a>
 </p>
 <p align="center">
-  <b><a href="https://github.com/Stormynubee/Minehealth-Camp/archive/refs/heads/main.zip">Download source</a> · <a href="#try-camp">Quick start</a> · <a href="docs/camp/BUILD.md">Native builds</a> · <a href="docs/camp/SYNC.md">Pair devices</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="CONTRIBUTING.md">Contribute</a></b>
+  <b><a href="https://github.com/Stormynubee/Minehealth-Camp/archive/refs/heads/main.zip">Download source</a> · <a href="#download-minehealth-camp">Install Camp</a> · <a href="docs/camp/BUILD.md">Native builds</a> · <a href="docs/camp/SYNC.md">Pair devices</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="CONTRIBUTING.md">Contribute</a></b>
 </p>
+
+## Download Minehealth Camp
+
+**3.6.3 · Community release candidate** &nbsp; · &nbsp; [All downloads](https://github.com/Stormynubee/Minehealth-Camp/tree/downloads-v3.6.3) &nbsp; · &nbsp; [SHA-256 checksums](https://raw.githubusercontent.com/Stormynubee/Minehealth-Camp/downloads-v3.6.3/SHA256SUMS.txt)
+
+| Your device | Download | What you get |
+| --- | --- | --- |
+| Windows 10 or 11 · x64 | **[Download Windows ZIP](https://raw.githubusercontent.com/Stormynubee/Minehealth-Camp/downloads-v3.6.3/Minehealth-Windows-3.6.3.zip)** · 11 MB | Minehealth, the floating Miso desktop pet and a quick-start guide |
+| Android 8 or newer | **[Download Android APK](https://raw.githubusercontent.com/Stormynubee/Minehealth-Camp/downloads-v3.6.3/Minehealth-Community-3.6.3.apk)** · 8.8 MB | Minehealth with alarms, focus sessions and an in-app Miso |
+| Developer | [Source code](https://github.com/Stormynubee/Minehealth-Camp/archive/refs/heads/main.zip) | [Build instructions](docs/camp/BUILD.md) for the web and native clients |
+
+The community downloads start offline with a sample timetable. No account is needed. You can pair your own devices over private Wi-Fi. **Together, remote partner messages and always-on sync require a configured relay.** The public apps contain no private server settings. If you received a paired personal or partner edition, use the matching update from your host.
+
+### Set up your Windows PC
+
+1. Download the Windows ZIP above. Right-click it, choose **Extract All** and pick a folder you plan to keep.
+2. Open **Minehealth-3.6.3.exe**. Choose your nickname and daily goals. If the app asks for [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/), install the x64 runtime from Microsoft.
+3. Open **Miso-3.6.3.exe** from the same folder. Drag the cat to a corner. Right-click Miso and choose **Focus forest**, then **Preview nudge** to try the animation privately.
+4. Press **F11** to toggle fullscreen, including on the welcome screen. **Esc** exits fullscreen. Closing the window leaves Camp in the system tray so alarms can run.
+
+> [!IMPORTANT]
+> The Windows executables are unsigned. Download them from this repository and check the [published hashes](https://raw.githubusercontent.com/Stormynubee/Minehealth-Camp/downloads-v3.6.3/SHA256SUMS.txt). If your device blocks the app, keep its protections enabled and review the source or ask your administrator.
+
+### Set up your Android phone
+
+1. On your phone, download the Android APK above. Open it from **Files → Downloads**.
+2. If Android asks, review the source before allowing that browser or file manager to install this APK. Choose **Install**, then **Open**. You can turn that permission back off afterwards.
+3. Allow notifications for reminders. If you use precise alarms, grant **Alarms & reminders** when prompted. Set an alarm a few minutes ahead and test with your screen locked. Alarm times currently use **India Standard Time**.
+4. Usage access is optional. Enable it only if you want distraction reminders during a focus round. Android can identify supported foreground apps. It cannot identify the video inside a browser.
+
+### Your first five minutes
+
+- **Plant a tree.** Pick 25 minutes for a short test or use the default 90-minute focus round and 20-minute break. Tap the hourglass to open Focus, the flame for rewards or the clock for alarms.
+- **Log a glass.** Tap the water bottle or **+**. Watch it fill toward your goal. Tap **−** to undo. Controls respect the device’s reduced-motion setting.
+- **Pair your PC and phone.** Connect both to the same private Wi-Fi. On Windows open **Settings → Host on my private Wi-Fi → Save connection → Show connection details**. On Android choose **Pair with my PC** and enter the private address and key. Select **Sync now** and try a test quest. [Pairing and hosting guide](docs/camp/SYNC.md)
+- **Study together.** On a [configured build](docs/camp/SYNC.md#together), open Together on the host PC and create an invite. Your partner joins with the DUO code within 15 minutes. Keep your personal sync and PHONE codes private. Right-click the Windows cat to send an emote or write a Morse note.
+- **Update safely.** Export a backup on each device. Quit older copies of both Windows apps from the tray before starting new ones. On Android install the matching edition over your current copy. If Android reports a signing conflict, keep the installed copy and its data.
+
+<details><summary><b>Check a download in PowerShell</b></summary>
+
+Open PowerShell in the folder containing your download and run the line for your file. Compare the result with [SHA256SUMS.txt](https://raw.githubusercontent.com/Stormynubee/Minehealth-Camp/downloads-v3.6.3/SHA256SUMS.txt).
+
+```powershell
+Get-FileHash .\Minehealth-Windows-3.6.3.zip -Algorithm SHA256
+Get-FileHash .\Minehealth-Community-3.6.3.apk -Algorithm SHA256
+```
+
+</details>
 
 ## Stillwater Lake
 
@@ -72,7 +120,7 @@ Right-click the floating cat on Windows and choose **Focus forest**. Pick Emeral
 
 </td></tr></table>
 
-Emotes travel with encrypted notes. They remember your chosen coat, queue offline and respect mute and shared focus. Both people need the updated client to see animations. Older versions can decode the caption as a Morse note. Use Android 3.6 for the picker.
+Emotes travel with encrypted notes. They remember your chosen coat, queue offline and respect mute and shared focus. Both people need the updated client to see animations. Older versions can decode the caption as a Morse note. Use Android 3.6.3 for the picker.
 
 ## One cat, two devices
 
@@ -100,9 +148,9 @@ The personal timer defaults to **90 minutes of focus and 20 minutes of rest**. P
 
 </details>
 
-## Try Camp
+## Try Camp in a browser
 
-This standalone project continues [Minehealth](https://github.com/Stormynubee/Minehealth). The Windows apps and Android host are at **3.6**. This repository contains source and a fictional schedule. The screenshots use demo data.
+This standalone project continues [Minehealth](https://github.com/Stormynubee/Minehealth). The Windows apps and Android host are at **3.6.3**. This repository contains source and a fictional schedule. The screenshots use demo data.
 
 For a browser preview, use Node.js 22 and Python 3. Run these commands in a directory where you keep projects.
 

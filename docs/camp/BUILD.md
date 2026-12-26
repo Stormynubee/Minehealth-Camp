@@ -1,4 +1,4 @@
-# Build Minehealth Camp 3.6
+# Build Minehealth Camp 3.6.3
 
 [Overview](../../README.md) · [Pair devices](SYNC.md) · [Release notes](../../CHANGELOG.md)
 
@@ -28,7 +28,7 @@ $loader = Join-Path $sdk 'runtimes/win-x64/native/WebView2Loader.dll'
 ./windows/build.ps1 -Sdk $managed -Loader $loader
 ```
 
-Open `artifacts/Minehealth-3.6.exe` at the repository root. Closing the window keeps reminders running in the tray. Choose **Quit** there before replacing the executable. Windows builds are unsigned. The app must be running and the PC awake for desktop alerts.
+Open `artifacts/Minehealth-3.6.3.exe` at the repository root. Closing the window keeps reminders running in the tray. Choose **Quit** there before replacing the executable. Windows builds are unsigned. The app must be running and the PC awake for desktop alerts.
 
 ## Android
 
@@ -38,7 +38,7 @@ Use JDK 17, Android SDK platform 35, build tools 35.0.0 and PowerShell on Window
 ./android/build.ps1 -Sdk "$HOME/AppData/Local/Android/Sdk"
 ```
 
-The build verifies its APK and writes `artifacts/Minehealth-3.6.apk`. It targets Android 15 and runs on Android 8 or newer with a current Android System WebView. Android scheduling uses AlarmManager. Check notification and exact alarm access, then test a reminder a few minutes ahead with the screen locked. Verify snooze and dismiss.
+The build verifies its APK and writes `artifacts/Minehealth-3.6.3.apk`. It targets Android 15 and runs on Android 8 or newer with a current Android System WebView. Android scheduling uses AlarmManager. Check notification and exact alarm access, then test a reminder a few minutes ahead with the screen locked. Verify snooze and dismiss.
 
 > [!IMPORTANT]
 > The first local build creates a signing store under `MinehealthSigning/` and protects its password for the Windows account. Keep that directory private and backed up. A different key cannot update an existing installation in place. Export data before changing builds. Do not uninstall an existing app to resolve a signing mismatch without a verified backup.
@@ -51,7 +51,7 @@ The companion requires Windows, WPF and the .NET Framework. Run the build in a c
 pwsh -NoProfile -File ./companion/build.ps1
 ```
 
-Open `artifacts/Miso-3.6.exe` alongside Camp. Quit older Miso processes first. The tray icon keeps study tools available while the cat visits Android. The companion can run its own timer or follow a Minehealth or Together round. Its optional coach is configured separately.
+Open `artifacts/Miso-3.6.3.exe` alongside Camp. Quit older Miso processes first. The tray icon keeps study tools available while the cat visits Android. The companion can run its own timer or follow a Minehealth or Together round. Its optional coach is configured separately.
 
 ## Command Code
 
@@ -88,4 +88,4 @@ The loopback test uses the real Windows relay with simulated browser bridges. Te
 - `node sample.cjs YYYY-MM-DD` rebuilds the 22-day calendar. Keep the default dates when running the bundled fixtures.
 - `src/plan.json` is shared with the Windows companion at build time. Times are minutes from midnight in India Standard Time.
 - `src/face.css` contains the Campfire display font. Its optional generator uses Python fontTools and Brotli.
-- `web/NOTICES.txt` contains dependency notices. The repository excludes generated bundles, installed packages, signing stores and test profiles.
+- `web/NOTICES.txt` contains dependency notices. The main branch excludes generated bundles, installed packages, signing stores and test profiles.

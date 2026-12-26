@@ -1,5 +1,13 @@
 # Camp release history
 
+## 3.6.3 | Camp and Miso release candidate
+
+- Added [Windows and Android downloads](README.md#download-minehealth-camp), checksums, installation instructions and pairing steps. The community Android package has its own application ID.
+- Water bottles log a glass on tap and show progress toward the daily target. Animated alarm bells, hourglasses, flames and button feedback respect reduced motion on the dashboard.
+- Brought the fullscreen fix to the sign-in screen. F11 toggles the window and Escape restores it.
+- Added a private preview of all 16 emotes and a Morse inbox inside the Windows cat for configured rooms. Notes hide again after 15 seconds.
+- Added touch, pointer, navigation, water undo and reduced-motion checks. Physical Android testing, live two-PC delivery and Windows signing remain open.
+
 ## 3.6.0 | Stillwater Lake
 
 - Start with a local profile and optional device password. Set four daily targets, choose a water reminder count and revisit your numbers in My goals.
