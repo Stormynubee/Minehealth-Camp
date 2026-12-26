@@ -115,6 +115,9 @@ with sync_playwright() as engine:
         button('Begin Yoga nidra')
         p.clock.fast_forward(32000)
         button('Pause')
+        # Wait until the persisted pause has updated the rendered controls.
+        expect(p.get_by_role('button', name='Resume', exact=True)).to_be_visible()
+        expect(p.locator('.quietClock.flow')).to_have_count(0)
         frozen = p.locator('.quietClock').inner_text()
         p.clock.fast_forward(400000)
         assert frozen == p.locator('.quietClock').inner_text()
