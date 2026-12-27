@@ -42,3 +42,20 @@ python3 camp/updates/publish.py "$DEST" --native
 ```
 
 The signed metadata binds platform, version and both encrypted and decrypted SHA-256 hashes. The native client verifies the signature and ciphertext before decryption. Native and web releases share one branch and preserve each other's files. Each native publication replaces all three native channels. A native release includes the current web updater, so keep its embedded web version consistent with the corresponding published web build.
+
+### Android only and public fallback
+
+On Android 3.7.12 and later the app also checks hourly while in focus and retries a failed fetch after five minutes. Checking manually bypasses the interval. A manual check can download an APK, but only an explicit installation or a fresh launch can start installing it. The App updates card is first on the Android Sync screen.
+
+For an Android-only release, run the same prepare step, then build only the mobile project with the existing Boss Trail signing directory. Use these commands in the prepared destination with the same JDK and Windows SDK environment as the full release.
+
+```powershell
+$env:CAMP_SIGNING_DIR="$env:LOCALAPPDATA\MinehealthBossSigning"
+if (!(Test-Path "$env:CAMP_SIGNING_DIR\Camp.p12")) {throw 'Missing Boss Trail certificate'}
+Push-Location mobile/camp
+try { & ./android/build.ps1 } finally { Pop-Location }
+```
+
+From the repo root run `node camp/updates/native/build.cjs pack-android "$STAGE" "$DEST" "$VERSION"`. Copy TestFeed.java to DEST. From DEST compile with `javac --release 8 -d . mobile/camp/android/NativeFeed.java TestFeed.java` and run `java -cp . org.minehealth.camp.TestFeed`. Verify that the APK certificate matches the prior release. After testing, publish with `python3 camp/updates/publish.py "$DEST" --android-native`. Run TestFeed again with `--live` to verify the served bytes.
+
+For every Android release, attach the same signed APK to the latest GitHub Release as **Minehealth-Boss-Trail.apk**, targeting the staged source commit. Include its SHA-256 in the release notes. The in-app fallback and README rely on this stable filename. Verify the downloaded file from the latest release against the native feed hash before announcing it.

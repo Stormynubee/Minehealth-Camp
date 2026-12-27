@@ -10,6 +10,13 @@ public final class TestFeed {
         byte[] installed=Files.readAllBytes(Paths.get("mobile/artifacts/Minehealth-Community-3.7.3.apk"));
         if (NativeFeed.verify(fields)!=NativeFeed.CURRENT || !Arrays.equals(installed,NativeFeed.decode(fields,data)))
             throw new AssertionError();
+        if (args.length>0 && "--live".equals(args[0])) {
+            String[] live=new String(NativeFeed.fetch(".txt",2048),"UTF-8").split("\n");
+            if (NativeFeed.verify(live)!=NativeFeed.CURRENT || !Arrays.equals(installed,
+                NativeFeed.decode(live,NativeFeed.fetch(".bin?v="+live[1],32*1024*1024))))
+                throw new AssertionError("Feed does not match the signed installation APK");
+            System.out.println("Live Android feed matches APK");
+        }
         data[0]^=1;
         try { NativeFeed.decode(fields,data); throw new AssertionError(); } catch (SignatureException expected) {}
         fields[0]="99999";

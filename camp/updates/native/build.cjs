@@ -48,14 +48,18 @@ if (mode==='prepare') {
     ['<application ', '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n<uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>\n<application '],
     ['</application>', '<receiver android:name="org.minehealth.camp.NativeUpdate" android:exported="false"/>\n</application>'])
   edit(dir+'/Camp.java',[' protected void onResume()', ' public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused)NativeUpdate.resume(this);}\n protected void onResume()'])
-  edit(dir+'/Camp.java',['case "pair-check":','case "native-status":event("native-status",NativeUpdate.status(this));break;\n case "pair-check":'])
+  edit(dir+'/Camp.java',['case "pair-check":',`case "native-check":NativeUpdate.manual(this,false);event("native-status",NativeUpdate.status(this));break;
+ case "native-install":NativeUpdate.manual(this,true);event("native-status",NativeUpdate.status(this));break;
+ case "native-status":event("native-status",NativeUpdate.status(this));break;
+ case "pair-check":`])
   edit(dir+'/build.ps1',['android/Camp.java','android/NativeFeed.java android/NativeUpdate.java android/Camp.java'])
   fs.writeFileSync(path.join(dest,'source.sha'),source,{flag:'wx'})
-} else if (mode==='pack') {
+} else if (mode==='pack' || mode==='pack-android') {
   const feed=path.join(dest,'feed')
   fs.mkdirSync(feed)
   const hash = data => crypto.createHash('sha256').update(data).digest('hex')
   for (const [channel,file] of Object.entries({windows:'pc/artifacts/Minehealth-3.7.1.exe',miso:'pc/artifacts/Miso-3.7.0.exe',android:'mobile/artifacts/Minehealth-Community-3.7.3.apk'})) {
+    if (mode==='pack-android' && channel!=='android') continue
     const raw=fs.readFileSync(path.join(dest,file))
     if (raw.length>=(channel==='android'?32:64)*1024*1024-32) throw Error('Package exceeds download limit')
     const iv=crypto.randomBytes(16)

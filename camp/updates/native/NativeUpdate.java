@@ -27,9 +27,20 @@ public final class NativeUpdate extends BroadcastReceiver {
     private static volatile long checked;
     private static volatile int targetVersion;
     static String status(Camp activity) throws org.json.JSONException {
-        return new org.json.JSONObject().put("current",NativeFeed.CURRENT).put("phase",phase)
+        return new org.json.JSONObject().put("current",NativeFeed.CURRENT).put("manual",true).put("phase",phase)
             .put("checked",checked).put("target",targetVersion)
             .put("allowed",activity.getPackageManager().canRequestPackageInstalls()).toString();
+    }
+
+    // Do not retain an Activity between checks, or wake a background phone.
+    private static final Runnable periodic = () -> {
+        Camp activity=Camp.current.get();
+        if (activity!=null && activity.hasWindowFocus()) resume(activity);
+    };
+    private static void schedule(long delay) {
+        nextCheck=SystemClock.elapsedRealtime()+delay;
+        ui.removeCallbacks(periodic);
+        ui.postDelayed(periodic,delay);
     }
 
     static void resume(Camp activity) {
@@ -41,21 +52,33 @@ public final class NativeUpdate extends BroadcastReceiver {
         }
         if (waitingPermission) {
             waitingPermission=false;
-            if (activity.getPackageManager().canRequestPackageInstalls()) nextCheck=0; else return;
+            if (activity.getPackageManager().canRequestPackageInstalls()) start(activity,true);
+            return;
         }
-        if (downloaded) return;
-        if (session!=-1 || SystemClock.elapsedRealtime()<nextCheck || !busy.compareAndSet(false,true)) return;
-        nextCheck=SystemClock.elapsedRealtime()+3600000;
+        if (downloaded || SystemClock.elapsedRealtime()<nextCheck) return;
+        start(activity,true);
+    }
+
+    static void manual(Camp activity,boolean install) {
+        if (!activity.hasWindowFocus()) return;
+        // Checking alone must never install an APK, even if one is cached.
+        start(activity,install);
+    }
+
+    private static void start(Camp activity,boolean installCached) {
+        if (session!=-1 || !busy.compareAndSet(false,true)) return;
+        schedule(3600000);
+        downloaded=false;
         targetVersion=0;
         checked=System.currentTimeMillis();
         phase="checking";
         new Thread(() -> {
-            try { check(activity); }
-            catch (Exception ex) { phase="error"; android.util.Log.w("Minehealth","Native update unavailable",ex); }
+            try { check(activity,installCached); }
+            catch (Exception ex) { schedule(300000); phase="error"; android.util.Log.w("Minehealth","Native update unavailable",ex); }
             finally { busy.set(false); }
         },"Camp update").start();
     }
-    private static void check(Camp activity) throws Exception {
+    private static void check(Camp activity,boolean installCached) throws Exception {
         File file=new File(activity.getCacheDir(),"native-update.apk");
         File meta=new File(activity.getCacheDir(),"native-update.txt");
         String[] fields=null;
@@ -93,8 +116,10 @@ public final class NativeUpdate extends BroadcastReceiver {
             || info.versionCode<=here.versionCode || here.signatures==null || !Arrays.equals(here.signatures,info.signatures)) {
             file.delete(); meta.delete(); phase="error"; return;
         }
+        if (!installCached) { downloaded=true; phase="ready"; return; }
         if (!activity.hasWindowFocus()) { phase="ready"; nextCheck=0; return; }
         if (!pm.canRequestPackageInstalls()) {
+            downloaded=true;
             phase="permission";
             ui.post(() -> {
                 if (!activity.hasWindowFocus()) return;
@@ -144,6 +169,7 @@ public final class NativeUpdate extends BroadcastReceiver {
             return;
         }
         session=-1;
+        downloaded=status!=PackageInstaller.STATUS_SUCCESS;
         phase=status==PackageInstaller.STATUS_SUCCESS?"installed":"postponed";
         if (status!=PackageInstaller.STATUS_SUCCESS)
             Toast.makeText(context,"Camp update postponed. Your current version is still installed.",Toast.LENGTH_LONG).show();

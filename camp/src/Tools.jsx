@@ -39,7 +39,7 @@ export function Connect(){
  wait(true);try{const text=await file.text()
  let count=text.trim().startsWith('MH2.')?await merge(await openBox(text,pass)):await importOld(JSON.parse(text))
  toast.success(count+' records merged')}catch{toast.error('Check the file and backup password.')}finally{wait(false)}}
- return <><a className="tile profileLink" href="#Profile">My profile, daily goals &amp; device lock →</a><div className="cols"><Card name="Device sync" icon={Cloud}><p>{s.text} {s.ip&&' · '+s.ip}</p>
+ return <>{phone&&window.campUpdates&&<Updates service={window.campUpdates}/>}<a className="tile profileLink" href="#Profile">My profile, daily goals &amp; device lock →</a><div className="cols"><Card name="Device sync" icon={Cloud}><p>{s.text} {s.ip&&' · '+s.ip}</p>
  <PairQR connected={cfg=>{set(cfg);reveal(false)}}/>
  <form className="stack" onSubmit={apply}>
  <select aria-label="Connection" value={c.mode} onChange={e=>{let mode=e.target.value;set(mode===prefs().mode?prefs():mode==='host'?{mode,pass:uid()}:{mode});reveal(false)}}>
@@ -58,7 +58,7 @@ export function Connect(){
  <label>Backup password<input type="password" value={pass} onChange={e=>password(e.target.value)} autoComplete="off"/></label>
  <button disabled={busy} onClick={backup}>Save encrypted backup</button><hr/>
  <p>Merge a .camp backup or an old Minehealth JSON export. Legacy import skips chat, journal, secrets and settings. Imported medication reminders start off.</p>
- <input aria-label="Import backup" type="file" disabled={busy} onChange={e=>{restore(e.target.files[0]);e.target.value=''}}/></Card>{window.campUpdates&&<Updates service={window.campUpdates}/>}</div></>}
+ <input aria-label="Import backup" type="file" disabled={busy} onChange={e=>{restore(e.target.files[0]);e.target.value=''}}/></Card>{!phone&&window.campUpdates&&<Updates service={window.campUpdates}/>}</div></>}
 export function Vault(){
  let [pass,set]=useState(''),[open,lock]=useState(false),[note,write]=useState(''),[pic,image]=useState(''),[items,show]=useState([]),[busy,wait]=useState(false)
  let proof=get('vault/check')

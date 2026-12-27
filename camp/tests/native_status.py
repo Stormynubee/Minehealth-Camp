@@ -17,9 +17,9 @@ with sync_playwright() as pw:
                 return route.abort()
             return route.fulfill(path=web/Path(urlparse(route.request.url).path).name)
         page.route('**/*',serve)
-        page.add_init_script("""window.reads=0
+        page.add_init_script("""window.reads=0; window.commands=[]
           function receive(m) {
-            if(m.cmd!=='native-status') return
+            if(m.cmd!=='native-status'){commands.push(m);return}
             reads++
             if(window.info) window.campEvent({type:'native-status',""" +
             ('text:JSON.stringify(info)' if phone else 'status:info')+"""})
@@ -31,11 +31,11 @@ with sync_playwright() as pw:
         page.evaluate("location.hash='Sync'")
         card = page.get_by_role('region',name='Native updates')
         card.get_by_text('cannot report',exact=False).wait_for()
-        def show(phase,expected):
-            page.evaluate("""phase=>{
-                window.info={current:30711,phase,target:30712,checked:Date.now(),allowed:false}
+        def show(phase,expected,manual=False):
+            page.evaluate("""([phase,manual])=>{
+                window.info={current:30711,phase,manual,target:30712,checked:Date.now(),allowed:false}
                 document.dispatchEvent(new Event('visibilitychange'))
-            }""",phase)
+            }""",[phase,manual])
             card.get_by_text(expected,exact=False).first.wait_for()
         show('current','Up to date')
         card.get_by_text('3.7.11' if phone else 'build 30711',exact=False).wait_for()
@@ -47,6 +47,29 @@ with sync_playwright() as pw:
             show('confirm','Waiting for Android confirmation')
             card.get_by_text('Not granted',exact=False).wait_for()
         show('error','retry automatically')
+        if phone:
+            assert page.get_by_text('App updates', exact=True).bounding_box()['y'] < 320
+            check=card.get_by_role('button',name='Check for Android updates')
+            install=card.get_by_role('button',name='Install Android update')
+            assert not check.count()
+            card.get_by_text('Download APK from GitHub').click()
+            assert page.evaluate("commands.filter(c=>c.cmd==='link').pop().url") == (
+                'https://github.com/Stormynubee/Minehealth-Camp/releases/latest/download/Minehealth-Boss-Trail.apk')
+            show('error','retry automatically',True)
+            check.click()
+            show('checking','Checking for native',True)
+            assert check.is_disabled()
+            show('ready','Install now',True)
+            install.click()
+            show('permission','Allow Minehealth',True)
+            assert install.is_enabled()
+            show('confirm','Waiting for Android confirmation',True)
+            assert check.is_disabled()
+            show('postponed','Installation postponed',True)
+            assert install.is_enabled()
+            assert page.evaluate("commands.map(c=>c.cmd).filter(c=>c.startsWith('native-'))")==['native-check','native-install']
+        else:
+            assert not card.get_by_text('Download APK from GitHub').count()
         assert card.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
         page.close()
         print('Android' if phone else 'Windows','status passed')

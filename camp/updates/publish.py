@@ -18,15 +18,18 @@ def api(endpoint, body=None, method='POST'):
         args.extend(['-X',method,'--input','-'])
     return json.loads(subprocess.check_output(args,input=None if body is None else json.dumps(body).encode()))
 
+if sys.argv[2:] not in ([], ['--initial'], ['--android-native'], ['--camp-native'], ['--native']):
+    raise SystemExit('Unknown release mode')
 source = source_commit(feed.parent)
 initial = sys.argv[2:] == ['--initial']
 parent = None if initial else api('git/ref/'+ref)['object']['sha']
 base = {} if initial else {'base_tree':api('git/commits/'+parent)['tree']['sha']}
-camp_only = sys.argv[2:] == ['--camp-native']
-native = camp_only or sys.argv[2:] == ['--native']
+channels = {'--android-native':['android'], '--camp-native':['windows','android'],
+            '--native':['windows','miso','android']}
+native = channels.get(sys.argv[2] if len(sys.argv)>2 else '')
 tree = []
 if native:
-    for channel in (['windows','android'] if camp_only else ['windows','miso','android']):
+    for channel in native:
         name = 'native-'+channel+'.txt'
         revision = int((feed/name).read_text().splitlines()[0])
         listing = api('git/trees/'+base['base_tree'])['tree']

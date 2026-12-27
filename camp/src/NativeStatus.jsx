@@ -1,6 +1,8 @@
 import React,{useEffect,useState} from 'react'
 import {phone,win,send,onNative} from './bridge'
 
+const apk='https://github.com/Stormynubee/Minehealth-Camp/releases/latest/download/Minehealth-Boss-Trail.apk'
+
 function version(build){
  return phone && build>=30700 && build<30800 ? '3.7.'+(build-30700) : 'build '+build
 }
@@ -30,14 +32,16 @@ export default function NativeStatus(){
   }
  },[])
  if(!phone&&!win)return null
- const {current,phase,target,checked,allowed}=info||{}
+ const {current,phase,target,checked,allowed,manual}=info||{}
+ const canInstall=['ready','permission','postponed'].includes(phase)
+ const busy=['checking','downloading','installing','confirm','installed'].includes(phase)
  const release=target?' '+version(target):''
  const message={
   idle:'Waiting for the first check',
   checking:'Checking for native updates…',
   current:'Up to date',
   downloading:'Downloading'+release+'…',
-  ready:'Downloaded'+release+'. '+(phone?'Fully close and reopen Camp to install.':'Exit Camp from the system tray and reopen it.'),
+  ready:'Downloaded'+release+'. '+(phone?(manual?'Install now or reopen Camp after fully closing it.':'Fully close and reopen Camp to install.'):'Exit Camp from the system tray and reopen it.'),
   permission:'Update ready. Allow Minehealth to install updates in Android settings.',
   installing:'Installing'+release+'…',
   confirm:'Waiting for Android confirmation',
@@ -52,5 +56,13 @@ export default function NativeStatus(){
    {checked>0&&<small>Last checked {new Date(checked).toLocaleString()}</small>}
    {phone&&typeof allowed==='boolean'&&<p>Install permission · {allowed?'Allowed':'Not granted'}</p>}
   </>:<p>{info?'This version of Camp cannot report native updates yet. Fully exit and reopen after the native update downloads.':'Reading device status…'}</p>}
+  {phone&&<div className="stack">
+   {manual&&<button type="button" className="primary" disabled={busy}
+    onClick={()=>send(canInstall?'native-install':'native-check')}>
+    {canInstall?'Install Android update':'Check for Android updates'}
+   </button>}
+   <button type="button" onClick={()=>send('link',{url:apk})}>Download APK from GitHub</button>
+   <small>Automatic downloads use your internet connection. If an update fails, open the GitHub APK and choose Update. Keep your existing app installed.</small>
+  </div>}
  </section>
 }

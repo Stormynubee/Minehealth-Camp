@@ -20,6 +20,14 @@
 
 ## Download Minehealth Camp
 
+**[Download the latest Minehealth Boss Trail APK for Android](https://github.com/Stormynubee/Minehealth-Camp/releases/latest/download/Minehealth-Boss-Trail.apk)** · [Release notes and checksum](https://github.com/Stormynubee/Minehealth-Camp/releases/latest)
+
+Boss Trail for Android 8+ checks for signed updates while open. Tap the gear and look at **App updates** for a manual check, installation or a fresh download. Android may request installation permission or confirmation. Internet sync is optional. Updates work without PC pairing.
+
+Keep your previous app installed. If Android offers **Install** instead of **Update**, save an encrypted backup in the old edition first, then import it in Boss Trail under **Backups**. Verify your data before switching.
+
+### Community builds
+
 **Android 3.7.3 · Windows 3.7.1 · Community release candidates** &nbsp; · &nbsp; [All downloads](https://github.com/Stormynubee/Minehealth-Camp/tree/downloads-v3.7.3) &nbsp; · &nbsp; [SHA-256 checksums](https://raw.githubusercontent.com/Stormynubee/Minehealth-Camp/downloads-v3.7.3/SHA256SUMS.txt)
 
 | Your device | Download | What you get |
@@ -28,7 +36,7 @@
 | Android 8 or newer | **[Download Android APK](https://raw.githubusercontent.com/Stormynubee/Minehealth-Camp/downloads-v3.7.3/Minehealth-Community-3.7.3.apk)** · 13 MB | Minehealth with alarms, focus sessions and an in-app Miso |
 | Developer | [Source code](https://github.com/Stormynubee/Minehealth-Camp/archive/refs/heads/main.zip) | [Build instructions](docs/camp/BUILD.md) for the web and native clients |
 
-The community downloads start offline with a sample timetable. No account is needed. You can pair your own devices over private Wi-Fi. **Together, remote partner messages and always-on sync require a configured relay.** The public apps contain no private server settings. If you received a paired personal or partner edition, use the matching update from your host.
+The community downloads start offline with a sample timetable. No account is needed. You can pair your own devices over private Wi-Fi. **Together, remote partner messages and always-on sync require a configured relay.** These Community builds ship without a configured relay. If you received a paired personal or partner edition, use the matching update from your host.
 
 > **Android 3.7.3** uses no Accessibility service. It keeps optional Forest reminders and removes automatic Shorts blocking and social app interruptions. Keep Play Protect enabled. Installation on a physical phone has not been verified.
 
