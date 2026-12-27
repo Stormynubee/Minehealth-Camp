@@ -77,8 +77,8 @@ async function cloud(cfg){
 }
 // The publishable API key identifies the project. Only a paired client has
 // the secret needed for row access. The encryption password never goes on the wire.
-const {url, publishableKey: publicKey} = require('./cloud.json')
-const base = url + '/rest/v1/camp_sync?slot=eq.1'
+const {url, publishableKey: publicKey, table} = require('./cloud.json')
+const base = url + '/rest/v1/' + (table==='camp_boss_sync'?'camp_boss_sync':'camp_sync') + '?slot=eq.1'
 export const hasCloud = /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url) && publicKey.startsWith('sb_publishable_')
 async function paired(cfg){
  if (!hasCloud) throw Error("Cloud not configured")
@@ -114,10 +114,37 @@ async function paired(cfg){
  revision=rev;stamp=str
  report({text:'Minehealth cloud connected',ok:true})
 }
+// Only the receiving client polls on Wi-Fi. Windows serves the latest
+// encrypted snapshot and receives phone edits through the native relay.
+let battleOpen=false,lastCheck=0
+export function watchBattleSync(){
+ battleOpen=true
+ function refresh(){
+  if(!document.hidden&&!busy&&Date.now()-lastCheck>500&&prefs().mode!=='host')sync()
+ }
+ refresh()
+ window.addEventListener('focus',refresh)
+ const interval=setInterval(()=>{
+  if(document.hidden||busy)return
+  const mode=prefs().mode
+  if(mode==='off'||mode==='host')return
+  // Wi-Fi and private HTTPS transfer the entire save. Slow down large saves.
+  const size=mode==='join'?cipher.length:mode==='cloud'?stamp.length:0
+  const delay=size>512*1024?9000:size>128*1024?5000:2000
+  if(Date.now()-lastCheck>=(state.ok?delay:Math.max(delay,5000)))sync()
+ },500)
+ return ()=>{
+  battleOpen=false
+  clearInterval(interval)
+  window.removeEventListener('focus',refresh)
+ }
+}
 export async function sync(){
  if(busy){pending=true;return}
  const cfg=prefs();if(cfg.mode==='off')return
  busy=true
+ lastCheck=Date.now()
+ clearTimeout(timer)
  try{
  if(cfg.mode==='paired')await paired(cfg)
  else if(cfg.mode==='cloud')await cloud(cfg)
@@ -157,6 +184,10 @@ export function startBridge(){
  window.addEventListener('online',sync)
  window.addEventListener('offline',()=>{if(['cloud','paired'].includes(prefs().mode))report({ok:false,text:'Offline. Changes stay on this device until sync resumes.'})})
  observe(()=>{update();if(['paired','cloud'].includes(prefs().mode))report({pending:true});schedule()});update();send('status');sync()
- setInterval(()=>{const mode=prefs().mode;if(!busy&&mode!=='off'&&((mode!=='host'&&(!document.hidden||win))||(mode==='host'&&!state.ip)))sync()},9000)
+ setInterval(()=>{
+  const mode=prefs().mode
+  if(busy||mode==='off'||(battleOpen&&!document.hidden&&mode!=='host'))return
+  if(mode==='host'?!state.ip:(!document.hidden||win))sync()
+ },9000)
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){send('status');sync()}})
 }

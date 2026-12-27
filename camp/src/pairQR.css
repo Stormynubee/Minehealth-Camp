@@ -1,0 +1,8 @@
+.qrPair{margin:14px 0}
+.qrPair button{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:46px}
+.qrPair dialog{width:min(390px,94vw);max-height:92dvh;overflow:auto;border:1px solid #6685af;border-radius:20px;background:#14223b;color:#f7faff;text-align:center;padding:22px;box-shadow:0 16px 80px #0009}
+.qrPair dialog[open]{display:grid;justify-items:center;gap:15px}
+.qrPair dialog p{margin:0;font:15px/1.48 system-ui;color:#ccdcf4}
+.qrPair dialog h2{font:700 23px/1.2 system-ui;color:#fff0c6;margin:0}
+.qrPair dialog strong{color:#a1efcc}
+.qrPair canvas,.qrPair video{width:min(100%,280px)!important;height:auto!important;aspect-ratio:1;object-fit:cover;border-radius:10px;background:#08132b}

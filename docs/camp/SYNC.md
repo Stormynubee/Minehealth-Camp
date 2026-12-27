@@ -13,6 +13,14 @@ Camp starts in local-only mode. The repository has no preconfigured account. Cho
 
 The PC listens on TCP 48763 while hosting. Guest Wi-Fi can block device-to-device traffic. Keep the port private. To stop hosting choose **Local only** and save. Android can keep recording changes while Windows is off.
 
+## Boss Trail
+
+Install the sync update on both devices. It picks up a previous local fight automatically. Pair using personal sync, which merges other personal Camp records too. Together rooms do not carry your battle.
+
+On private Wi-Fi, leave Windows running and open Boss Trail on both devices. After pairing, moves and answers sync automatically. Check that the same turn, question and HP appear before switching. Windows hosts the save. The phone checks for changes about every two seconds while Boss Trail is visible, less often for large saves or connection failures. It retries automatically when you return to the app or reconnect. No manual refresh is needed. **Save & leave** preserves the fight. **End battle** closes it on both devices once synced.
+
+The encrypted snapshot includes the question, shuffled choices, selected move, answer feedback, hearts, power, combo and boss HP. If both devices edit a fight offline, the later turn wins. An answered turn takes precedence over an unanswered copy. Conflicting answers share one attempt ID and resolve by timestamp and record ID. Only one fight can be active. Starting separate fights offline can replace one of them when the devices reconnect.
+
 ## Miso’s travel log
 
 ```mermaid
@@ -34,6 +42,26 @@ In a fresh pair Miso starts on the PC. Select **More → Miso’s den → Send t
 Each journey has a sequence number, a destination and an ID. A receipt names the trip it acknowledges. The receiving side ignores older journeys. A call refers to the journey visible when it was made. This prevents an old call from replaying after a later trip.
 
 The pet lives in the Android app. The optional Windows companion reads a local location marker. The travel protocol does not transfer desktop coach chat or its API key.
+
+## Boss Trail internet edition
+
+### Pair by QR
+
+In the configured QR builds, open **Sync and backups → Show pairing QR** on Windows. If prompted, choose **Connect & show QR** to use the private code saved on the original PC. Point your normal Android camera at the QR and tap the link. If a browser opens, tap **Open Minehealth**. Unlock Camp if prompted, then choose **Pair devices**. Only scan your own PC. If your camera does not recognize the link, use **Sync and backups → Scan PC code** inside Minehealth. That scanner also accepts the old QR format.
+
+The [public pairing page](https://minehealth-pair.nearbyaccordion128.chatgpt.site/) uses the URL fragment for the one-time key and removes it from the browser address bar. The Android App Link targets the signed Boss Trail package. For a separate deployment, copy the contents of `camp/pairing`, including `.well-known`, and add `camp/web/panorama.png` as `valley.png` and `camp/web/cat0.png` as `miso.png`. Use the matching hostname, application ID and signing fingerprint in the client, manifest and association file.
+
+Each QR is private and can be redeemed once within two minutes. Generating a replacement invalidates the previous QR. Anyone who redeems it gets continuing access to personal sync. Hiding the code cannot revoke a completed pairing. Keep the private code and any QR screenshots out of messages and public posts.
+
+For a separate deployment of the dedicated Boss Trail relay, apply [phone_qr.sql](../../camp/server/phone_qr.sql) after creating the dedicated sync table. This adds one slot for an encrypted pairing envelope and checks the issuer against the existing sync policy. The original PC can load its saved code from `%LOCALAPPDATA%\MinehealthCamp\Internet-pairing-code.txt`. If unavailable, configure internet sync manually once on Windows.
+
+### Manual pairing
+
+Configured personal builds offer **Sync and backups → Internet sync (Supabase)**. Back up both devices, then enter the same private internet pairing code on each and save. Wait for the first device to show **Minehealth cloud connected** before connecting the second. This replaces the previous Wi-Fi connection mode. The existing Wi-Fi key and Together codes do not grant cloud access.
+
+The relay stores one encrypted personal snapshot, including the active battle, health logs, tasks and encrypted journal entries. Neither device needs to stay online after its changes reach the relay. Keep the sending app open until it connects, and check the turn on the receiving device. Offline edits merge after reconnection. Choosing **Local only** stops future sync on that device and leaves the existing cloud copy in place.
+
+The public checkout keeps cloud settings blank. A private build can use a separate table by setting the optional cloud configuration field `table` to `camp_boss_sync` in both staged clients. Provision it with a separate policy digest using the Supabase template with `camp_sync` renamed to `camp_boss_sync` and `camp_next_revision` renamed to `camp_boss_next_revision`. Apply private settings after preparing the Android compatibility directory and before bundling. Never bundle the private pairing code.
 
 ## Optional Supabase relay
 

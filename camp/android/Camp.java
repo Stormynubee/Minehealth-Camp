@@ -16,6 +16,29 @@ public final class Camp extends Activity{
  static java.lang.ref.WeakReference<Camp> current=new java.lang.ref.WeakReference<>(null);
  static void signal(String key,String session){Camp c=current.get();if(c!=null)c.event(key,session);}
  String route(String a){return "boards".equals(a)?"#Boards":"alarm".equals(a)?"#Alarms":"focus".equals(a)?"#Focus":"forest".equals(a)?"#Together":"daily".equals(a)?"#Camp":"";}
+ // Keep a pending link in memory only, until the unlocked Sync screen asks for it.
+ String pendingPair;
+ boolean capturePair(Intent intent){
+  if(!Intent.ACTION_VIEW.equals(intent.getAction()))return false;
+  String raw=intent.getDataString();
+  intent.setData(null);
+  if(raw==null)return false;
+  String https="https://minehealth-pair.nearbyaccordion128.chatgpt.site/#pair=";
+  String app="minehealthcamp://pair/";
+  String key=raw.startsWith(https)?raw.substring(https.length()):raw.startsWith(app)?raw.substring(app.length()):"";
+  if(!key.matches("[a-f0-9]{32}"))return false;
+  pendingPair=key;
+  return true;
+ }
+ PermissionRequest camera;
+ static final String CAMERA=android.Manifest.permission.CAMERA;
+ void finishCamera(boolean granted){
+  PermissionRequest pending=camera;camera=null;
+  if(pending==null)return;
+  if(granted&&web!=null&&web.getUrl()!=null&&web.getUrl().startsWith(ORIGIN+"index.html"))
+   pending.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+  else pending.deny();
+ }
  WebView web; ValueCallback<Uri[]> choose;String export;
  public void onCreate(Bundle b){
   super.onCreate(b);current=new java.lang.ref.WeakReference<>(this);
@@ -46,15 +69,30 @@ public final class Camp extends Activity{
    }
   });
   web.setWebChromeClient(new WebChromeClient(){
+   public void onPermissionRequest(PermissionRequest request){
+    Uri origin=request.getOrigin();
+    if(camera!=null||!"https".equals(origin.getScheme())||!"camp.minehealth.invalid".equals(origin.getAuthority())
+     ||request.getResources().length!=1||!PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(request.getResources()[0])){
+     request.deny();return;
+    }
+    camera=request;
+    if(checkSelfPermission(CAMERA)==android.content.pm.PackageManager.PERMISSION_GRANTED)finishCamera(true);
+    else requestPermissions(new String[]{CAMERA},31);
+   }
+   public void onPermissionRequestCanceled(PermissionRequest request){if(camera==request)camera=null;}
    public boolean onShowFileChooser(WebView w,ValueCallback<Uri[]> cb,FileChooserParams p){
     if(choose!=null)choose.onReceiveValue(null);choose=cb;
     String type=Arrays.asList(p.getAcceptTypes()).contains("image/*")?"image/*":"*/*";
     try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type),10);}catch(Exception ex){choose=null;cb.onReceiveValue(null);}return true;}
   });
   web.addJavascriptInterface(new Bridge(),"CampAndroid");
-  web.loadUrl(ORIGIN+"index.html"+route(getIntent().getAction()));
+  web.loadUrl(ORIGIN+"index.html"+(capturePair(getIntent())?"#Sync":route(getIntent().getAction())));
  }
- public void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);if(!route(i.getAction()).isEmpty())event("route",route(i.getAction()));}
+ public void onNewIntent(Intent i){
+  super.onNewIntent(i);setIntent(i);
+  if(capturePair(i))event("pair-ready","");
+  else if(!route(i.getAction()).isEmpty())event("route",route(i.getAction()));
+ }
  void event(String type,String value){
   runOnUiThread(()->{try{
    JSONObject msg=new JSONObject().put("type",type).put(type.equals("response")?"body":"text",value);
@@ -64,7 +102,7 @@ public final class Camp extends Activity{
  }
  void permissions(){event("permissions","");}
  protected void onResume(){super.onResume();permissions();try{Bell.restore(this);}catch(Exception ignored){}}
- public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);permissions();}
+ public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==31)finishCamera(g.length==1&&g[0]==android.content.pm.PackageManager.PERMISSION_GRANTED);permissions();}
  protected void onActivityResult(int r,int code,Intent i){
   super.onActivityResult(r,code,i);Uri url=code==RESULT_OK&&i!=null?i.getData():null;
   if(r==10&&choose!=null){choose.onReceiveValue(url==null?null:new Uri[]{url});choose=null;}
@@ -74,7 +112,7 @@ public final class Camp extends Activity{
   }).start();}
  }
  public void onBackPressed(){if(web.canGoBack())web.goBack();else moveTaskToBack(true);}
- public void onDestroy(){stopService(new Intent(this,Grove.class));if(current.get()==this)current.clear();WebView w=web;web=null;if(w!=null)w.destroy();super.onDestroy();}
+ public void onDestroy(){finishCamera(false);stopService(new Intent(this,Grove.class));if(current.get()==this)current.clear();WebView w=web;web=null;if(w!=null)w.destroy();super.onDestroy();}
  class Bridge{
   @JavascriptInterface public void post(String raw){
    try{JSONObject m=new JSONObject(raw);String cmd=m.getString("cmd");
@@ -100,6 +138,10 @@ public final class Camp extends Activity{
  }
  void handle(String cmd,JSONObject m){
  try{switch(cmd){
+ case "pair-check":if(pendingPair!=null)event("pair-ready","");break;
+ case "pair-take":
+  if(pendingPair!=null){String code=pendingPair;pendingPair=null;event("pair-link",code);}
+  break;
  case "focus-clock":Bell.timer(this,m.optLong("end"),m.optBoolean("rest"));break;
  case "leaf":Bell.grove(this,m.optBoolean("cheer")?"Your partner sent a leaf.":"Your partner asked for a little encouragement.",324);break;
  case "board-status":event("board-state",ShortsGuard.state(this).toString());break;

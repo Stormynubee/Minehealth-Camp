@@ -1,3 +1,5 @@
+import NativeStatus from './NativeStatus'
+import PairQR from './PairQR'
 import React,{useState,useEffect,useSyncExternalStore} from 'react'
 import {get,put,add,all,uid,snapshot,merge,importOld,alarms,habits,checked,minToday,day} from './store'
 import {LinkState} from './Expedition'
@@ -10,6 +12,16 @@ import {Card,Empty,Remove} from './components/Camp'
 import {seal,openBox,download,configure,prefs,status,watchSync,win,phone,sync,send,hasCloud} from './bridge'
 import {Cloud,Lock,Cat,Save} from 'lucide-react'
 import {toast} from 'sonner'
+function Updates({service}){
+ const {revision,message,pending,busy}=useSyncExternalStore(service.subscribe,service.snapshot)
+ return <Card name="App updates" icon={Cloud}>
+ <p role="status">Web build {revision} · {message}</p>
+ <p>Updates download automatically while Camp is open. Your session continues until you reopen Camp.</p>
+ {pending?<button onClick={()=>{if(confirm('Reopen Camp now? Finish any unsaved edits first.'))location.reload()}}>Restart to apply build {pending}</button>
+ :<button disabled={busy} onClick={service.check}>Check for web updates</button>}
+ <NativeStatus/>
+ </Card>
+}
 export function Connect(){
  const s=useSyncExternalStore(watchSync,status),[c,set]=useState(prefs),[show,reveal]=useState(false),[pass,password]=useState(''),[busy,wait]=useState(false)
  function field(k,label,privateField=false){return <label>{label}<input autoComplete="off" type={privateField&&!show?'password':'text'} value={c[k]||''} onChange={e=>set({...c,[k]:e.target.value.trim()})}/></label>}
@@ -28,11 +40,12 @@ export function Connect(){
  let count=text.trim().startsWith('MH2.')?await merge(await openBox(text,pass)):await importOld(JSON.parse(text))
  toast.success(count+' records merged')}catch{toast.error('Check the file and backup password.')}finally{wait(false)}}
  return <><a className="tile profileLink" href="#Profile">My profile, daily goals &amp; device lock →</a><div className="cols"><Card name="Device sync" icon={Cloud}><p>{s.text} {s.ip&&' · '+s.ip}</p>
+ <PairQR connected={cfg=>{set(cfg);reveal(false)}}/>
  <form className="stack" onSubmit={apply}>
  <select aria-label="Connection" value={c.mode} onChange={e=>{let mode=e.target.value;set(mode===prefs().mode?prefs():mode==='host'?{mode,pass:uid()}:{mode});reveal(false)}}>
- <option value="off">Local only</option>{hasCloud&&<option value="paired">Supabase</option>}{!phone&&<option value="host">Host on my private Wi-Fi</option>}{!win&&<option value="join">Pair with my PC</option>}<option value="cloud">Private HTTPS server</option></select>
+ <option value="off">Local only</option>{hasCloud&&<option value="paired">Internet sync (Supabase)</option>}{!phone&&<option value="host">Host on my private Wi-Fi</option>}{!win&&<option value="join">Pair with my PC</option>}<option value="cloud">Private HTTPS server</option></select>
  {c.mode==='paired'&&<>
- <div className="cloudNote"><b>Supabase</b><p>Use one private code on your PC and phone. Your records are encrypted before upload. Keep this code private and save it somewhere safe.</p>
+ <div className="cloudNote"><b>Internet sync</b><p>Use the same private code on both devices. Your fight and personal Camp records merge through an encrypted cloud save. Mobile data works too. Keep the code private.</p>
  </div>
  <label>Minehealth pairing code<input autoComplete="off" spellCheck="false" autoCapitalize="none" type={show?'text':'password'} value={show?(c.pass||'').match(/.{1,4}/g)?.join(' ')||'':c.pass||''} onChange={e=>set({...c,pass:e.target.value.toLowerCase().replace(/[\s-]/g,'')})}/></label>
  {prefs().mode==='paired'&&s.ok&&<a href="#Miso">Visit Miso’s den →</a>}</>}
@@ -45,7 +58,7 @@ export function Connect(){
  <label>Backup password<input type="password" value={pass} onChange={e=>password(e.target.value)} autoComplete="off"/></label>
  <button disabled={busy} onClick={backup}>Save encrypted backup</button><hr/>
  <p>Merge a .camp backup or an old Minehealth JSON export. Legacy import skips chat, journal, secrets and settings. Imported medication reminders start off.</p>
- <input aria-label="Import backup" type="file" disabled={busy} onChange={e=>{restore(e.target.files[0]);e.target.value=''}}/></Card></div></>}
+ <input aria-label="Import backup" type="file" disabled={busy} onChange={e=>{restore(e.target.files[0]);e.target.value=''}}/></Card>{window.campUpdates&&<Updates service={window.campUpdates}/>}</div></>}
 export function Vault(){
  let [pass,set]=useState(''),[open,lock]=useState(false),[note,write]=useState(''),[pic,image]=useState(''),[items,show]=useState([]),[busy,wait]=useState(false)
  let proof=get('vault/check')

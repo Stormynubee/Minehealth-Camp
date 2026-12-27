@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#10172a">
+<title>Pair your phone · Minehealth</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10172a;color:#eff6ff;font:1rem/1.55 system-ui;min-height:100svh;display:grid;place-items:center;padding:20px}
+main{text-align:center;max-width:420px;border-radius:24px;overflow:hidden;border:1px solid #455272;background:#19253e;box-shadow:0 22px 80px #070b1966}
+header{height:155px;background:linear-gradient(transparent 50%,#19253e),url(valley.png) 69% center/cover;display:grid;place-items:end center}
+i{background:url(miso.png) 0 0/1200% 900%;width:114px;height:90px;image-rendering:pixelated}
+section{padding:12px 24px 28px}b{font:700 .875rem monospace;color:#a3efcf;letter-spacing:.12em}h1{color:#fff1cd;line-height:1.16;letter-spacing:-.04em;margin:12px 0;font-size:1.9rem}
+p{color:#d3deef;margin:12px 0 20px}a{display:block;padding:13px;background:#a1efcc;border-radius:12px;color:#102e2b;text-decoration:none;font-weight:750}
+footer{font-size:.9rem;color:#bccbe2;border-top:1px solid #394965;padding-top:18px;margin-top:20px}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<header><i aria-hidden="true"></i></header>
+<section>
+<b>MINEHEALTH · BOSS TRAIL</b>
+<h1>Pair your phone</h1>
+<p id="hint">On Windows, open Sync and backups and select Show pairing QR. Scan the code with your Android camera.</p>
+<a hidden id="launch">Open Minehealth</a>
+<footer>Only pair with your own PC. If the app doesn’t open, use Scan PC code in Minehealth’s Sync and backups screen.</footer>
+</section>
+</main>
+<script>
+const match=/^#pair=([a-f0-9]{32})$/.exec(location.hash)
+if(location.hash)history.replaceState(null,'',location.pathname)
+if(match){
+ const link=document.getElementById('launch')
+ document.getElementById('hint').textContent='Open the Android app and tap Pair devices to confirm. Keep the QR visible on your PC.'
+ link.href='intent://pair/'+match[1]+'#Intent;scheme=minehealthcamp;package=org.minehealth.bosstrail;end'
+ link.hidden=false
+}
+</script>
+</body>
+</html>

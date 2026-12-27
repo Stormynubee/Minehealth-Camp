@@ -1,5 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.minehealth.community" android:versionCode="30702" android:versionName="3.7.2">
 <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+<uses-feature android:name="android.hardware.camera" android:required="false"/>
+<uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
+<uses-permission android:name="android.permission.CAMERA"/>
 <uses-permission android:name="android.permission.INTERNET"/>
 <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
@@ -12,6 +15,18 @@
 <application android:label="Minehealth" android:icon="@mipmap/launcher" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.NoActionBar" android:enableOnBackInvokedCallback="false">
 <activity android:name="org.minehealth.camp.Camp" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize">
 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+<intent-filter android:autoVerify="true">
+ <action android:name="android.intent.action.VIEW"/>
+ <category android:name="android.intent.category.DEFAULT"/>
+ <category android:name="android.intent.category.BROWSABLE"/>
+ <data android:scheme="https" android:host="minehealth-pair.nearbyaccordion128.chatgpt.site" android:path="/"/>
+</intent-filter>
+<intent-filter>
+ <action android:name="android.intent.action.VIEW"/>
+ <category android:name="android.intent.category.DEFAULT"/>
+ <category android:name="android.intent.category.BROWSABLE"/>
+ <data android:scheme="minehealthcamp" android:host="pair" android:pathPrefix="/"/>
+</intent-filter>
 </activity>
 <service android:name="org.minehealth.camp.ShortsGuard" android:label="Minehealth · Shorts guard" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true">
 <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>

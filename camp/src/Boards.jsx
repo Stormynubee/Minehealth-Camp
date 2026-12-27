@@ -1,8 +1,9 @@
+import Text from './QuestionText'
 import React,{useEffect,useRef,useState} from 'react'
-import {BookOpen,Shield,Settings2,Volume2,Pencil,Check,ArrowRight,Clock3,ChevronRight,Timer,NotebookPen,Pause} from 'lucide-react'
+import {Swords,BookOpen,Shield,Settings2,Volume2,Pencil,Check,ArrowRight,Clock3,ChevronRight,Timer,NotebookPen,Pause} from 'lucide-react'
 import {toast} from 'sonner'
 import {useTick} from './components/Pomodoro'
-import {get,put,uid,day,batch,useData} from './store'
+import {get,put,uid,day,batch,useData,battleKey} from './store'
 import {phone,win,send,sync,status} from './bridge'
 import {subjects,shuffled} from './boardEngine'
 import {board,begin,finish,sprint,shortCard,signal,release,guard,devices,boardNative,exam} from './boardState'
@@ -58,12 +59,10 @@ export function BoardDriver(){
  return null
 }
 export function BoardLink(){
- return <a href="#Boards" className="bCampLink"><i aria-hidden="true"/><span><b>Board practice</b><small>One question · 90 seconds</small></span><ChevronRight size={19}/></a>
+ return <div className="trailLinks"><a href="#Boards" className="bCampLink"><i aria-hidden="true"/><span><b>Board practice</b><small>One question · 90 seconds</small></span><ChevronRight size={19}/></a><TrailLink/></div>
 }
-function Text({value}){
- return String(value).split(/\/\/|\n/).map((part,i)=>part.startsWith('@')?
-  <span key={i} className="bMath">{part.slice(1).split(/(\[[^\]]+\])/g).map((item,k)=>item.startsWith('[')?<span key={k} className="bMatrix">{item.slice(1,-1).split(';').map((row,j)=><span key={j}>{row}</span>)}</span>:item)}</span>
- :<span className="bLine" key={i}>{part}</span>)
+function TrailLink(){
+ return <a className="trailLink" href="#Battle"><Swords size={19}/>{get(battleKey)?.run?'Resume boss trail':'Boss trail'}<ChevronRight size={16}/></a>
 }
 function Clock({start,ended}){
  useTick()
@@ -206,6 +205,7 @@ export default function Boards(){
  <button onClick={()=>open('guard')} className={phone&&g.running&&g.enabled?'isOn':''}><Shield size={17}/> Guard{phone?(g.running&&g.enabled?' on':' off'):''}</button>
  <button onClick={()=>open('sound')} aria-label="Sound and guided rest"><Volume2 size={18}/></button>
  </div></div>
+ {!t&&!r&&!breakStart&&<TrailLink/>}
  <div className="bArena">
  <Boss m={m} settings={()=>open('goal')}/>
  <section className="bPanel">

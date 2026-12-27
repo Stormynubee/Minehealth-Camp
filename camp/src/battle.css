@@ -1,0 +1,94 @@
+.trailLinks,.trailLink,.duel header,.duel header a,.duel header b,.duel footer,.duelStatus,.duelFinish,.trailMap button small,.duelEnemy div,.duelHero div{display:flex;align-items:center;gap:8px}
+.trailLinks .bCampLink{flex:1}
+.trailLink{justify-content:center;padding:12px 20px;background:linear-gradient(115deg,#492554,#28305c);border:1px solid #986cac;border-radius:12px;font:700 15px/1.4 system-ui;color:#ffdc98}
+.trailLink:hover{border-color:#ffe1af;color:white}
+.bDesk>.trailLink{margin-bottom:14px;background:linear-gradient(90deg,#13182d6b,#191631db 37% 63%,#13182d6b),url(panorama.png) center 47%/cover}
+.pageBattle{--mint:#a1efcc;--cream:#fff5d9;--faint:#b3c3df;--sky:#9dc8ff;--border:#364466;max-width:1000px}
+.duel{max-width:960px;margin:auto}
+.duel header,.duelStatus,.duel footer{justify-content:space-between}
+.duel header{margin-bottom:16px;color:#ffda91;font-weight:700}
+.duel header>span{text-transform:uppercase;font:700 15px monospace;letter-spacing:.14em}
+.duel a{color:#b8daff}
+.trail{text-align:center;padding:32px 24px;background:linear-gradient(#101a30a6,#111a31 55%),url(panorama.png) center top/100% auto no-repeat,#111a31;border:1px solid #435071;border-radius:22px}
+.trail h1,.duel h2:not(.bPrompt){font:800 clamp(25px,4vw,39px)/1.15 system-ui;color:#fff4d3;letter-spacing:-.04em;margin:0;text-shadow:0 2px 6px #0e1127}
+.trail p,.duelFinish p{margin:8px 0 0;color:#ceddf3;line-height:1.55}
+.trail>p{color:white;text-shadow:0 1px 4px black}
+.trailMap{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:28px 0}
+.duel .trailMap button{display:flex;flex-direction:column;background:#1d2943;border:1px solid #465575;padding:7px 7px 15px;border-radius:16px}
+.duel .trailMap button[aria-pressed=true]{background:#3b2e38;border-color:#ffcf78;box-shadow:0 0 0 2px #ffcf7866,0 8px 28px #0005;color:#ffe4ad}
+.duelPortrait{display:block;aspect-ratio:1;width:100%;background:url(boss.png) 0 0/200% 200%;border-radius:11px}
+.trailMap button:disabled{opacity:1;cursor:default}
+.trailMap button:disabled .duelPortrait{filter:grayscale(.8) brightness(.68)}
+.trailMap button small{font:700 11px monospace;letter-spacing:.1em;text-transform:uppercase;color:#9adfcf;margin-top:6px}
+.trailMap button b{font-size:16px}
+.trailMap button span:last-child{font-size:12px;color:#b7cbe3}
+.trailPrep{display:grid;grid-template-columns:1fr 230px;align-items:center;gap:22px;text-align:left;background:#1a2742;border-radius:14px;padding:22px}
+.duel h2:not(.bPrompt){font-size:23px}
+.trailPrep p:first-of-type{color:#ffdb99;font-style:italic}
+.trailPrep label{font-size:13px;color:#c1d5ed}
+.trailPrep select,.trailPrep .bAction{width:100%;margin-top:8px;min-height:45px}
+.trailPrep select{background:#10182d;border:1px solid #435679;border-radius:9px;color:white;font:600 15px system-ui;padding:8px}
+.duelScene{position:relative;isolation:isolate;height:clamp(200px,28vh,285px);border:1px solid #596485;border-radius:18px 18px 0 0;background-size:cover;background-position:center;overflow:hidden}
+.duelScene:before{content:'';position:absolute;inset:0;background:linear-gradient(#0b143897,transparent 50%,#07142cb8)}
+.duelHero,.duelEnemy{position:absolute;top:12px;padding:7px 15px;background:#0b142ce8;border:1px solid #ffffff45;border-radius:10px;line-height:1.6}
+.duelHero{left:3%}.duelEnemy{right:3%;text-align:right}
+.duelHero div{gap:1px}.duelEnemy div{height:24px;font:700 13px monospace;color:#ffb89e}
+.duelEnemy meter{width:clamp(65px,12vw,155px);height:22px}
+.duelEnemy meter::-webkit-meter-bar{background:#070e23;border:0}
+.duelEnemy meter::-webkit-meter-optimum-value{background:linear-gradient(#ffba80,#ef4e6c)}
+.duelScene .sprite,.duelScene .duelPortrait{position:absolute;bottom:6%;filter:drop-shadow(0 6px 5px #081029aa)}
+.duelScene .sprite{left:8%;width:min(35%,19vh,172px);animation:stepcat 1.6s steps(11) infinite}
+.duelScene .duelPortrait{right:9%;width:min(30%,16vh,140px);max-width:52%;border:4px solid #ffd582;border-radius:50%;box-shadow:0 0 0 4px #39203c;animation:duelFloat 3s ease-in-out infinite}
+.duelScene strong{position:absolute;left:50%;top:61%;transform:translate(-50%,-50%);font:900 clamp(18px,4vw,36px) system-ui;color:#fff2bd;text-shadow:2px 3px #42142c,0 0 8px #000;animation:duelBurst .48s ease-out}
+.duelHit .duelPortrait,.duelHurt .sprite{animation:duelShake .46s ease-out}
+.duelHit .sprite{animation:duelLunge .45s ease-in-out}
+.duelBlock .sprite{filter:drop-shadow(0 0 12px cyan)}
+@keyframes duelFloat{50%{transform:translateY(-6px)}}
+@keyframes duelBurst{from{opacity:0;transform:translate(-50%,0) scale(.4)}}
+@keyframes duelLunge{50%{transform:translate(45%,-12%) rotate(12deg)}}
+@keyframes duelShake{30%,70%{transform:translateX(8px);filter:brightness(2)}50%{transform:translateX(-6px)}}
+.duelStatus{background:#202b47;padding:11px 18px;border:1px solid #415077;border-radius:0 0 15px 15px;margin-bottom:14px;font-size:14px}
+.duelStatus b{color:#ffe2a0}.duelStatus span{text-align:right}.duelStatus .heavy{color:#ffaf95;font-weight:bold}
+.duelSkills{display:grid;grid-template-columns:auto repeat(3,1fr);align-items:center;gap:10px;background:#111c32;padding:12px 20px}
+.duelSkills>div{color:#a0edff;margin-right:10px}
+.duelSkills small{display:block;font-weight:400}
+.duelSkills button:disabled{opacity:.63}
+.duelSkills button{padding:8px;text-align:left}
+.duel .bQuestion{padding:20px 24px}
+.duel .bPrompt{margin:10px 0 16px}
+.duelFinish{margin-top:18px;flex-wrap:wrap}
+.duelFinish>:first-child{flex:1}
+.duel footer{font-size:14px;margin-top:10px}
+.duel footer button{background:none;border:0;color:#adc0dc}
+@media(max-width:740px){
+ .trailLinks{flex-wrap:wrap;margin:12px 0}.trailLinks .bCampLink{flex-basis:100%;margin:0}.trailLink{width:100%}
+ .trail{padding:18px 10px;background-size:auto 300px}.trail p{font-size:14px}
+ .trailMap{grid-template-columns:1fr 1fr;gap:8px;margin:18px 0}
+ .trailMap button b{font-size:14px}.trailMap button span:last-child{font-size:11px}
+ .trailPrep{grid-template-columns:1fr;padding:15px;gap:12px}
+ .duel header{font-size:13px;margin-bottom:10px}.duel header>span{font-size:12px}
+ .duelHero,.duelEnemy{padding:5px 8px;font-size:13px}
+ .duelScene .sprite{left:2%}.duelScene .duelPortrait{right:5%;width:min(28%,105px)}
+ .duelStatus{font-size:12px;padding:8px 10px;margin-bottom:9px}
+ .duelSkills{grid-template-columns:repeat(3,1fr);padding:8px;gap:6px}
+ .duelSkills>div{grid-column:1/-1;display:flex;gap:8px;align-items:center;font-size:13px}
+ .duelSkills button{font-size:12px;padding:7px 2px;text-align:center}.duelSkills button svg{display:none}
+ .duelSkills button small{font-size:11px}.duelFinish>:first-child{flex-basis:100%}
+}
+@media(prefers-reduced-motion:reduce){.duelScene *{animation:none!important}}
+[data-motion=false] .duelScene *{animation:none!important}
+.duelBolt{position:absolute;top:65%;left:16%;opacity:0;filter:drop-shadow(0 0 9px gold);animation:duelFly .55s ease-in both}
+.duelHurt .duelBolt,.duelBlock .duelBolt{animation-direction:reverse}
+@keyframes duelFly{0%,100%{opacity:0}12%,85%{opacity:1}50%{top:42%}100%{left:80%;transform:rotate(360deg)}}
+.duelHit .duelPortrait,.duelHurt .sprite,.duelScene strong{animation-delay:.36s;animation-fill-mode:both}
+.duelFinish .item{float:left;margin-right:10px}
+.duel .bQuestion .bPrompt{overflow-wrap:anywhere}
+@media(max-width:740px){
+ .duel .duelSkills button{padding:7px 1px;font-size:12px;align-self:stretch;text-align:center}
+ .duelScene{height:clamp(180px,24vh,210px)}
+ .duel .bChoices button{padding:9px;font-size:14px;gap:6px}
+}
+.battleSync{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;margin:-6px 0 10px}
+.battleSync span{color:#ffcf91;flex-shrink:0;font-size:12px}
+.battleSync .connected{color:var(--mint)}
+.battleSync span:before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;background:currentColor}

@@ -14,7 +14,7 @@ export function init(){return new Promise((resolve,reject)=>{
  op.onupgradeneeded=()=>op.result.createObjectStore('records')
  op.onerror=()=>reject(op.error)
  op.onsuccess=()=>{db=op.result;let c=db.transaction('records').objectStore('records').openCursor()
- c.onerror=()=>reject(c.error);c.onsuccess=()=>{let row=c.result;if(row){records[row.key]=row.value;row.continue()}else resolve()}}
+ c.onerror=()=>reject(c.error);c.onsuccess=()=>{let row=c.result;if(row){records[row.key]=row.value;row.continue()}else migrateBattle().then(resolve,reject)}}
 })}
 export const get=(k,f=null)=>records[k]?.v??f
 export const all=prefix=>Object.keys(records).filter(k=>k.startsWith(prefix+'/')&&get(k)!==null).sort((a,b)=>records[b].t-records[a].t).map(k=>get(k))
@@ -31,7 +31,22 @@ function commit(make){
  })
  const p=writes.then(run);writes=p.catch(()=>{});return p
 }
-export const batch=entries=>commit(()=>entries.map(([k,v])=>[k,{v,t:Math.max(Date.now(),(records[k]?.t||0)+1),id:uid()}]))
+export const battleKey='battle/current'
+async function migrateBattle(){
+ const legacy=records['local/battle']
+ if(!legacy?.v)return
+ const changes=[['local/battle',null]]
+ if(!records[battleKey])changes.push([battleKey,{generation:1,run:{...legacy.v,id:legacy.id,origin:legacy.t}}])
+ await batch(changes)
+}
+// Check inside the write queue so a pending import cannot be overwritten by a stale click.
+export const batch=(entries,expectedBattle)=>commit(()=>{
+ if(expectedBattle!==undefined&&get(battleKey)!==expectedBattle)return []
+ const now=Date.now()
+ const stamp=k=>Math.max(now,(records[k]?.t||0)+1)
+ const shared=expectedBattle===undefined?null:{id:uid(),t:Math.max(...entries.map(([k])=>stamp(k)))}
+ return entries.map(([k,v])=>[k,{v,...(shared||{t:stamp(k),id:uid()})}])
+})
 export const put=(k,v)=>batch([[k,v]])
 export function merge(data){
  if(data?.schema!=='camp.2'||typeof data.records!=='object'||!data.records)throw Error('Wrong backup format')
@@ -39,6 +54,25 @@ export function merge(data){
  for(const [k,r] of pairs)if(!validKey(k)||!Number.isSafeInteger(r?.t)||r.t>Date.now()+86400000||typeof r.id!=='string'||r.v===undefined)throw Error('Invalid record or device clock')
  return commit(()=>pairs.filter(([k,r])=>{
   const prev=records[k]
+  if(k===battleKey){
+   const {generation,run}=r.v||{}
+   if(!Number.isSafeInteger(generation)||generation<1||!(run===null||
+     (typeof run?.id==='string'&&Number.isSafeInteger(run.origin)&&Number.isSafeInteger(run.turn)&&run.turn>0&&
+      Number.isInteger(run.stage)&&run.stage>=0&&run.stage<4&&Array.isArray(run.order)&&
+      Array.isArray(run.q?.choices)&&run.order.length===4&&run.q.choices.length===4)))throw Error('Invalid battle')
+   const old=prev?.v
+   if(generation!==old?.generation)return generation>(old?.generation||0)
+   // Starting, retrying and closing increment generation. Within a fight,
+   // later turns beat stale saves even when the device clocks disagree.
+   if(run&&old.run){
+    if(run.id!==old.run.id){
+     if(run.origin!==old.run.origin)return run.origin>old.run.origin
+     return run.id>old.run.id
+    }
+    if(run.turn!==old.run.turn)return run.turn>old.run.turn
+    if(!!run.result!==!!old.run.result)return !!run.result
+   }
+  }
   if(k==='pet/journey'){
    if(!Number.isSafeInteger(r.v?.serial)||r.v.serial<1||!['pc','phone'].includes(r.v.to)||typeof r.v.id!=='string')throw Error('Invalid journey')
    if(prev?.v?.serial!==r.v.serial)return r.v.serial>(prev?.v?.serial||0)
@@ -61,7 +95,7 @@ export function waterTimes(){
 export const alarms=()=>[...all('alarm'),...waterTimes(),...all('med').map(m=>({...m,kind:'med',name:'Medication reminder'}))].filter(x=>x.on!==false&&/^([01]\d|2[0-3]):[0-5]\d$/.test(x.time)).sort((a,b)=>a.time.localeCompare(b.time))
 export const checks=d=>Object.keys(records).filter(k=>k.startsWith('tick/'+d+'/')&&get(k)).length
 export function profile(){
- const xp=Math.max(0,sum(all('task').filter(t=>t.completed),'xp')+all('tick').filter(Boolean).length*10+sum(all('focus'),'duration_mins')+2*sum(all('calm'),'duration_mins')+all('ideas').length*25+sum(all('career'),'xp')+all('topic').reduce((s,t)=>s+(t.status===3?30:0)+10*(t.revisions||0),0)+sum(all('distraction'),'xp_penalty'))
+ const xp=Math.max(0,50*all('victory').length+sum(all('task').filter(t=>t.completed),'xp')+all('tick').filter(Boolean).length*10+sum(all('focus'),'duration_mins')+2*sum(all('calm'),'duration_mins')+all('ideas').length*25+sum(all('career'),'xp')+all('topic').reduce((s,t)=>s+(t.status===3?30:0)+10*(t.revisions||0),0)+sum(all('distraction'),'xp_penalty'))
  const dates=new Set([...all('focus'),...all('calm'),...all('career'),...all('ideas'),...all('task').filter(t=>t.completed)].map(t=>t.date))
  let streak=0;for(let i=dates.has(day())||checks(day())?0:1;i<3650&&(dates.has(day(-i))||checks(day(-i)));i++)streak++
  return {...get('config/profile',{}),level:1+Math.floor(xp/500),total_xp:xp,streak}

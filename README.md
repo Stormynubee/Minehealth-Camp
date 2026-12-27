@@ -32,6 +32,16 @@ The community downloads start offline with a sample timetable. No account is nee
 
 > **Android 3.7.3** uses no Accessibility service. It keeps optional Forest reminders and removes automatic Shorts blocking and social app interruptions. Keep Play Protect enabled. Installation on a physical phone has not been verified.
 
+### Fight your way along the Boss trail
+
+In a build from this checkout, open **Camp → Boss trail** or **Boards → Boss trail**. Choose a subject or mix all five. Miso starts with three hearts. Pick a move before answering each quick check.
+
+- **Strike** deals one damage on a correct answer. Every correct answer restores one power, up to two.
+- **Shield** spends one power to block a miss. Use it when the boss threatens two hearts.
+- **Starburst** spends two power to deal three damage if you're right.
+
+Each first win earns 50 XP and opens the next stage. Replays keep your earned XP. Battle answers count toward the daily boss, and misses return through the Boards review queue. Personal sync and encrypted backups include your active fight, answers and unlocked stages. After pairing, Boss Trail syncs automatically. Keep Camp running on the PC and open the fight on your phone. Wait for the same turn and question before switching. [Battle sync guide](docs/camp/SYNC.md#boss-trail)
+
 ### Start with a chapter you know
 
 Open **Boards**, pick your subject and use **All chapters** to select a topic. Choose **Learn first** to read a worked example without scoring. Cover it and click **Try it myself**, or **Skip ungraded** to move on. **Start 90s** begins a timed attempt. If a chapter has only one item, add another in **Bank → New**.

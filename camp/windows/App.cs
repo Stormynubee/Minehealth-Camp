@@ -204,6 +204,14 @@ class Camp:Form {
   await Task.Delay(450);
   if(full||FormBorderStyle!=FormBorderStyle.Sizable)throw new Exception("F11 did not exit");
  }
+ if(Environment.GetCommandLineArgs().Contains("--check-battle")){
+  await w.ExecuteScriptAsync("document.querySelector('.trailLink').click()");await Task.Delay(650);
+  if(await w.ExecuteScriptAsync("document.querySelectorAll('.trailMap button').length")!="4")throw new Exception("Boss trail missing");
+  await w.ExecuteScriptAsync("document.querySelector('.trailPrep button').click()");await Task.Delay(650);
+  await w.ExecuteScriptAsync("document.querySelector('.duel .bChoices button').click()");await Task.Delay(650);
+  if(await w.ExecuteScriptAsync("!!document.querySelector('.duelFinish')")!="true")throw new Exception("Battle response missing");
+  Environment.ExitCode=0;Close();return;
+ }
  if(Environment.GetCommandLineArgs().Contains("--check-forest")){
  await w.ExecuteScriptAsync("window.campEvent({type:'forest-command',action:{cmd:'start',minutes:45,tree:1,session:''}});location.hash='Focus'");
  await Task.Delay(600);
@@ -266,6 +274,14 @@ string text=await w.ExecuteScriptAsync("document.body.innerText");File.WriteAllT
  try{
  var m=json.Deserialize<Dictionary<string,object>>(args.WebMessageAsJson);
  switch((string)m["cmd"]){
+ case "internet-code":
+ try{
+ if(Boot.Test)throw new IOException();
+ var code=File.ReadAllText(Path.Combine(Boot.Home,"Internet-pairing-code.txt")).Trim();
+ if(!System.Text.RegularExpressions.Regex.IsMatch(code,"^[a-f0-9]{32}$"))throw new IOException();
+ Emit(new{type="internet-code",value=code});
+ }catch{Emit(new{type="internet-code",value=""});}
+ break;
  case "duo-key":
  try{
  if(Boot.Test)throw new IOException();

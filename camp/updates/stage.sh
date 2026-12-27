@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Build both channels outside the checkout. Only the release machine needs the signing key.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+revision=${1:?Supply a new build number}
+cloud=${2:?Supply the path to the publishable cloud configuration}
+stage=$(mktemp -d /tmp/camp-update.XXXXXX)
+echo "Staging in $stage"
+cp -r camp/{build.cjs,package.json,src,web} "$stage"
+python3 camp/android/prepare_compat.py "$stage/androidbuild"
+for dir in "$stage" "$stage/androidbuild"; do
+  cp "$cloud" "$dir/src/cloud.json"
+  ln -s "$PWD/camp/node_modules" "$dir/node_modules"
+  (cd "$dir" && node build.cjs)
+done
+node camp/updates/release.cjs pack "$stage" "$revision"
+python3 -B camp/tests/updates.py "$stage"

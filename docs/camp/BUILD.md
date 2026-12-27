@@ -107,3 +107,11 @@ The loopback test uses the real Windows relay with simulated browser bridges. Te
 - `src/plan.json` is shared with the Windows companion at build time. Times are minutes from midnight in India Standard Time.
 - `src/face.css` contains the Campfire display font. Its optional generator uses Python fontTools and Brotli.
 - `web/NOTICES.txt` contains dependency notices. The main branch excludes generated bundles, installed packages, signing stores and test profiles.
+
+## Boss Trail local packages
+
+The Windows ZIP uses the standard host build renamed to `Minehealth-Boss-Trail.exe` alongside Miso. Run the host with `--check --check-battle` in a writable test folder to exercise a battle in a fresh WebView2 profile.
+
+The standalone Android build uses the Community preparation procedure above. In the generated staging directory only, set the manifest package to `org.minehealth.bosstrail`, the application label to `Minehealth Boss Trail` and the version name to `3.7.3-bosstrail`. Keep the fully qualified activity, service and receiver class names unchanged. The first package uses version code 30703. Increment it for updates.
+
+Before running the staged Android build script, set `$env:CAMP_SIGNING_DIR = "$env:LOCALAPPDATA\MinehealthBossSigning"` under the same Windows account. Preserve that private directory for updates. Never include it in a distribution or commit. The standalone package installs alongside Community and has separate local storage.

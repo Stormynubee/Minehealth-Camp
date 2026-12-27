@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "org.minehealth.bosstrail",
+    "sha256_cert_fingerprints": ["A4:1A:5C:2D:97:F0:1A:0E:62:44:B4:99:FF:CC:D2:01:37:E6:DD:78:DA:2F:F9:20:01:EF:99:71:3A:A9:86:BC"]
+  }
+}]

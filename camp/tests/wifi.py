@@ -7,6 +7,7 @@ with sync_playwright() as pl,Popen(['../Wifi.exe'],stdin=PIPE,stdout=PIPE,text=T
  url='https://camp.minehealth.invalid/'
  host=browser.new_page(viewport={'width':1200,'height':810})
  phone=browser.new_page(viewport={'width':390,'height':844})
+ offline=False
  pending=queue.Queue()
  def hostsend(m):
   if m['cmd']=='host':
@@ -15,6 +16,7 @@ with sync_playwright() as pl,Popen(['../Wifi.exe'],stdin=PIPE,stdout=PIPE,text=T
    return {'type':'host','ip':'192.168.1.20'}
  def phonesend(m):
   if m['cmd']=='sync':
+   if offline:return {'type':'response','body':''}
    c=http.client.HTTPConnection('127.0.0.1',48763,timeout=4)
    c.request('POST','/pair/'+m['route'],m['body'])
    r=c.getresponse();data=r.read().decode()
@@ -72,4 +74,32 @@ with sync_playwright() as pl,Popen(['../Wifi.exe'],stdin=PIPE,stdout=PIPE,text=T
  pulse(host,'Miso is on your phone')
  print('PASS PC to Android, receipt, return to PC, remote call')
  print('PASS native bridge fixtures, real PC relay, paired two-way transfer')
+ for p in (host,phone):
+  p.goto(url+'#Battle')
+  p.locator('.trailPrep').wait_for()
+  p.locator('.battleSync .connected').wait_for()
+  assert not p.locator('.battleSync button').count()
+ def battle_exchange(page,selector):
+  for _ in range(15):
+   while not pending.empty():host.evaluate('body=>window.campEvent({type:"incoming",body})',pending.get())
+   if page.locator(selector).count():return
+   phone.wait_for_timeout(700)
+  raise AssertionError(page.locator('.duel').inner_text())
+ host.locator('.trailPrep button').click()
+ battle_exchange(phone,'.duel .bChoices')
+ assert host.locator('.bChoices').inner_text()==phone.locator('.bChoices').inner_text()
+ phone.get_by_text('+0.40 m',exact=True).click()
+ battle_exchange(host,'.duelFinish')
+ assert host.locator('meter').get_attribute('value')=='4'
+ host.get_by_role('button',name='Next turn').click()
+ battle_exchange(phone,'.duel .bChoices')
+ assert 'Turn 2' in phone.locator('.duelStatus').inner_text()
+ assert host.locator('.bPrompt').inner_text()==phone.locator('.bPrompt').inner_text()
+ offline=True
+ phone.get_by_text('Retrying automatically').wait_for()
+ host.locator('.duelSkills button').nth(1).click()
+ offline=False
+ battle_exchange(phone,'.duelSkills button:nth-of-type(2)[aria-pressed=true]')
+ phone.get_by_text('Auto-sync on').wait_for()
+ print('PASS automatic Wi-Fi battle handoff, PC next turn and reconnect')
  browser.close();relay.stdin.write("quit\n");relay.stdin.flush()

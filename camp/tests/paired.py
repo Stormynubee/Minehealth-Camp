@@ -82,4 +82,51 @@ with sync_playwright() as pl:
  refresh(mobile)
  see(mobile,'Miso is on your PC')
  print('PASS paired cloud contract, bad code, encrypted records, PC to Android, offline return, restart and arrival confirmation.')
+ # Play the same fight from separate IndexedDB profiles.
+ def exchange(p,selector):
+  for _ in range(14):
+   if p.locator(selector).count():return
+   p.wait_for_timeout(700)
+  raise AssertionError((selector,p.locator('.duel').inner_text()))
+ def next_turn(p):
+  p.get_by_role('button',name='Next turn').click()
+  p.locator('.duel .bChoices').wait_for()
+ for p in (pc,mobile):
+  p.goto(url+'#Battle')
+  p.locator('.trailPrep').wait_for()
+  p.locator('.battleSync .connected').wait_for()
+  assert not p.locator('.battleSync button').count()
+ pc.locator('.trailPrep select').select_option('Physics')
+ pc.locator('.trailPrep button').click()
+ pc.locator('.duel .bChoices').wait_for()
+ exchange(mobile,'.duel .bChoices')
+ assert pc.locator('.bChoices').inner_text()==mobile.locator('.bChoices').inner_text()
+ mobile.get_by_text('+0.40 m',exact=True).click()
+ exchange(pc,'.duelFinish')
+ assert pc.locator('meter').get_attribute('value')=='4'
+ next_turn(pc)
+ pc.locator('.duelSkills button').nth(1).click()
+ exchange(mobile,'.duelSkills button:nth-of-type(2)[aria-pressed=true]')
+ mobile.reload()
+ mobile.locator('.duelSkills button[aria-pressed=true]').wait_for()
+ assert mobile.locator('.duelSkills button').nth(1).get_attribute('aria-pressed')=='true'
+ assert pc.locator('.bPrompt').inner_text()==mobile.locator('.bPrompt').inner_text()
+ offline[0]=True
+ for p in (pc,mobile):
+  p.locator('.bChoices button').first.click()
+  p.locator('.duelFinish').wait_for()
+ next_turn(mobile)
+ offline[0]=False
+ exchange(pc,'.duel .bChoices')
+ assert 'Turn 3' in pc.locator('.duelStatus').inner_text()
+ assert pc.locator('.bPrompt').inner_text()==mobile.locator('.bPrompt').inner_text()
+ assert pc.locator('.bChoices').inner_text()==mobile.locator('.bChoices').inner_text()
+ pc.on('dialog',lambda d:d.accept())
+ pc.get_by_role('button',name='End battle').click()
+ exchange(mobile,'.trailMap')
+ for p in (pc,mobile):
+  p.goto(url+'#Boards')
+  p.locator('.bStats').wait_for(state='attached')
+  assert p.locator('.bStats b').first.text_content()=='2'
+ print('PASS encrypted battle handoff, move, reload, offline duplicate, reconnect and close')
  browser.close()
