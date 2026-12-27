@@ -11,7 +11,7 @@ import {stamp,remaining} from './Pomodoro'
 import {toast} from 'sonner'
 import Pomodoro,{useTick} from './Pomodoro'
 import {api} from '../lib/api'
-import plan from '../plan.json'
+import {studyPlan,validPlan,planKey} from '../studyPlan'
 import {send,phone,onNative,watchSync,status} from '../bridge'
 export function Card({name,action,children,icon:Icon=Leaf}){return <section className="panel"><header><Item name={({Quests:'quest','Daily habits':'sprout','Focus timer':'focus','Pre-Board 2':'book','Daily alarms':'clock','Medication reminders':'heart','Water breaks':'water','Quiet time':'moon','Skin log':'lotus','Morning goals':'sun','On this device':'gem','Check-ins this week':'star','Private journal':'book',"Miso's den":'heart'})[name]||'chest'} size={30}/><h2>{name}</h2>{action}</header>{children}</section>}
 export function Empty({children}){return <p className="empty">{children}</p>}
@@ -69,7 +69,7 @@ export function Habits({edit=false}){
 import {BoardLink} from '../Boards'
 export function Home(){
  useTick()
- let d=plan.find(d=>d.date===day()),now=new Date(Date.now()+19800000),n=now.getUTCHours()*60+now.getUTCMinutes(),slot=d?.entries.find(x=>x.start<=n&&x.end>n)
+ let d=studyPlan().find(d=>d.date===day()),now=new Date(Date.now()+19800000),n=now.getUTCHours()*60+now.getUTCMinutes(),slot=d?.entries.find(x=>x.start<=n&&x.end>n)
  let a=alarms(),next=a.find(x=>x.time>time())||a[0],p=profile()
  let part=n<360?'night':n<720?'morning':n<1020?'afternoon':n<1320?'evening':'night',t=get('clock/current')
  const greeting='Good '+part+(p.name?', '+p.name:'')+'!'
@@ -82,7 +82,21 @@ export function Home(){
  <BoardLink/><Shortcuts/><TravelKit><QuestList/><Habits/></TravelKit></>}
 export function Schedule(){
  useTick()
- let today=plan.find(x=>x.date===day()),[date,select]=useState(today?.date||plan[0].date),d=plan.find(x=>x.date===date)
+ const plan=studyPlan(),today=plan.find(x=>x.date===day())
+ const [picked,select]=useState(null)
+ const d=plan.find(x=>x.date===picked)||today||plan[0],date=d.date
+ async function loadPlan(file){
+  if(!file)return
+  try{
+   if(file.size>512000)throw Error()
+   const days=JSON.parse(await file.text())
+   if(!validPlan(days))throw Error()
+   if(!confirm('Use this schedule from '+days[0].date+' to '+days[days.length-1].date+'? It replaces your current timetable and syncs to paired devices. Past ticks stay saved.'))return
+   await put(planKey,days)
+   select(null)
+   toast.success('Study plan loaded')
+  }catch{toast.error('Could not load this Camp schedule. Check the JSON file and available storage.')}
+ }
  const fmt=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
  const [chart,show]=useState(location.hash==='#Focus/schedule')
  useEffect(()=>{const route=()=>show(location.hash==='#Focus/schedule');window.addEventListener('hashchange',route);return()=>window.removeEventListener('hashchange',route)},[])
@@ -94,10 +108,13 @@ export function Schedule(){
  <select aria-label="Plan date" value={date} onChange={e=>select(e.target.value)}>{plan.map(x=><option key={x.date} value={x.date}>{dateLabel(x)}</option>)}</select>
  <button aria-label="Next day" disabled={ix===plan.length-1} onClick={()=>select(plan[ix+1].date)}>→</button></div>
  {today&&d!==today&&<button className="textbtn" onClick={()=>select(today.date)}>Back to today</button>}
- <p>{d.note}</p>
+ <details><summary>Load study plan</summary>
+ <label>Import schedule (.json)<input type="file" style={{maxWidth:'100%'}} aria-label="Import schedule" accept=".json,application/json" onChange={e=>{loadPlan(e.target.files[0]);e.target.value=''}}/></label>
+ {get(planKey)&&<button onClick={async()=>{if(confirm('Restore the bundled schedule on paired devices? Previous ticks stay saved.')){await put(planKey,null);select(null)}}}>Restore bundled schedule</button>}</details>
+ <p><strong>{d.brief}</strong></p><p>{d.note}</p>
  {active&&<button className="jumpTo" onClick={()=>{let row=document.querySelector('.activeSlot');if(row){row.open=true;row.scrollIntoView({block:'center'})}}}>Now · {active.shortName} ↓</button>}
  {d.entries.map(b=><details key={b.id} className={b===active?'activeSlot':''}><summary><small>{fmt(b.start)}–{fmt(b.end)} IST</small><span className={'kind '+(b.keep?'keep':b.kind)}>{b.keep?'KEEP':b.optional?'+':b.kind}</span><span>{b.name}{get('plan/'+b.id)?' ✓':''}</span></summary><p>{b.task} {b.ref}</p>{b.kind==='break'&&<a href="#Rest">Open quiet time →</a>}{b.kind==='study'&&<button onClick={()=>put('plan/'+b.id,!get('plan/'+b.id))}>{get('plan/'+b.id)?'Reopen':'Mark done'}</button>}</details>)}
- <p>Ticks in Minehealth are separate from Focusdesk. Use one optional block for one missed core.</p>
+ <p>On short days, do KEEP first. Use + for one missed task. Focusdesk has separate ticks.</p>
  {d.check?.length===2&&<div className="quiz" key={date}><small>Quick check</small><p>{d.check[0]}</p><details><summary>Reveal answer</summary><p>{d.check[1]}</p></details></div>}</Card>
  <div className="stack"><Card name="Focus timer" icon={Timer}><Pomodoro/></Card><a className="tile respite" href="#Rest"><Item name="moon"/>Quiet time · NSDR, yoga nidra or meditation →</a><Woodland/><a className="tile" href="#Study"><Item name="book"/>Class XII chapter tracker →</a><a className="tile" href="#Distractions"><Item name="moon"/>Distraction log →</a></div></div></>}
 export function AlarmList({med=false}){

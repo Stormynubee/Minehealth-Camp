@@ -2,11 +2,14 @@ import {get,put,all,day,batch,uid} from './store'
 import {phone,prefs,sync,send,onNative} from './bridge'
 import {quick} from './rapid'
 import written from './practice.json'
-import plan from './plan.json'
+import {studyPlan} from './studyPlan'
 import {boss,dateKey,nextCard,progress} from './boardEngine'
 export const base=[...quick,...written]
-export const deadline=[]
-export const exam=()=>deadline.find(([when])=>when>=day())
+export const exam=()=>{
+ const today=day(),minute=Math.floor((Date.now()+19800000)%86400000/60000)
+ const next=studyPlan().find(d=>d.exam&&(d.date>today||d.date===today&&d.entries.some(b=>b.kind==='exam'&&b.end>minute)))
+ return next&&[next.date,next.exam]
+}
 export const devices=()=>prefs().mode!=='off'
 export const guard=()=>get('local/boardGuard',{})
 export const options=()=>({goal:20,filter:'Mix',mode:'Mixed',pauses:true,...get('config/boards',{})})
@@ -20,7 +23,7 @@ export function cards(){
 }
 export function board(){
  const deck=cards(),log=all('boardtry').sort((x,y)=>y.at-x.at),events=all('boardevent'),settings=options()
- const scene=plan.find(x=>x.date===day())
+ const scene=studyPlan().find(x=>x.date===day())
  const scheduled=[]
  for(const e of scene?.entries||[]){
   const m=(e.ref||e.shortName||'').match(/([WMH])(\d{1,2})\s*[–-]\s*(\d{1,2})/)

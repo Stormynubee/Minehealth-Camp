@@ -115,3 +115,9 @@ The Windows ZIP uses the standard host build renamed to `Minehealth-Boss-Trail.e
 The standalone Android build uses the Community preparation procedure above. In the generated staging directory only, set the manifest package to `org.minehealth.bosstrail`, the application label to `Minehealth Boss Trail` and the version name to `3.7.3-bosstrail`. Keep the fully qualified activity, service and receiver class names unchanged. The first package uses version code 30703. Increment it for updates.
 
 Before running the staged Android build script, set `$env:CAMP_SIGNING_DIR = "$env:LOCALAPPDATA\MinehealthBossSigning"` under the same Windows account. Preserve that private directory for updates. Never include it in a distribution or commit. The standalone package installs alongside Community and has separate local storage.
+
+## Private study schedules
+
+In Focus → Schedule → Load study plan, import a JSON array of up to 90 days in ascending IST date order (maximum 512,000 bytes). Use the bundled plan format with unique entry IDs starting with `custom-`. Include a subject name in the day's optional `exam` field and an entry of kind `exam` ending at dismissal for the Boards countdown. The import is stored under `config/studyPlan` and travels with personal sync and backups. Reusing a slot ID preserves its check mark. Use fresh IDs for a new start. Restoring the bundled calendar preserves past ticks. Standalone Miso still uses its bundled schedule.
+
+Run `python3 tests/study_plan.py` after building to check import, rejection, persistence, exam rollover and restoration.
