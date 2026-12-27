@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+from release_source import source_commit, push_source
 
 repo = 'repos/Stormynubee/Minehealth-Camp/'
 ref = 'heads/camp-updates'
@@ -17,6 +18,7 @@ def api(endpoint, body=None, method='POST'):
         args.extend(['-X',method,'--input','-'])
     return json.loads(subprocess.check_output(args,input=None if body is None else json.dumps(body).encode()))
 
+source = source_commit(feed.parent)
 initial = sys.argv[2:] == ['--initial']
 parent = None if initial else api('git/ref/'+ref)['object']['sha']
 base = {} if initial else {'base_tree':api('git/commits/'+parent)['tree']['sha']}
@@ -48,8 +50,9 @@ for platform in ([] if native else ['android','windows']):
         data = (feed/file).read_bytes()
         blob = api('git/blobs',dict(content=base64.b64encode(data).decode(),encoding='base64'))
         tree.append(dict(path=file,mode='100644',type='blob',sha=blob['sha']))
+push_source(source, cli)
 root = api('git/trees',dict(tree=tree,**base))
-commit = api('git/commits',dict(message=('Native Camp update '+str(revision) if native else 'Camp update '+str(current['revision'])),tree=root['sha'],
+commit = api('git/commits',dict(message=('Native Camp update '+str(revision) if native else 'Camp update '+str(current['revision'])) + '\n\nSource: '+source,tree=root['sha'],
                                parents=[] if initial else [parent]))
 if initial:
     api('git/refs',dict(ref='refs/'+ref,sha=commit['sha']))

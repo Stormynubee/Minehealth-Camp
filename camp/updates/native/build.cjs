@@ -26,6 +26,8 @@ function template(dir,file,channel) {
 }
 function copy(from,to) { fs.cpSync(from,to,{recursive:true,errorOnExist:true,force:false}) }
 if (mode==='prepare') {
+  const source = require('node:child_process').execFileSync('python3',
+    [path.join(__dirname,'../release_source.py'),stage],{encoding:'utf8'})
   if (fs.existsSync(pc)||fs.existsSync(mobile)) throw Error('Use a fresh destination')
   for (const dir of ['windows','companion','tests']) copy('camp/'+dir,pc+'/'+dir)
   copy(stage+'/src/plan.json',pc+'/src/plan.json')
@@ -48,6 +50,7 @@ if (mode==='prepare') {
   edit(dir+'/Camp.java',[' protected void onResume()', ' public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused)NativeUpdate.resume(this);}\n protected void onResume()'])
   edit(dir+'/Camp.java',['case "pair-check":','case "native-status":event("native-status",NativeUpdate.status(this));break;\n case "pair-check":'])
   edit(dir+'/build.ps1',['android/Camp.java','android/NativeFeed.java android/NativeUpdate.java android/Camp.java'])
+  fs.writeFileSync(path.join(dest,'source.sha'),source,{flag:'wx'})
 } else if (mode==='pack') {
   const feed=path.join(dest,'feed')
   fs.mkdirSync(feed)

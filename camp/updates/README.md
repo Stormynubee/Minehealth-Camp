@@ -2,6 +2,10 @@
 
 The personal Windows and Android shells include a pinned verifier and an offline copy of Camp. Public Community builds remain unconfigured. The update feed is independent of pairing and sync. Checks contact raw.githubusercontent.com on startup, when connectivity returns and every 15 minutes while visible. A foreground event also checks if due. Each device downloads only its own channel.
 
+## Source and release order
+
+Review and commit the app changes on main before staging. Keep the Camp directory clean. The web stage records the commit in `source.sha`, and native preparation carries it into the native build directory. Rebuild if the commit changes. The publisher automatically pushes that exact commit to GitHub main and verifies it before advancing the feed. Each feed commit records the source SHA. A rejected push stops publication. If the feed fails afterward, main may already contain the new source.
+
 ## Publish a change
 
 Use this for changes bundled into app.js, including React screens, bundled CSS and question data. Keep the existing native bridge and storage formats compatible with earlier shells. New assets outside the bundle, native code, loader changes, Miso and permission changes require a native release. Editing source alone does not release it.
@@ -15,7 +19,7 @@ python3 camp/updates/publish.py "$stage"
 python3 camp/tests/updates.py "$stage" --live
 ```
 
-The web publisher updates only the four web feed files in the camp-updates branch. It rejects reused revisions and concurrent branch changes. Only the original branch creation uses --initial. Publishing an earlier working bundle with a higher revision rolls back a defective release. A release that fails to mount is skipped on restart and the embedded build runs until a newer release is available.
+The web publisher replaces only the four web feed files in the camp-updates branch. It rejects reused revisions and concurrent branch changes. Only the original branch creation uses --initial. Publishing an earlier working bundle with a higher revision rolls back a defective release. A release that fails to mount is skipped on restart and the embedded build runs until a newer release is available.
 
 Keep ~/.local/share/minehealth-updates/signing.json private and backed up securely. The original one-time release.cjs init generated this file. A different signing key requires new shells. The public manifests sign the platform, revision and encrypted bundle digest with RSA-PSS. The AES key ships in both apps, so treat everything in the bundle as public. Never include pairing codes, service credentials or personal data.
 
