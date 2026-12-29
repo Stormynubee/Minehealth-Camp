@@ -88,9 +88,9 @@ public partial class Cat {
  void ShowMeowMoon(){
   if(forestTest||exiting)return;
   if(meowMoon==null){
-   meowMoon=Glass(86,76,true);meowMoon.ShowActivated=false;meowMoon.Title="Miso • Meow";meowMoon.ShowInTaskbar=false;meowMoon.WindowStartupLocation=WindowStartupLocation.Manual;
-   var host=new Grid{Width=86,Height=76};
-   var icon=MoonIcon(3);icon.HorizontalAlignment=HorizontalAlignment.Center;icon.VerticalAlignment=VerticalAlignment.Bottom;icon.Margin=new Thickness(0,0,0,6);
+   meowMoon=Glass(108,94,true);meowMoon.ShowActivated=false;meowMoon.Title="Miso • Meow";meowMoon.ShowInTaskbar=false;meowMoon.WindowStartupLocation=WindowStartupLocation.Manual;
+   var host=new Grid{Width=108,Height=94};
+   var icon=MoonIcon(4);icon.HorizontalAlignment=HorizontalAlignment.Center;icon.VerticalAlignment=VerticalAlignment.Bottom;icon.Margin=new Thickness(0,0,0,8);
    host.Children.Add(icon);
    meowBob=new TranslateTransform();
    host.RenderTransform=meowBob;

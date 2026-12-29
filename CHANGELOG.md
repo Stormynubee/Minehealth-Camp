@@ -1,5 +1,11 @@
 # Camp release history
 
+## Boss Trail 3.7.23 | Chat focus and a clearer meow moon
+
+- The private chat takes keyboard focus as soon as it opens, so typing continues in the message box without clicking.
+- The pixel moon that appears above Pip for a partner’s meow is larger and easier to see.
+- Both Windows apps update through their existing feeds. Android stays on 3.7.19 and web build 11 is unchanged.
+
 ## Boss Trail 3.7.22 | Secret chat, meows and a new tray
 
 - Camp for Windows has a themed tray menu with Miso’s portrait, **Open Minehealth** and **Quit**.

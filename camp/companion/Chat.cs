@@ -9,15 +9,23 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
+using System.Windows.Threading;
+using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
 namespace Miso {
 public partial class Cat {
+ [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+ [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
+ [DllImport("user32.dll")] static extern bool AttachThreadInput(uint a,uint b,bool attach);
+ [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+ [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
  readonly List<Message> history=new List<Message>(),shown=new List<Message>();
  string session=Guid.NewGuid().ToString(),draft="",linkState="",retryQuestion="",retryImage="",pendingImage="";
  bool busy=false;
@@ -184,16 +192,31 @@ public partial class Cat {
    else{HideChat();ev.Handled=true;}
   };
  }
+ void FocusChatWindow(){
+  try{
+   if(chat==null)return;
+   var h=new WindowInteropHelper(chat).Handle;
+   if(h==IntPtr.Zero)return;
+   IntPtr fg=GetForegroundWindow();
+   uint pid=0;uint fgThread=fg==IntPtr.Zero?0:GetWindowThreadProcessId(fg,out pid);
+   uint me=GetCurrentThreadId();
+   bool attached=false;
+   if(fgThread!=0&&fgThread!=me)attached=AttachThreadInput(me,fgThread,true);
+   try{
+    SetForegroundWindow(h);chat.Activate();chat.Focus();
+    if(question!=null){question.Focus();Keyboard.Focus(question);}
+   }finally{if(attached)AttachThreadInput(me,fgThread,false);}
+  }catch{}
+ }
  void ShowChat(){
   if(exiting)return;
   EnsureChat();
-  if(chat.IsVisible){
-   chat.Activate();if(question!=null)question.Focus();return;
-  }
+  if(chat.IsVisible){FocusChatWindow();return;}
   HideLightbox();HideEmojiSheet();
   UpdateChatChrome();RebuildChat(true);
-  chat.Show();chat.Topmost=true;chat.Activate();
-  if(question!=null)question.Focus();
+  chat.Show();chat.Topmost=true;
+  FocusChatWindow();
+  if(Application.Current!=null)Application.Current.Dispatcher.BeginInvoke(new Action(FocusChatWindow),DispatcherPriority.Input);
  }
  void HideChat(){
   HideLightbox();HideEmojiSheet();
