@@ -10,8 +10,8 @@ using System.Threading.Tasks;
 // Link the same Command Code client used by Miso. The WebView never receives credentials.
 namespace Miso {
  public class Message {
-  public string role,content;
-  public Message(string r,string c){role=r;content=c;}
+  public string role,content,image;
+  public Message(string r,string c,string i=""){role=r;content=c;image=i??"";}
  }
  public static class Store {
   static readonly string Folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MisoStudyCat");
