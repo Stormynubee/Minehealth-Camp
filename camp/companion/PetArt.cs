@@ -1,0 +1,317 @@
+using System;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+namespace Miso {
+public partial class Cat {
+ // One small, reusable pixel canvas per pet. Draw the far legs behind the
+ // torso, then the near legs, collar and face. All layers share one grid.
+ sealed class Player:FrameworkElement {
+  public Kitten pet;
+  public Game game;
+  public int coat;
+  public double t;
+  public bool second;
+  const int W=76,H=60;
+  const double Tau=Math.PI*2;
+  readonly uint[] pixels=new uint[W*H];
+  readonly WriteableBitmap bitmap=new WriteableBitmap(W,H,96,96,PixelFormats.Bgra32,null);
+  const uint Outline=0x352338,Cream=0xFFF6E4,Ivory=0xFFFCF3,Milk=0xF6D3BD,
+    Rose=0xFF8798,Peach=0xFFB89D,Berry=0xB64962,Sun=0xFFC342,Shine=0xFFF69C;
+  sealed class Fur {
+   public readonly uint main,light,shade,patch,stripe,band,rim,iris;
+   public Fur(uint m,uint l,uint s,uint p,uint a,uint b,uint r,uint i){
+    main=m;light=l;shade=s;patch=p;stripe=a;band=b;rim=r;iris=i;
+   }
+  }
+  static readonly Fur[] coats={
+   new Fur(0xFFF1D3,0xFFFCED,0xE6AA7D,0xFFA148,0x70434A,0x128979,0x72F3CF,0x539382),
+   new Fur(0xFFB75A,0xFFDB8C,0xDE703B,0xF68833,0xB74724,0x3468AC,0x77E0FF,0x52918E),
+   new Fur(0x46415D,0x655D80,0x302B45,0x38324D,0x292438,0xCB3452,0xFF7C79,0xDC8853),
+   new Fur(0xB9CBDB,0xE1EDF3,0x75829F,0x8799B6,0x55607F,0x8551B5,0xEBBAFF,0x6D86CD),
+   new Fur(0xFFD2DB,0xFFE6E3,0xE88FAB,0xFF9BB2,0xA66998,0x168E86,0x81F8C8,0xC16B97)
+  };
+  Fur fur;
+  bool Patches { get {return coat==0||coat==4;} }
+  // A small wound ball with a loose strand, at the same pixel pitch as the cat.
+  public static ImageSource Yarn(){
+   var art=new Player();
+   art.Oval(8,8,8,8,Outline);
+   art.Oval(8,8,7,7,Berry);
+   art.Oval(8,7,6,6,0xF45487);
+   for(int i=0;i<3;i++){
+    art.Stroke(3+i*2,11+i,10+i*2,4+i,1,Berry);
+    for(int j=0;j<8;j++)art.Dot(3+i*2+j,11+i-j,0xFFA9BD);
+   }
+   art.Bar(5,3,3,1,Peach);art.Dot(4,4,Ivory);
+   art.Bar(2,14,3,1,Rose);art.Bar(0,15,3,1,Berry);
+   art.bitmap.WritePixels(new Int32Rect(0,0,W,H),art.pixels,W*4,0);
+   var ball=new CroppedBitmap(art.bitmap,new Int32Rect(0,0,17,17));
+   ball.Freeze();return ball;
+  }
+  public Player(){
+   ClipToBounds=true;
+   RenderOptions.SetBitmapScalingMode(this,BitmapScalingMode.NearestNeighbor);
+   RenderOptions.SetEdgeMode(this,EdgeMode.Aliased);
+  }
+  static int R(double x){return (int)Math.Round(x);}
+  void Bar(int x,int y,int width,int height,uint c){
+   int right=Math.Min(W,x+width),bottom=Math.Min(H,y+height);
+   for(int j=Math.Max(0,y);j<bottom;j++)
+    for(int i=Math.Max(0,x);i<right;i++)pixels[j*W+i]=0xFF000000|c;
+  }
+  void Dot(int x,int y,uint c){
+   if(x>=0&&x<W&&y>=0&&y<H)pixels[y*W+x]=0xFF000000|c;
+  }
+  void Oval(int x,int y,int rx,int ry,uint c){
+   for(int i=-ry;i<=ry;i++){
+    int w=R(rx*Math.Sqrt(1-i*i/(double)(ry*ry+ry)));
+    Bar(x-w,y+i,2*w+1,1,c);
+   }
+  }
+  void Stroke(int x,int y,int u,int v,int radius,uint c){
+   int n=Math.Max(1,Math.Max(Math.Abs(x-u),Math.Abs(y-v)));
+   for(int i=0;i<=n;i++)Oval(x+(u-x)*i/n,y+(v-y)*i/n,radius,radius,c);
+  }
+  void Spark(int x,int y,uint c){
+   Bar(x-1,y-2,3,5,Outline);Bar(x-2,y-1,5,3,Outline);
+   Bar(x,y-2,1,5,c);Bar(x-2,y,5,1,c);Dot(x,y,Ivory);
+  }
+  void Heart(int x,int y){
+   for(int i=-1;i<=1;i+=2)Oval(x+i*2,y,2,2,Outline);
+   for(int j=0;j<=4;j++)Bar(x-4+j,y+j,9-j*2,1,Outline);
+   for(int i=-1;i<=1;i+=2)Oval(x+i*2,y,1,1,Rose);
+   for(int j=0;j<=3;j++)Bar(x-3+j,y+j,7-j*2,1,j<2?0xFF6083u:0xDB345Eu);
+   Dot(x-2,y-1,Ivory);
+  }
+
+  // Segments follow the preceding bend with increasing lag toward the tip.
+  void Tail(double time,int baseY,double rest,double airborne,bool angry){
+   double wave=Math.Sin(time*2.8)+.35*Math.Sin(time*4.6);
+   double curl=angry?Math.Sin(time*18)*2:wave*3;
+   double fold=1-Math.Abs(pet.facing);
+   int tipX=R(11+curl+4*rest+fold*22);
+   int tipY=R(20+Math.Sin(time*2.3)*3+rest*17+airborne*4);
+   for(int layer=0;layer<2;layer++){
+    for(int j=0;j<=24;j++){
+     double u=j/24.0,v=1-u;
+     int x=R(22*v*v*v+3*9*v*v*u+3*(5+Math.Sin(time*2.8+.8)*2)*v*u*u+tipX*u*u*u);
+     x+=R(fold*(1-u)*17);
+     int y=R(baseY*v*v*v+3*(baseY+3)*v*v*u+3*(tipY+6)*v*u*u+tipY*u*u*u);
+     int r=(j<6?3:4)-layer;
+     uint color=j>17?Cream:j>15?Milk:j>11||j<7?fur.stripe:fur.patch;
+     Oval(x,y,r,r,layer==0?Outline:color);
+     if(layer==1&&j>7)Dot(x-2,y,j>17?Ivory:fur.main);
+    }
+   }
+   Bar(tipX-1,tipY-2,3,1,Ivory);
+  }
+  // The paw travels backwards one sprite pixel per pixel of travel while
+  // planted. Its return follows a lifted arc, with the toes trailing at lift-off.
+  public static double Plant(double phase){
+   double u=Fit((phase-.56)/.44,0,1);
+   return phase<.56?.28-phase:-.28+.56*u*u*(3-2*u);
+  }
+  void Leg(int hip,int y,bool front,bool near,double air,double rest,double swat){
+   hip+=R((33-hip)*(1-Math.Abs(pet.facing))*.5);
+   double phase=(pet.step+(near?0:.5)+(front?.77:0))%1;
+   double lift=Math.Sin(Math.PI*Fit((phase-.56)/.44,0,1));
+   double walk=pet.pace*(1-air)*(1-rest);
+   double dir=front?1:-1;
+   int x=hip+(near?0:5)+R(Plant(phase)*Kitten.Stride*walk+dir*(rest*2+air*(near?6:1))+swat*22);
+   int foot=R(53-(near?0:2)-lift*5*walk-air*(near?5:8)-swat*11);
+   int joint=R((hip+x)*.5-dir*(1.6+lift*walk*2)),knee=Math.Min(foot-2,y+6)+R(swat*5);
+   uint leg=near?fur.main:fur.shade;
+   for(int layer=0;layer<2;layer++){
+    uint c=layer==0?Outline:leg;
+    Stroke(hip,y,joint,knee,4-layer,c);
+    Stroke(joint,knee,x,foot-1,3-layer,c);
+    Oval(x+1,foot,4-layer,3-layer,layer==0?Outline:near?Cream:Milk);
+   }
+   if(near){
+    Oval(hip,y-1,3,4,leg);
+    if(!front){
+     Bar(hip-2,y-3,4,1,fur.light);
+     Bar(hip-3,y,3,1,fur.patch);Bar(hip-3,y+2,2,1,fur.patch);
+    }
+    Bar(x-1,foot-2,4,1,Ivory);
+    Bar(x,foot+1,1,2,Milk);Bar(x+2,foot+1,1,2,Milk);
+    if(swat>.3){Bar(x,foot,3,2,Rose);Dot(x-1,foot-1,Rose);Dot(x+3,foot-1,Rose);}
+   }
+  }
+  void Body(int y,int depth){
+   Oval(34,y,18,depth,Outline);
+   Oval(34,y,17,depth-1,fur.shade);
+   Oval(34,y-1,16,depth-2,fur.main);
+   Oval(37,y+3,12,depth-4,Milk);Oval(38,y+2,11,depth-4,Cream);
+   Oval(25,y-3,6,depth-5,Patches?fur.stripe:fur.patch);
+   for(int i=0;i<3;i++)Bar(29+4*i,y-depth+1,2,4-i,fur.stripe);
+   Bar(24,y-depth+2,5,1,Patches?fur.main:fur.light);
+   Bar(21,y-depth+3,3,1,fur.light);
+  }
+  void Collar(int x,int y,double swing){
+   Oval(x,y,10,3,Outline);Oval(x,y,9,2,fur.band);
+   Bar(x-7,y,15,1,fur.rim);
+   x+=R(swing);y+=4;
+   Oval(x,y,3,3,Outline);Oval(x,y,2,2,Sun);
+   Bar(x-1,y-1,2,1,Shine);Bar(x,y+1,1,2,0x9F552D);Dot(x+1,y,Ivory);
+  }
+  void Ear(int x,int y,int side,int flick,uint c){
+   // Small folded tufts and two tones of pink inside each ear.
+   for(int j=0;j<=13;j++){
+    int outer=x+side*(R((13-j)*flick/13.0)+j/5);
+    int w=3+j;
+    int l=side<0?outer:outer-w+1;
+    Bar(l,y+j,w,1,Outline);
+    if(j>0)Bar(l+1,y+j,w-2,1,c);
+    if(j>=3&&j<12){
+     Bar(side<0?l+3:l+w-j,y+j,j-2,1,Berry);
+     if(j>=5)Bar(side<0?l+4:l+w-j+1,y+j,j-4,1,Rose);
+    }
+   }
+   Bar(x-side*3,y+7,2,2,Peach);
+   Bar(x-side*2,y+2,2,1,fur.light);
+  }
+  void Eye(int x,int y,bool shut,bool happy,bool mad,int gaze){
+   if(shut||happy){
+    int curve=happy?-1:1;
+    Bar(x-4,y,8,1,Outline);Bar(x-2,y+curve,5,1,Outline);
+    Dot(x-4,y-curve,Outline);Dot(x+3,y-curve,Outline);
+    return;
+   }
+   Oval(x,y,4,4,coat==2?Milk:Ivory);
+   x+=gaze;
+   Oval(x,y,3,4,Outline);
+   Bar(x-2,y+2,5,1,fur.iris);Bar(x-1,y+3,3,1,fur.iris);
+   Bar(x-2,y-3,3,3,Ivory);Dot(x+2,y+1,Ivory);
+   if(mad)Bar(x-3,y-4,7,2,fur.main);
+  }
+  void Face(int x,int y,double time,bool nap,bool happy,bool mad,double profile){
+   int flick=(time%4.7<.27)?R(3*Math.Sin(time%4.7*23)):0;
+   Ear(x+15,y-20,1,mad?3:0,Patches?fur.stripe:fur.patch);
+   Ear(x-16,y-21,-1,mad?4:flick,fur.patch);
+   // Hand-stepped cheek silhouette. Keep the bib and muzzle light across coats.
+   int shift=R(3*profile);
+   for(int j=-15;j<=13;j++){
+    int half=j< -11?9+(j+15)*2:j< -7?17:j<0?18:j<6?19:19-(j-5)*(j-5)/5;
+    for(int i=-half;i<=half;i++){
+     uint c=fur.main;
+     int a=i-shift;
+     if(j< -2&&Patches&&Math.Abs(a)>j+14)c=i<0?fur.patch:fur.stripe;
+     if(!Patches&&j< -6-Math.Abs(a)/2&&Math.Abs(a)<6&&(Math.Abs(a)<2||Math.Abs(a)>3))c=fur.stripe;
+     if(j< -12&&Math.Abs(i)>6)c=fur.light;
+     if(j==-13&&i>=-9&&i<=-5)c=fur.light;
+     if(j>=2&&j<=5&&Math.Abs(i)>15)c=fur.light;
+     if((Patches||coat==2)&&Math.Abs(a)<Math.Min(14,(j+10)*.95))c=Cream;
+     if(j>4&&Math.Abs(a)<Math.Min(13,j+4))c=Cream;
+     if(j>=11)c=coat==2?fur.light:fur.shade;
+     if(j==10&&Math.Abs(a)<8)c=Ivory;
+     if(Math.Abs(i)>=half-((j< -11||j>=8)?1:0)||j==13||j==-15)c=Outline;
+     Dot(x+i,y+j,c);
+    }
+   }
+   for(int side=-1;side<=1;side+=2){
+    int edge=x+side*17;
+    Bar(edge-1,y-4,3,1,fur.stripe);Bar(edge-1,y-1,3,1,fur.stripe);
+    Bar(x+side*20-2,y+4,5,1,Outline);
+    Bar(x+side*18-2,y+5,5,1,fur.main);
+    Bar(x+side*18-2,y+7,5,1,Outline);
+    Bar(x+side*20-1,y+8,3,1,Outline);
+    Bar(x+side*16-2,y+5,4,1,Peach);
+   }
+   Bar(x-9,y-14,4,1,fur.light);Dot(x-10,y-13,fur.light);
+   x+=shift;
+   bool shut=nap||(!mad&&((time+1.7)%4.3<.13||(time+1.7)%4.3>4.24));
+   for(int s=-1;s<=1;s+=2){
+    int eye=x+s*8;
+    Eye(eye,y+1,shut,happy,mad,profile>.55?1:0);
+    Bar(eye-2,y+6,5,1,Rose);Bar(eye-1,y+5,3,1,Peach);
+    if(mad)for(int i=0;i<4;i++)Bar(eye+s*(3-i*2)-1,y-5+i,3,2,Outline);
+   }
+   Bar(x-2,y+4,5,1,Berry);Bar(x-1,y+4,3,1,Rose);Bar(x-1,y+5,3,1,Berry);
+   Dot(x,y+6,Outline);
+   if(happy){Bar(x-2,y+7,5,3,Outline);Bar(x-1,y+8,3,2,Rose);}
+   else{
+    for(int s=-1;s<=1;s+=2){
+     Dot(x+s,y+7,Outline);Dot(x+s*2,y+7,Outline);Dot(x+s*3,y+(mad?8:6),Outline);
+    }
+   }
+  }
+  void Butterfly(double time){
+   int x=68+R(2*Math.Sin(time*5)),y=7+R(Math.Sin(time*7)*3);
+   int wing=R(2+Math.Sin(time*22));
+   for(int i=-1;i<=1;i+=2){
+    Oval(x+i*2,y,wing,2,Outline);Oval(x+i*2,y,wing-1,1,second?0xFF99BFu:0x62E9DDu);
+    Bar(x+i*2,y+2,2,2,Sun);
+   }
+   Bar(x,y,1,4,Outline);
+  }
+  void Paint(){
+   var k=pet;
+   fur=coats[coat];
+   Array.Clear(pixels,0,pixels.Length);
+   double time=k.age;
+   bool mad=k.huff>0,happy=k.pat>0||game==Game.Truce;
+   bool fight=game==Game.Spar&&!mad&&!happy;
+   double air=Fit(k.y/18,0,1);
+   double rest=k.rest*(1-air);
+   double crouch=game==Game.Stalk?Fit(t*2.1,0,1):0;
+   double swat=fight?Math.Pow(Math.Max(0,Math.Sin(t*9+(second?Math.PI:0))),3):0;
+   double land=Math.Sin(k.land*Math.PI/.23);
+   double bob=Math.Sin(2*Tau*k.step)*k.pace*(1-air);
+   double breath=Math.Sin(time*(rest>.5?2.3:3.3));
+   int body=R(39+5*rest+3*crouch+land*3+bob+breath*.55-air);
+   int head=R(26+rest*13+5*crouch+land*4+bob*.85+breath*.8-air*2-swat*2);
+   double side=Math.Abs(k.facing);
+   double profile=side*Fit(.38+k.pace*.62+air*.6+swat-.5*rest-(happy||mad?.5:0),0,1);
+   int cx=R(38+6*side+5*profile+swat+Math.Sin(Tau*k.step)*k.pace*.65+(mad?Math.Sin(time*24):0));
+   Tail(time,body+2,rest,air,mad);
+   Leg(22,body+2,false,false,air,rest,0);
+   Leg(42,body+2,true,false,air,rest,0);
+   Body(body,R(11-2*rest-crouch-land));
+   Leg(22,body+2,false,true,air,rest,0);
+   if(swat<.45)Leg(42,body+2,true,true,air,rest,swat);
+   Collar(cx-3,Math.Min(46,head+12),Math.Sin(Tau*k.step-.8)*k.pace*2-air*2);
+   Face(cx,head,time,rest>.5,happy,mad,profile);
+   if(swat>=.45)Leg(42,body+2,true,true,air,rest,swat);
+   if(rest>.5){
+    for(int i=0;i<2;i++){
+     int paw=37+i*10;
+     Oval(paw,53,5,3,Outline);Oval(paw,53,4,2,Cream);
+     Bar(paw-2,54,1,2,Milk);Bar(paw+1,54,1,2,Milk);
+    }
+   }
+   if(mad){
+    for(int j=-1;j<=1;j+=2)for(int i=-1;i<=1;i+=2){
+     Bar(21+i*3,12+j*2,2,3,0xFF514B);Bar(21+i*2,13+j*3,3,2,0xFF514B);
+    }
+   }else if(happy){
+    Heart(23,12+R(Math.Sin(time*5)*2));Spark(16,18,Shine);
+   }else if(rest>.6){
+    int y=15-R((time%2)*3);
+    Bar(20,y,5,1,Outline);Bar(20,y+4,5,1,Outline);
+    for(int j=1;j<4;j++)Dot(24-j,y+j,Outline);
+   }else if(swat>.7){Spark(71,36,Sun);Spark(67,31,Ivory);}
+   else if(game==Game.Stalk||game==Game.Leap)Butterfly(t);
+   bitmap.WritePixels(new Int32Rect(0,0,W,H),pixels,W*4,0);
+  }
+  protected override void OnRender(DrawingContext d){
+   if(pet==null)return;
+   Paint();
+   d.PushTransform(new ScaleTransform(ActualWidth/W,ActualHeight/H));
+   if(pet.facing<0)d.PushTransform(new ScaleTransform(-1,1,W/2,H/2));
+   if(pet.roll>0){
+    double p=pet.roll/.68;
+    double scale=1-.27*Math.Sin(p*Math.PI);
+    d.PushTransform(new ScaleTransform(scale,scale,38,30));
+    d.PushTransform(new RotateTransform(360*p,38,30));
+   }
+   d.DrawImage(bitmap,new Rect(0,0,W,H));
+   if(pet.roll>0){d.Pop();d.Pop();}
+   if(pet.facing<0)d.Pop();
+   d.Pop();
+  }
+ }
+}
+}

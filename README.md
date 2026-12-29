@@ -12,7 +12,7 @@
   <a href="docs/camp/BUILD.md"><img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-92ccff?style=flat-square&amp;labelColor=20243d"></a>
   <a href="docs/camp/BUILD.md#android"><img alt="Android 8+" src="https://img.shields.io/badge/Android-8%2B-b0ee78?style=flat-square&amp;labelColor=20243d"></a>
   <a href="docs/camp/SYNC.md"><img alt="Storage local first" src="https://img.shields.io/badge/Storage-local%20first-fbd389?style=flat-square&amp;labelColor=20243d"></a>
-  <a href="CHANGELOG.md"><img alt="Boss Trail 3.7.15" src="https://img.shields.io/badge/Boss_Trail-3.7.15-cdb4ff?style=flat-square&amp;labelColor=20243d"></a>
+  <a href="CHANGELOG.md"><img alt="Miso 3.7.16" src="https://img.shields.io/badge/Miso-3.7.16-cdb4ff?style=flat-square&amp;labelColor=20243d"></a>
 </p>
 <p align="center">
   <b><a href="https://github.com/Stormynubee/Minehealth-Camp/archive/refs/heads/main.zip">Download source</a> · <a href="#download-minehealth-camp">Install Camp</a> · <a href="docs/camp/BUILD.md">Native builds</a> · <a href="docs/camp/SYNC.md">Pair devices</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="CONTRIBUTING.md">Contribute</a></b>
@@ -20,7 +20,7 @@
 
 ## Download Minehealth Camp
 
-### Boss Trail 3.7.15
+### Boss Trail 3.7.15 with Miso 3.7.16
 
 **[Windows x64 with Miso](https://github.com/Stormynubee/Minehealth-Camp/releases/latest/download/Minehealth-Boss-Trail-Windows-x64.zip)** · **[Android APK](https://github.com/Stormynubee/Minehealth-Camp/releases/latest/download/Minehealth-Boss-Trail.apk)** · [Release notes and checksums](https://github.com/Stormynubee/Minehealth-Camp/releases/latest)
 
@@ -148,7 +148,11 @@ Start with one quest. Camp shows the current study block, time remaining, water 
 
 ## Miso’s desktop playground
 
-Open **Miso-3.7.0.exe** from the Boss Trail Windows 3.7.15 ZIP. Hide the study panel with the dash button. Miso walks along the bottom of your Windows work area, stalks butterflies and naps. Click the name tag to reopen the panel.
+<p align="center"><img src="docs/camp/miso-walk.gif" width="688" alt="Miso in Tuxedo and Pip in Sakura walking with staggered steps and swaying tails against an illustrated evening sky"></p>
+
+Miso 3.7.16 brings a gentler walk to all five coats. Each cat turns, blinks and swishes its tail independently. Hover to catch up with a walking cat. The pair pause briefly and keep breathing while you decide whether to give them a pat.
+
+Open **Miso-3.7.0.exe** from the latest Boss Trail Windows ZIP. Hide the study panel with the dash button. Miso walks along the bottom of your Windows work area, stalks butterflies and naps. Click the name tag to reopen the panel.
 
 - Right-click **Spawn a friend · Pip** or **Play fight** to bring in a second cat. They trade paw taps, tumble and make up. **Send Pip home** returns to one cat.
 - Choose **Throw yarn**, then click the ball to toss it again. Drag either cat and release to watch it bounce. One tap shows hearts. Two quick taps bring out a grumpy face.

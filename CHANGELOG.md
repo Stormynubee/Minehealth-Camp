@@ -1,5 +1,12 @@
 # Camp release history
 
+## Miso 3.7.16 | Desktop cats
+
+- Slow the normal stroll by about 10%. Miso and Pip ease into a walk, plant each paw in turn and leave room for each other at the screen edge.
+- Redraw all five roaming coats with expressive eyes, ear flicks, striped tails, white socks and swinging bells. Watch for tucked paws during naps, a spinning yarn ball and little pink paw pads during play fights.
+- Check movement at three sizes and four frame rates in the Windows self-test. The preview in the README uses frames from the desktop renderer over an illustrated background.
+- Only the Miso update channel changes. The Windows Camp app and Android APK remain on 3.7.15 with web build 8.
+
 ## Boss Trail 3.7.15 | Windows, Miso and Android
 
 - Bundle web build 8 and both desktop cats. Choose **My cat → Bring Pip along** to play while a timer runs. **Pause play during focus** is optional.

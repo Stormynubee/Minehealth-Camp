@@ -15,7 +15,65 @@ public partial class Cat {
   var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(b));
   using(var stream=File.Create("qa/"+name+".png"))encoder.Save(stream);
  }
+ static void CheckStride(){
+  // A planted paw offsets the same distance that the body travels.
+  Require(Math.Abs(Player.Plant(.12)-Player.Plant(.38)-.26)<1e-8,"planted foot");
+  Require(Math.Abs(Player.Plant(0)-Player.Plant(1))<1e-8,"continuous stride");
+  foreach(int hz in new[]{20,30,45,60}){
+   double dt=1.0/hz;
+   foreach(double unit in new[]{1.3,2,2.8}){
+    var pair=new Yard{friend=true};
+    pair.cat.x=210;pair.pal.x=210+76*unit*.96;
+    pair.Start(Game.Stroll,1200);
+    pair.Step(dt,1200,450,76*unit);
+    Require(pair.cat.vx>0&&pair.cat.vx<30,"soft start");
+    for(int i=1;i<hz;i++)pair.Step(dt,1200,450,76*unit);
+    Require(pair.cat.vx==83&&pair.cat.x>284&&pair.cat.x<289,"stroll pace");
+    double phase=(pair.cat.x-210)/(unit*Kitten.Stride);
+    Require(Math.Abs(pair.cat.step-phase%1)<.00001,"size independent stride");
+    double held=pair.cat.x,age=pair.pal.age;
+    for(int i=0;i<hz;i++)pair.Step(dt,1200,450,76*unit,true);
+    Require(held==pair.cat.x&&pair.cat.pace==0&&pair.pal.age>age,"idle on hover");
+    for(int i=0;i<hz*6&&pair.game==Game.Stroll;i++)pair.Step(dt,1200,450,76*unit);
+    Require(pair.game==Game.Stalk&&Math.Abs(pair.cat.x-530)<1,"brake at target");
+    var k=new Kitten{x=100};
+    bool front=false;
+    for(int i=0;i<hz;i++){
+     k.Move(dt,0,83,1200,450,unit);
+     front|=Math.Abs(k.facing)<.25;
+    }
+    Require(front&&k.facing==-1,"turn through front view");
+    k.y=50;k.vy=150;
+    double old=k.step;
+    k.Move(dt,0,83,1200,450,unit);
+    Require(k.step==old,"pause stride in air");
+    foreach(int direction in new[]{-1,1}){
+     var edge=new Yard{friend=true};
+     edge.cat.x=direction>0?520:380;
+     edge.pal.x=edge.cat.x+direction*unit*76*.96;
+     edge.Start(Game.Stroll,900);
+     edge.goal=direction>0?900:0;
+     for(int i=0;i<hz*6&&edge.game==Game.Stroll;i++){
+      edge.Step(dt,900,450,unit*76);
+      Require(direction*(edge.pal.x-edge.cat.x)>unit*70,"room for Pip at edge");
+     }
+     Require(edge.game==Game.Stalk,"leave edge");
+    }
+   }
+  }
+ }
  static void CheckPlayground(){
+  CheckStride();
+  var gallery=new System.Windows.Controls.Primitives.UniformGrid{Columns=5,Rows=5,Background=C("#454354")};
+  for(int j=0;j<25;j++){
+   var model=new Kitten{age=.35+j*.18,step=(j%5)/5.0,pace=j<10?1:0};
+   var mode=j<10?Game.Stroll:j<15?Game.Nap:j<20?Game.Spar:Game.Leap;
+   if(j>=20)model.y=40;else if(j>=10&&j<15)model.rest=1;
+   if(j==23)model.Tap();
+   if(j==24){model.Tap();model.Tap();}
+   gallery.Children.Add(new Player{pet=model,t=j<15?2.5:j<20?.09+(j-15)*.04:.4,coat=j<5?2:j<10?4:j%5,game=mode});
+  }
+  Draw(gallery,1140,900,"gallery");
   var y=new Yard{friend=true};
   y.cat.x=30;y.pal.x=820;y.pal.y=400;
   y.Start(Game.Meet,900);
@@ -230,7 +288,7 @@ public partial class Cat {
     cat.mini.Content=null;
     for(int k=0;k<5;k++)for(int p=0;p<9;p++)for(int f=0;f<12;f++)Require(Frame(k,p,f).PixelWidth==76,"sprite");
     cat.mini.Close();
-    File.AppendAllText("qa/result.txt","\nRendered all six pages. Built native pet window, checked tray icon and 540 frames. Playground passed for two cats, gravity, taps, chase and sparring.");
+    File.AppendAllText("qa/result.txt","\nRendered all six pages. Built native pet window, checked tray icon and 540 frames. Playground passed for two cats, gravity, taps, chase and sparring. Checked stride, turning, hover and edge spacing at 3 sizes and 4 frame rates.");
     return 0;
    }catch(Exception ex){File.WriteAllText("qa/result.txt","Failure: "+ex.ToString());return 1;}
  }
