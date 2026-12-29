@@ -15,11 +15,11 @@ internal static class NativeUpdate {
     static readonly string Manifest = Path.Combine(Root, "current.txt");
     static Timer poll;
     static int busy;
-    static volatile object snapshot = new { current=Current, phase="idle" };
+    static volatile object snapshot = new { current=Current, manual=true, phase="idle" };
     internal static object Status() { return snapshot; }
     static void Report(string phase,int target=0) {
         long timestamp = (DateTime.UtcNow.Ticks-621355968000000000L)/10000;
-        snapshot = new { current=Current, phase, target, @checked=timestamp };
+        snapshot = new { current=Current, manual=true, phase, target, @checked=timestamp };
     }
     static string Hash(Stream input) {
         using (var sha = SHA256.Create())
@@ -77,11 +77,15 @@ internal static class NativeUpdate {
         } finally { File.Delete(temp); }
     }
     static string Target(int version) { return Path.Combine(Root,Channel+"-"+version+".exe"); }
-    static void Check(object unused) {
+    internal static void Manual() {
+        ThreadPool.QueueUserWorkItem(Check, true);
+    }
+    static void Check(object manual) {
         if (Interlocked.Exchange(ref busy,1)!=0) return;
         try {
             Report("checking");
-            string[] fields = Encoding.UTF8.GetString(Fetch(".txt",2048)).Split('\n');
+            string suffix = object.Equals(manual,true) ? ".txt?check="+DateTime.UtcNow.Ticks : ".txt";
+            string[] fields = Encoding.UTF8.GetString(Fetch(suffix,2048)).Split('\n');
             int version = Verify(fields);
             if (version <= Current) { Report("current"); return; }
             if (File.Exists(Manifest)) {

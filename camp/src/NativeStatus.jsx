@@ -56,6 +56,7 @@ export default function NativeStatus(){
    {checked>0&&<small>Last checked {new Date(checked).toLocaleString()}</small>}
    {phone&&typeof allowed==='boolean'&&<p>Install permission · {allowed?'Allowed':'Not granted'}</p>}
   </>:<p>{info?'This version of Camp cannot report native updates yet. Fully exit and reopen after the native update downloads.':'Reading device status…'}</p>}
+  {win&&manual&&<button type="button" disabled={busy} onClick={()=>send('native-check')}>Check for Windows updates</button>}
   {phone&&<div className="stack">
    {manual&&<button type="button" className="primary" disabled={busy}
     onClick={()=>send(canInstall?'native-install':'native-check')}>

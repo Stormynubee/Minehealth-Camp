@@ -5,6 +5,7 @@ from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
 
 root = Path(sys.argv[1])
+previous = Path(sys.argv[sys.argv.index('--previous')+1]) if '--previous' in sys.argv else None
 origin = 'https://camp.minehealth.invalid/'
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.environ.get('CHROME'))
@@ -26,7 +27,13 @@ with sync_playwright() as playwright:
                 return route.continue_()
             if mode=='wrong':
                 name = ('android' if platform=='windows' else 'windows')+Path(name).suffix
-            body = (root/'feed'/name).read_bytes()
+            folder = root/'feed'
+            if mode=='stale' and name.endswith('.json'):
+                if 'check=' in urlparse(route.request.url).query:
+                    refreshed.append(name)
+                else:
+                    folder = previous/'feed'
+            body = (folder/name).read_bytes()
             if mode=='broken' and name.endswith('.bin'):
                 body = body[:-1]
             return route.fulfill(body=body,headers={'access-control-allow-origin':'*'})
@@ -43,7 +50,8 @@ with sync_playwright() as playwright:
             mode='broken'
             page.evaluate('campUpdates.check()')
             assert not page.evaluate('campUpdates.snapshot().pending')
-            mode='live' if '--live' in sys.argv else 'normal'
+            refreshed=[]
+            mode='live' if '--live' in sys.argv else 'stale' if previous else 'normal'
             def reconnect():
                 page.evaluate('''() => new Promise(resolve => {
                     const unsubscribe = campUpdates.subscribe(() => {
@@ -56,6 +64,8 @@ with sync_playwright() as playwright:
                 print(platform,'retrying after reconnect')
                 reconnect()
             assert page.evaluate('campUpdates.snapshot().pending') == revision, page.evaluate('campUpdates.snapshot()')
+            if mode=='stale':
+                assert refreshed == [platform+'.json'], refreshed
             assert page.evaluate('campUpdates.snapshot().revision') == 0
             mode='crash' if failure else 'offline'
             page.reload(wait_until='commit')

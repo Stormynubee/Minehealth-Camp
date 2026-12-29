@@ -12,7 +12,7 @@
   <a href="docs/camp/BUILD.md"><img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-92ccff?style=flat-square&amp;labelColor=20243d"></a>
   <a href="docs/camp/BUILD.md#android"><img alt="Android 8+" src="https://img.shields.io/badge/Android-8%2B-b0ee78?style=flat-square&amp;labelColor=20243d"></a>
   <a href="docs/camp/SYNC.md"><img alt="Storage local first" src="https://img.shields.io/badge/Storage-local%20first-fbd389?style=flat-square&amp;labelColor=20243d"></a>
-  <a href="CHANGELOG.md"><img alt="Android 3.7.3" src="https://img.shields.io/badge/Android-3.7.3-cdb4ff?style=flat-square&amp;labelColor=20243d"></a>
+  <a href="CHANGELOG.md"><img alt="Boss Trail 3.7.15" src="https://img.shields.io/badge/Boss_Trail-3.7.15-cdb4ff?style=flat-square&amp;labelColor=20243d"></a>
 </p>
 <p align="center">
   <b><a href="https://github.com/Stormynubee/Minehealth-Camp/archive/refs/heads/main.zip">Download source</a> · <a href="#download-minehealth-camp">Install Camp</a> · <a href="docs/camp/BUILD.md">Native builds</a> · <a href="docs/camp/SYNC.md">Pair devices</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="CONTRIBUTING.md">Contribute</a></b>
@@ -20,7 +20,11 @@
 
 ## Download Minehealth Camp
 
-**[Download the latest Minehealth Boss Trail APK for Android](https://github.com/Stormynubee/Minehealth-Camp/releases/latest/download/Minehealth-Boss-Trail.apk)** · [Release notes and checksum](https://github.com/Stormynubee/Minehealth-Camp/releases/latest)
+### Boss Trail 3.7.15
+
+**[Windows x64 with Miso](https://github.com/Stormynubee/Minehealth-Camp/releases/latest/download/Minehealth-Boss-Trail-Windows-x64.zip)** · **[Android APK](https://github.com/Stormynubee/Minehealth-Camp/releases/latest/download/Minehealth-Boss-Trail.apk)** · [Release notes and checksums](https://github.com/Stormynubee/Minehealth-Camp/releases/latest)
+
+On Windows, extract the ZIP and run **Minehealth-Boss-Trail.exe**. The optional desktop companion keeps the filename **Miso-3.7.0.exe** for existing shortcuts. Both apps check for signed updates. Exit each app from the tray and reopen it to apply a downloaded update. Windows may show a publisher warning because the executables lack Authenticode signatures.
 
 Boss Trail for Android 8+ checks for signed updates while open. Tap the gear and look at **App updates** for a manual check, installation or a fresh download. Android may request installation permission or confirmation. Internet sync is optional. Updates work without PC pairing.
 
@@ -60,7 +64,7 @@ On Android, open **Boards → Limits** for instructions on setting YouTube’s o
 
 ### Connect to your partner from Windows or Android
 
-Use Boss Trail web build 7. Open **Room** with the blue gem. Both Windows users can use the same [Windows ZIP](https://github.com/Stormynubee/Minehealth-Camp/releases/download/windows-v3.7.13/Minehealth-Boss-Trail-Windows-x64.zip). Extract it, run **Minehealth-Boss-Trail.exe** and check for updates.
+Use Boss Trail web build 8. Open **Room** with the blue gem. Both Windows users can use the same [Windows ZIP](https://github.com/Stormynubee/Minehealth-Camp/releases/latest/download/Minehealth-Boss-Trail-Windows-x64.zip). Extract it, run **Minehealth-Boss-Trail.exe** and check for updates.
 
 1. **On your host PC or phone**, select **Create invite → Copy invite**. Send the DUO code privately. For first-time Android setup, use your private HOST code or scan the QR under **Room → Set up Android host** on the original PC. Confirm **Enable hosting**.
 2. **On your partner’s PC**, copy the invite and select **Room → Paste & join** within 15 minutes. If clipboard access is unavailable, paste the code in the box and press Enter.
@@ -144,7 +148,7 @@ Start with one quest. Camp shows the current study block, time remaining, water 
 
 ## Miso’s desktop playground
 
-Open **Miso-3.7.0.exe** from the Boss Trail Windows 3.7.13 ZIP. Hide the study panel with the dash button. Miso walks along the bottom of your Windows work area, stalks butterflies and naps. Click the name tag to reopen the panel.
+Open **Miso-3.7.0.exe** from the Boss Trail Windows 3.7.15 ZIP. Hide the study panel with the dash button. Miso walks along the bottom of your Windows work area, stalks butterflies and naps. Click the name tag to reopen the panel.
 
 - Right-click **Spawn a friend · Pip** or **Play fight** to bring in a second cat. They trade paw taps, tumble and make up. **Send Pip home** returns to one cat.
 - Choose **Throw yarn**, then click the ball to toss it again. Drag either cat and release to watch it bounce. One tap shows hearts. Two quick taps bring out a grumpy face.

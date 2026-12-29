@@ -37,10 +37,8 @@ with sync_playwright() as pl:
   p.route(origin+'**',local)
   p.route('https://*.supabase.co/**',api)
   if phone:
-   p.add_init_script("""window.CampAndroid={post:()=>{}}
-    window.camera=document.createElement('canvas');camera.width=camera.height=480
-    window.drawCode=async src=>{const i=new Image();i.src=src;await i.decode();const ctx=camera.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,480,480);ctx.drawImage(i,100,100,280,280)}
-    navigator.mediaDevices.getUserMedia=async ()=>{window.stream=camera.captureStream(15);setTimeout(()=>camera.getContext('2d').fillRect(0,0,480,480),100);return stream}""")
+   p.add_init_script("window.CampAndroid={post:()=>{}}")
+   p.add_init_script(path=Path(__file__).with_name('camera.js'))
   else:p.add_init_script("""window.chrome={webview:{addEventListener:()=>{},postMessage:m=>{if(m.cmd==='internet-code')setTimeout(()=>campEvent({type:m.cmd,value:window.saved}),5)}}}""")
   p.goto(origin+'#Sync')
   p.locator('.quickEntry').click()

@@ -52,20 +52,20 @@ public final class NativeUpdate extends BroadcastReceiver {
         }
         if (waitingPermission) {
             waitingPermission=false;
-            if (activity.getPackageManager().canRequestPackageInstalls()) start(activity,true);
+            if (activity.getPackageManager().canRequestPackageInstalls()) start(activity,true,false);
             return;
         }
         if (downloaded || SystemClock.elapsedRealtime()<nextCheck) return;
-        start(activity,true);
+        start(activity,true,false);
     }
 
     static void manual(Camp activity,boolean install) {
         if (!activity.hasWindowFocus()) return;
         // Checking alone must never install an APK, even if one is cached.
-        start(activity,install);
+        start(activity,install,true);
     }
 
-    private static void start(Camp activity,boolean installCached) {
+    private static void start(Camp activity,boolean installCached,boolean manual) {
         if (session!=-1 || !busy.compareAndSet(false,true)) return;
         schedule(3600000);
         downloaded=false;
@@ -73,12 +73,12 @@ public final class NativeUpdate extends BroadcastReceiver {
         checked=System.currentTimeMillis();
         phase="checking";
         new Thread(() -> {
-            try { check(activity,installCached); }
+            try { check(activity,installCached,manual); }
             catch (Exception ex) { schedule(300000); phase="error"; android.util.Log.w("Minehealth","Native update unavailable",ex); }
             finally { busy.set(false); }
         },"Camp update").start();
     }
-    private static void check(Camp activity,boolean installCached) throws Exception {
+    private static void check(Camp activity,boolean installCached,boolean manual) throws Exception {
         File file=new File(activity.getCacheDir(),"native-update.apk");
         File meta=new File(activity.getCacheDir(),"native-update.txt");
         String[] fields=null;
@@ -91,7 +91,7 @@ public final class NativeUpdate extends BroadcastReceiver {
         }
         if (fields==null) {
             file.delete(); meta.delete();
-            byte[] manifest=NativeFeed.fetch(".txt",2048);
+            byte[] manifest=NativeFeed.fetch(manual ? ".txt?check="+checked : ".txt",2048);
             fields=new String(manifest,StandardCharsets.UTF_8).split("\n");
             targetVersion=NativeFeed.verify(fields);
             if (targetVersion<=NativeFeed.CURRENT) { phase="current"; return; }

@@ -70,6 +70,15 @@ with sync_playwright() as pw:
             assert page.evaluate("commands.map(c=>c.cmd).filter(c=>c.startsWith('native-'))")==['native-check','native-install']
         else:
             assert not card.get_by_text('Download APK from GitHub').count()
+            check=card.get_by_role('button',name='Check for Windows updates')
+            assert not check.count()
+            show('error','retry automatically',True)
+            check.click()
+            show('checking','Checking for native',True)
+            assert check.is_disabled()
+            show('ready','system tray',True)
+            assert check.is_enabled()
+            assert page.evaluate("commands.map(c=>c.cmd).filter(c=>c.startsWith('native-'))")==['native-check']
         assert card.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
         page.close()
         print('Android' if phone else 'Windows','status passed')

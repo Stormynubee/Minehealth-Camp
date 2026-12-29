@@ -12,7 +12,7 @@
   }
   window.campUpdates = {
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) },
-    snapshot:() => state, check
+    snapshot:() => state, check:() => check(true)
   }
 
   function open() {
@@ -61,19 +61,36 @@
     } finally { clearTimeout(timer) }
   }
   const failed = 'camp.failed.'+platform
-  async function check() {
+  async function manifest(fresh) {
+    const suffix = fresh ? '.json?check='+Date.now() : '.json'
+    const release = JSON.parse(new TextDecoder().decode(await download(suffix,4096)))
+    await authenticate(release)
+    return release
+  }
+  async function downloadRelease(release) {
+    status({message:'Downloading build '+release.revision+'…'})
+    release.bytes = await download('.bin?v='+release.digest,8*1024*1024)
+    await unpack(release)
+  }
+  async function check(manual=false) {
     if (state.busy || state.pending) return
     lastCheck = Date.now()
     status({busy:true,message:'Checking for updates…'})
     try {
-      const release = JSON.parse(new TextDecoder().decode(await download('.json',4096)))
-      await authenticate(release)
+      let release = await manifest(manual===true)
       if (release.revision <= state.revision) return status({message:'Up to date'})
       if (release.revision <= Number(localStorage.getItem(failed)))
         return status({message:'Skipped a build that failed to start'})
-      status({message:'Downloading build '+release.revision+'…'})
-      release.bytes = await download('.bin?v='+release.digest,8*1024*1024)
-      await unpack(release)
+      try {
+        await downloadRelease(release)
+      } catch (error) {
+        // A CDN may still serve the previous manifest as a new bundle arrives.
+        // Only retry a strictly newer signed release, and verify it normally.
+        const newer = await manifest(true)
+        if (newer.revision <= release.revision) throw error
+        await downloadRelease(newer)
+        release = newer
+      }
       await cache(release)
       status({pending:release.revision,message:'Ready on next launch'})
     } catch {

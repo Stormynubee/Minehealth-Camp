@@ -1,5 +1,13 @@
 # Camp release history
 
+## Boss Trail 3.7.15 | Windows, Miso and Android
+
+- Bundle web build 8 and both desktop cats. Choose **My cat → Bring Pip along** to play while a timer runs. **Pause play during focus** is optional.
+- Invite a partner from your original Windows PC or authorized Android phone. Link the second device from the shared room without asking your partner to rejoin.
+- Check for Windows updates from **App updates**. Manual checks on Windows and Android request fresh release information.
+- Retry a mismatched web download once if a newer signed manifest is available. Keep the existing version when verification fails.
+- Add release checks for the update controls, QR camera, study plans and public configuration.
+
 ## Android 3.7.3 | Community compatibility update
 
 - Removed the Accessibility service from this APK, including the Shorts blocker and automatic scroll tolls.

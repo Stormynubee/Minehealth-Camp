@@ -105,23 +105,8 @@ with sync_playwright() as pl:
    }}"""%('' if guest else seed))
   if phone:
    p.set_viewport_size({'width':390,'height':844})
-   p.add_init_script("""window.CampAndroid={post:()=>{}}
-    window.camera=document.createElement('canvas');camera.width=camera.height=480
-    window.drawCode=async src=>{const i=new Image();i.src=src;await i.decode();window.frameImage=i}
-    navigator.mediaDevices.getUserMedia=async ()=>{
-     // A real camera keeps sending frames. The canvas may otherwise drop the
-     // only QR frame when it arrives just after the initial blank frame.
-     window.frameImage=null
-     const ctx=camera.getContext('2d')
-     window.stream=camera.captureStream(24)
-     const track=stream.getVideoTracks()[0]
-     const timer=setInterval(()=>{
-      if(track.readyState==='ended'){clearInterval(timer);return}
-      ctx.fillStyle='white';ctx.fillRect(0,0,480,480)
-      if(window.frameImage)ctx.drawImage(window.frameImage,100,100,280,280)
-     },80)
-     return stream
-    }""")
+   p.add_init_script("window.CampAndroid={post:()=>{}}")
+   p.add_init_script(path=Path(__file__).with_name('camera.js'))
   p.goto(url);p.get_by_text('Continue with current settings',exact=True).click()
   p.locator('.pageCamp').wait_for()
   p.locator('#gate').wait_for(state='detached')
