@@ -53,14 +53,22 @@ with sync_playwright() as pl:
      return reply(**base)
     if key!=auth.get('mobile'):return reply(error='denied')
     if op=='ack':return reply(**base)
-   if op=='invite' and key==owner:
+   if op=='setup' and key==owner:
+    auth['setup']=r['ticket']
+    return reply(rev=db['rev'])
+   if op=='activate':
+    if r['ticket']!=auth.get('setup'):return reply(error='denied')
+    del auth['setup']
+    auth['android']=key
+    return reply(rev=db['rev'])
+   if op=='invite' and key in (owner,auth.get('android')):
     auth['ticket']=r['ticket']
     db.update(expires=(datetime.now(timezone.utc)+timedelta(minutes=15)).isoformat())
    elif op=='join' and r['ticket']==auth.get('ticket'):
     auth['guest']=key
     del auth['ticket']
     db.update(paired=True,expires=None)
-   elif key not in (owner,auth.get('guest'),auth.get('mobile')):return reply(error='denied')
+   elif key not in (owner,auth.get('guest'),auth.get('mobile'),auth.get('android')):return reply(error='denied')
    elif op=='write':
     if conflict[0]:
      conflict[0]=False
@@ -70,7 +78,8 @@ with sync_playwright() as pl:
     assert r['payload'].startswith('MH2.') and all(x not in req.post_data for x in ['Physics','Private','....',seed])
     db['body']=r['payload']
    elif op=='close':
-    del auth['guest']
+    auth.pop('guest',None)
+    auth.pop('ticket',None)
     db.update(body='',paired=False,expires=None)
    else:assert op=='read'
    if op!='read':db['rev']+=1
@@ -359,4 +368,59 @@ with sync_playwright() as pl:
  b.get_by_label('Team invitation').wait_for()
  assert not db['body'] and not errors,errors
  print('Offline queue, joint focus, local consent, disconnect passed')
+ click(a,'Set up Android host')
+ setup=a.locator('.hostSetup .invite').inner_text()
+ assert setup.startswith('HOST-')
+ a.close()
+ host=page(phone=True)
+ host.locator('.duoLink').click()
+ field=host.get_by_label('Host setup code')
+ field.fill(mobilecode)
+ assert host.get_by_role('button',name='Enable hosting').is_disabled()
+ field.fill(setup)
+ click(host,'Enable hosting')
+ host.get_by_text('Create invite',exact=True).wait_for()
+ assert setup not in host.evaluate('JSON.stringify(localStorage)')
+ other=page(phone=True)
+ other.locator('.duoLink').click()
+ other.get_by_label('Host setup code').fill(setup)
+ click(other,'Enable hosting')
+ other.get_by_text('Invalid or expired HOST code.',exact=False).wait_for()
+ other.close()
+ click(host,'Create invite')
+ direct=host.locator('.invite').inner_text()
+ assert direct.startswith('DUO-')
+ for width in [320,390]:
+  host.set_viewport_size({'width':width,'height':820})
+  assert host.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+ host.reload()
+ host.locator('.duoLink').click()
+ assert host.locator('.invite').inner_text()==direct
+ click(host,'Cancel invite')
+ click(host,'Create invite')
+ fresh=host.locator('.invite').inner_text()
+ assert fresh!=direct
+ b.get_by_label('Team invitation').fill(setup)
+ assert b.get_by_role('button',name='Join room').is_disabled()
+ b.get_by_label('Team invitation').fill(fresh)
+ click(b,'Join room')
+ b.locator('.sharedList').wait_for()
+ sync(host)
+ host.locator('.sharedList').wait_for()
+ assert not host.get_by_text('Unlink phone').count()
+ add(host,'New study block')
+ flush(host)
+ sync(b)
+ click(b,'Check New study block')
+ flush(b)
+ sync(host)
+ host.locator('[aria-label="Check New study block"][aria-pressed="true"]').wait_for()
+ host.reload()
+ host.locator('.duoLink').click()
+ host.get_by_text('New study block',exact=True).wait_for()
+ click(b,'Disconnect')
+ sync(host)
+ host.get_by_text('Create invite',exact=True).wait_for()
+ assert not db['body'] and not errors,errors
+ print('PASS Android host setup, replay denial, restart, cancellation, new invite, PC sync and disconnect')
  br.close()

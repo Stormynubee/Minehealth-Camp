@@ -38,6 +38,8 @@
 .duoPets i+i{animation-delay:-.6s;transform:scaleX(-1);margin-left:-9%}
 .pairCols{margin-top:25px}.duoGuide>div{display:flex;align-items:center;gap:16px;color:var(--ink-muted);margin:15px 0}
 .duoGuide b{display:block;color:#fff5df;font-size:16px}.duoGuide .item{flex-shrink:0}
+.hostSetup{margin-top:16px}
+.pageTogether .invite{overflow-wrap:anywhere;-webkit-user-select:all}
 .invite{display:block;user-select:all;color:#ffe59e;font:600 17px/1.6 Consolas,monospace;padding:14px;background:#121429;border-radius:5px;margin:16px 0}
 .pairCols .row{margin-top:18px}.pairCols p{max-width:57ch}.privacyLine{text-align:center;font-size:14px;margin-top:23px}
 .duoGrid{display:grid;grid-template-columns:1fr 1.12fr;gap:22px;align-items:start}

@@ -6,7 +6,7 @@ import {toast} from 'sonner'
 import {GuardPanel,Grove,ForestDriver,pulse} from './Grove'
 import {uid,get} from './store'
 import {send,onNative,win,phone} from './bridge'
-import {phoneLink,claimPhone,useDuo,startDuo,canHost,connect,disconnect,change,preference,markSeen,syncRoom} from './duo'
+import {activateHost,issueHostCode,phoneLink,claimPhone,useDuo,startDuo,canHost,connect,disconnect,change,preference,markSeen,syncRoom} from './duo'
 import {encode,decode} from './morse'
 import {useTick,stamp} from './components/Pomodoro'
 import Item from './Items'
@@ -66,9 +66,10 @@ export function DuoDriver(){
 function run(fn){return async()=>{try{await fn()}catch(e){toast.error(e.message)}}}
 function edit(kind,value){try{change(kind,value);return true}catch(e){toast.error(e.message);return false}}
 function Leave({pending=false}){
+ const {mobile}=useDuo()
  return <button className="textbtn" onClick={run(async()=>{
-  if(confirm(phone?'Unlink this phone and clear its room cache? Both PCs will stay connected.':pending?'Cancel this invite?':'Disconnect both PCs and erase the shared tasks and messages from the room? Offline copies clear when they reconnect. Your personal records stay on this PC.'))await disconnect()
- })}>{phone?'Unlink phone':pending?'Cancel invite':'Disconnect'}</button>
+  if(confirm(mobile?'Unlink this phone and clear its room cache? Both PCs will stay connected.':pending?'Cancel this invite?':'Disconnect both people and erase the shared tasks and messages? Offline copies clear when they reconnect. Personal records stay on each device.'))await disconnect()
+ })}>{mobile?'Unlink phone':pending?'Cancel invite':'Disconnect'}</button>
 }
 function Cover({paired=false}){
  return <div className={'duoCover '+(paired?'paired':'')}>
@@ -82,15 +83,33 @@ function Cover({paired=false}){
 function PhoneJoin({d}){
  const [code,set]=useState(''),[busy,wait]=useState(false)
  return <><Cover/><section className="panel linkMobile">
- <header><Item name="gem"/><h2>Bring your room along</h2></header>
- <p>Join your partner on both PCs first. On the host PC, open Room → My phone → Create phone code. Enter that private PHONE code here within 10 minutes.</p>
+ <header><Item name="gem"/><h2>Invite from this phone</h2></header>
+ {d.hostReady?<><p>Send your partner a one-time DUO code. They have 15 minutes to join from Room on their PC.</p>
+ <button className="primary" disabled={busy} onClick={run(async()=>{
+  wait(true);try{await connect('',true)}finally{wait(false)}
+ })}>Create invite</button></>:<>
+ <p>Enter your private HOST code once. You can then invite your partner without your PC. Only share the DUO code you create next.</p>
+ <form className="stack" onSubmit={async e=>{
+  e.preventDefault();wait(true)
+  try{await activateHost(code);set('')}catch(e){toast.error(e.message)}finally{wait(false)}
+ }}>
+ <input type="password" aria-label="Host setup code" autoComplete="off" placeholder="HOST-…" maxLength={48} value={code} onChange={e=>set(e.target.value)}/>
+ <button className="primary" disabled={busy||!/^host-/i.test(code.trim())}>Enable hosting</button></form>
+ <p>Need a code? On the original host PC, open Room → Set up Android host.</p></>}
+ <p role="status">{d.text}</p></section><PhoneCompanion busy={busy} wait={wait}/></>
+}
+function PhoneCompanion({busy,wait}){
+ const [code,set]=useState('')
+ return <section className="panel linkMobile">
+ <h3>Already connected on two PCs?</h3>
+ <p>To link this phone instead, use Room → My phone on the host PC. Enter the PHONE code within 10 minutes.</p>
  <form className="stack" onSubmit={async e=>{
   e.preventDefault();wait(true)
   try{await claimPhone(code);set('')}catch(e){toast.error(e.message)}finally{wait(false)}
  }}><input aria-label="Phone invitation" value={code} autoComplete="off" autoCapitalize="none" placeholder="PHONE-..." onChange={e=>set(e.target.value)}/>
  <button className="primary" disabled={busy||!/^phone-/i.test(code.trim())}>{busy?'Linking...':'Link this phone'}</button></form>
- <p>{d.text}</p><a href="#Sync">Looking for personal sync?</a>
- </section></>
+ <a href="#Sync">Looking for personal sync?</a>
+ </section>
 }
 function PocketLink(){
  const [status,set]=useState(null),[busy,wait]=useState(false)
@@ -109,6 +128,14 @@ function PocketLink(){
  <p>Use your Android phone for tasks, focus and Morse notes. The link is separate from personal sync. Each code expires in ten minutes.</p>
  <button className="primary" onClick={()=>request('issue')}>Create phone code</button></>}
  </section></dialog></>
+}
+function HostSetup(){
+ const [code,set]=useState(''),[busy,wait]=useState(false)
+ return <div className="hostSetup">{code?<><p>Enter this private code on your Android phone in Room within 24 hours. Activation replaces the previous Android host.</p>
+ <code className="invite">{code}</code><button onClick={()=>set('')}>Hide code</button></>:
+ <button className="textbtn" disabled={busy} onClick={run(async()=>{
+  wait(true);try{set(await issueHostCode())}finally{wait(false)}
+ })}>Set up Android host</button>}</div>
 }
 function Pair({d}){
  const [code,set]=useState(''),[busy,wait]=useState(false)
@@ -129,9 +156,9 @@ function Pair({d}){
  {host===null&&!d.login?<section className="panel" role="status">Checking this PC…</section>:host||d.login?<section className="panel"><header><Item name="house"/><h2>{d.login?'Your invite':'Start a room'}</h2></header>
  {d.login?<>{expired?<p>Invite expired. Create a fresh one.</p>:<>
  <p>Send this once to your teammate through a private channel. Expires in {stamp(Date.parse(d.expires)-Date.now())}.</p>
- <code className="invite">{display}</code><button className="primary" onClick={run(async()=>{await navigator.clipboard.writeText(display);toast('Invite copied')})}><Copy size={17}/>Copy invite</button></>}
+ <code className="invite">{display}</code><button className="primary" onClick={run(async()=>{try{await navigator.clipboard.writeText(display);toast('Invite copied')}catch{toast('Press and hold the DUO code to copy it.')}})}><Copy size={17}/>Copy invite</button></>}
  <div className="row"><small>{d.text}</small><Leave pending/></div></>:<><p>Create a private DUO code. Your partner has 15 minutes to enter it in Room on their PC.</p>
- <button className="primary" disabled={busy} onClick={()=>call(true)}><Plus size={17}/>Create invite</button></>}
+ <button className="primary" disabled={busy} onClick={()=>call(true)}><Plus size={17}/>Create invite</button><HostSetup/></>}
  {expired&&<button onClick={()=>call(true)} disabled={busy}>Create new invite</button>}
  </section>:<section className="panel"><header><Item name="gem"/><h2>Join your teammate</h2></header>
  <p>Paste the DUO code your partner created on their PC. Keep your personal sync code private.</p>
@@ -237,7 +264,7 @@ export default function Together(){
  const d=useDuo()
  useTick()
  if(!d.configured)return <><Cover/><section className="panel linkMobile"><h2>Room unavailable</h2><p>The room server is not configured for this build. Use the same room-enabled edition as your partner.</p></section></>
- if(!d.paired)return phone?<PhoneJoin d={d}/>:<Pair d={d}/>
+ if(!d.paired)return phone&&!d.login?<PhoneJoin d={d}/>:<Pair d={d}/>
  return <><Cover paired/><div className="roomStatus"><i className={d.online?'lit':''}/><span>{d.text}{d.pending?' · '+d.pending+' pending':''}</span>
  <button className="flat" aria-label="Refresh room" onClick={syncRoom}><RefreshCw size={15}/></button>
  {win&&d.side==='host'&&<PocketLink/>}<Leave/></div>

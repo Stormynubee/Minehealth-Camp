@@ -13,10 +13,12 @@ const listeners=new Set()
 const emit=()=>listeners.forEach(f=>f())
 let state=blank()
 try{state=JSON.parse(localStorage.getItem(key))||blank()}catch{}
-if(!!state.mobile!==phone&&state.auth)state=blank()
+if(!!(state.mobile||state.direct)!==phone&&state.auth)state=blank()
+const hostKey=key+'.android'
+let phoneAuth=phone?localStorage.getItem(hostKey):null
 let active=false,timer,info={text:state.auth?'Connecting…':'',online:false}
 let view
-const errorText={denied:'Invite unavailable. Check the code or ask for a fresh invitation.',paired:'A teammate is already connected.',size:'Room is full. Clear old messages before sending more.',conflict:'Room changed. Refresh and try again.',unpaired:'The room is no longer paired.'}
+const errorText={busy:'Another device has an active invitation or room. Finish there first.',denied:'Invite unavailable. Check the code or ask for a fresh invitation.',paired:'A teammate is already connected.',size:'Room is full. Clear old messages before sending more.',conflict:'Room changed. Refresh and try again.',unpaired:'The room is no longer paired.'}
 function apply(base,op){
  const d={...base}
  const x=op.value
@@ -50,7 +52,7 @@ function refresh(){
  view={...data,side:state.side,paired:state.paired,expires:state.expires,code:state.paired?'':state.secret,
   unread:unread.length,latest:unread.at(-1)?.id,pending:state.queue.length,muted:state.muted,watch:state.watch,
   pendingEmotes:state.queue.filter(op=>op.kind==='message'&&op.value.emote).map(op=>op.value.id),
-  mobile:state.mobile,configured:!!cloud.url,login:!!state.auth,...info}
+  mobile:state.mobile,hostReady:!!phoneAuth,configured:!!cloud.url,login:!!state.auth,...info}
  emit()
 }
 refresh()
@@ -97,8 +99,37 @@ function getOwner(){
   send('duo-key')
  })
 }
-// Only the provisioned Windows profile can host. The relay verifies ownership again at invite time.
+// The Windows owner authorizes one Android host. Neither host needs personal sync.
+export async function issueHostCode(){
+ if(!win||cloud.guestOnly||!cloud.url||state.auth)throw Error('Use the original PC before starting a room.')
+ const secret=uid()
+ try{
+  const auth=await digest('camp-duo-owner:'+await getOwner())
+  await rpc('setup',{auth},{ticket:await digest('camp-setup:'+secret)})
+  return 'HOST-'+secret.match(/.{4}/g).join('-')
+ }catch(e){throw Error(explain(e))}
+}
+export async function activateHost(raw){
+ const code=raw.trim().toLowerCase()
+ if(!phone||state.auth||active||!cloud.url||cloud.guestOnly||!/^host-(?:[a-f0-9]{4}-?){7}[a-f0-9]{4}$/.test(code))
+  throw Error('Enter a private HOST code on Android.')
+ active=true
+ try{
+  // Save the device credential before claiming so a lost response can be retried.
+  const auth=localStorage.getItem(hostKey+'.pending')||await digest('camp-android:'+uid())
+  localStorage.setItem(hostKey+'.pending',auth)
+  await rpc('activate',{auth},{ticket:await digest('camp-setup:'+code.slice(5).replaceAll('-',''))})
+  localStorage.setItem(hostKey,auth)
+  phoneAuth=auth
+  localStorage.removeItem(hostKey+'.pending')
+  status('Phone ready to host.')
+ }catch(e){
+  if(e.message==='denied')throw Error('Invalid or expired HOST code. Get a new code on the original PC.')
+  throw Error(explain(e))
+ }finally{active=false}
+}
 export async function canHost(){
+ if(phone)return !!phoneAuth
  if(!win||cloud.guestOnly||!cloud.url)return false
  try{await getOwner();return true}catch{return false}
 }
@@ -124,12 +155,12 @@ export async function connect(code,create=false){
  if(active)throw Error('Sync in progress. Try again in a moment.')
  active=true
  try{
-  if(phone||!cloud.url||create&&cloud.guestOnly)throw Error('host')
+  if(!cloud.url||(create&&cloud.guestOnly)||(phone&&(!create||!phoneAuth)))throw Error('host')
   if(!create&&!/^duo-/i.test(code.trim()))throw Error('denied')
   const secret=create?uid():code.trim().toLowerCase().replace(/^duo-/,'').replace(/[\s-]/g,'')
   if(!/^[a-f0-9]{32}$/.test(secret))throw Error('denied')
-  const auth=create?await digest('camp-duo-owner:'+await getOwner()):await digest('camp-duo-device:'+uid())
-  const session={...blank(),secret,auth,side:create?'host':'guest'}
+  const auth=create?(phone?phoneAuth:await digest('camp-duo-owner:'+await getOwner())):await digest('camp-duo-device:'+uid())
+  const session={...blank(),secret,auth,direct:phone,side:create?'host':'guest'}
   // A lost reply can be retried with the claiming device's original credential.
   const retry=JSON.parse(localStorage.getItem(key+'.retry')||'null')
   if(!create&&retry?.secret===secret)session.auth=retry.auth
@@ -139,7 +170,14 @@ export async function connect(code,create=false){
   save({...session,rev:res.rev,paired:res.paired,expires:res.expires})
   localStorage.removeItem(key+'.retry')
   status(res.paired?'Connected':'Waiting for teammate',true)
- }catch(e){if(!create&&e.message==='denied')localStorage.removeItem(key+'.retry');throw Error(explain(e))}finally{active=false}
+ }catch(e){
+  if(!create&&e.message==='denied')localStorage.removeItem(key+'.retry')
+  if(phone&&create&&e.message==='denied'){
+   localStorage.removeItem(hostKey);phoneAuth=null;refresh()
+   throw Error('Set up this phone again with a new HOST code.')
+  }
+  throw Error(explain(e))
+ }finally{active=false}
 }
 export async function disconnect(){
  if(active)throw Error('Sync in progress. Try again in a moment.')

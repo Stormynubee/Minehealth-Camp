@@ -58,6 +58,12 @@ On Windows you can optionally draft a new written question. Configure your own k
 
 On Android, open **Boards → Limits** for instructions on setting YouTube’s own Shorts reminder. It can be dismissed. Forest can still nudge you during focus sessions if you grant usage access. On Windows, see the [optional browser extension guide](Shorts-Guard/README.md).
 
+### Invite a PC directly from Android
+
+Boss Trail web build 6 adds Android hosting. Tap the gem **Room** on Android. Enter your private one-time **HOST** code and tap **Enable hosting**. For a new code, choose **Room → Set up Android host** on the provisioned PC before starting a room. The code expires after 24 hours. Keep it private.
+
+Tap **Create invite** on your phone. Share only the **DUO** code with your partner. They have 15 minutes to paste it into **Room → Join room** on Windows. Your PC can stay off. One room can be active at a time. **Disconnect** clears the shared room for both people.
+
 ### Connect two PCs in a shared room
 
 1. Both people can use the same [Boss Trail Windows ZIP](https://github.com/Stormynubee/Minehealth-Camp/releases/download/windows-v3.7.12/Minehealth-Boss-Trail-Windows-x64.zip). Extract it and run **Minehealth-Boss-Trail.exe**. One PC needs a provisioned host profile. The other PC can join by invitation. The Community downloads above do not include the room service.
