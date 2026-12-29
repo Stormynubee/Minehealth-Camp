@@ -54,7 +54,7 @@ if (mode==='prepare') {
  case "pair-check":`])
   edit(dir+'/build.ps1',['android/Camp.java','android/NativeFeed.java android/NativeUpdate.java android/Camp.java'])
   fs.writeFileSync(path.join(dest,'source.sha'),source,{flag:'wx'})
-} else if (['pack','pack-android','pack-windows','pack-desktop'].includes(mode)) {
+} else if (['pack','pack-android','pack-windows','pack-miso','pack-desktop'].includes(mode)) {
   const feed=path.join(dest,'feed')
   fs.mkdirSync(feed)
   const hash = data => crypto.createHash('sha256').update(data).digest('hex')

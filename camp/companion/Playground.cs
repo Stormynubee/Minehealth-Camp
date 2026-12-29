@@ -190,12 +190,23 @@ public partial class Cat {
  DispatcherTimer playClock;
  Stopwatch playback=new Stopwatch();
  bool playing,menuOpen;
+ double hoverTime;
  double Range {get{return Math.Max(0,Bounds().Width-mini.Width);}}
  double Floor {get{return Math.Max(0,Bounds().Height-mini.Height);}}
+ string PlayBlock(){
+  if(!forestTest&&!SystemParameters.ClientAreaAnimation)return "Turn on Windows animation effects to enable play.";
+  if(campPlace!="pc")return "Bring Miso back to this PC to play.";
+  if(hasLetter)return "Read your partner’s note to resume play.";
+  if(a.pausePlayOnFocus){
+   var session=Current();
+   if((session.phase=="focus"&&session.end>e.time)||e.partnerUntil>e.time)
+    return "Turn off Pause play during focus in My cat to play while the timer runs.";
+  }
+  return null;
+ }
  bool CanPlay(){
-  return a.roam&&(forestTest||SystemParameters.ClientAreaAnimation)&&campPlace=="pc"&&!hasLetter&&!exiting
-   &&Current().phase!="focus"&&e.partnerUntil<=Engine.Now()&&mini.IsVisible
-   &&(panel==null||!panel.IsVisible)&&(bubble==null||!bubble.IsVisible);
+  return a.roam&&!exiting&&mini.IsVisible&&PlayBlock()==null
+   &&(panel==null||!panel.IsVisible||page==2)&&(bubble==null||!bubble.IsVisible);
  }
  void StopPlay(){
   if(playClock!=null)playClock.Stop();
@@ -226,11 +237,13 @@ public partial class Cat {
    playClock=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(33)};
    playClock.Tick+=delegate{Advance();};
   }
-  playback.Restart();playClock.Start();
+  hoverTime=0;playback.Restart();playClock.Start();
  }
  void CheckPlay(){
   if(!CanPlay()){if(playing)StopPlay();return;}
-  if(!playing&&!clicked&&!menuOpen&&!mini.IsMouseOver&&actionTo<Engine.Now())BeginPlay(Game.Stroll);
+  if(clicked||menuOpen)return;
+  if(playing&&yard.friend!=a.buddy)BeginPlay(a.buddy?Game.Meet:Game.Stroll);
+  else if(!playing&&actionTo<Engine.Now())BeginPlay(Game.Stroll);
  }
  void PaintPet(Player art,Kitten k,Window w,int coat){
   art.coat=coat;art.pet=k;art.t=yard.elapsed;art.game=yard.game;art.InvalidateVisual();
@@ -242,12 +255,17 @@ public partial class Cat {
   if(menuOpen||clicked)return;
   // Resting cats only need the sprite cadence. Wake immediately on a tap.
   playClock.Interval=TimeSpan.FromMilliseconds(yard.game==Game.Nap&&yard.elapsed>1.2&&yard.cat.y+yard.pal.y==0&&yard.cat.pat+yard.pal.pat+yard.cat.huff+yard.pal.huff==0?110:33);
-  if((mini.IsMouseOver||friendWindow!=null&&friendWindow.IsMouseOver)&&yard.cat.pat+yard.cat.huff+yard.pal.pat+yard.pal.huff==0&&yard.cat.y==0&&yard.pal.y==0&&yard.game==Game.Stroll)return;
+  // Give the pointer a moment to catch a moving cat, without freezing a new
+  // game or leaving a hidden friend waiting for the mouse to move.
+  bool hover=mini.IsMouseOver||(friendWindow!=null&&friendWindow.IsMouseOver);
+  hoverTime=hover?hoverTime+dt:0;
+  if(hover&&hoverTime<1.2&&yard.elapsed>0&&yard.game==Game.Stroll&&yard.cat.y==0&&yard.pal.y==0
+     &&yard.cat.pat+yard.cat.huff+yard.pal.pat+yard.pal.huff==0)return;
   yard.Step(dt,Range,Floor,mini.Width);
   PaintPet(lead,yard.cat,mini,a.coat);
   if(yard.friend){
    if(friendWindow==null){
-    friendWindow=Glass(mini.Width,mini.Height,a.onTop);friendWindow.ShowActivated=false;if(forestTest)friendWindow.Opacity=0;
+    friendWindow=Glass(mini.Width,mini.Height,a.onTop);friendWindow.Title="Pip • Study cat";friendWindow.ShowActivated=false;if(forestTest)friendWindow.Opacity=0;
     friendArt=new Player{second=true,Cursor=Cursors.Hand,ToolTip="Pip · pat me or double-tap to tease"};
     friendWindow.Content=friendArt;
     BindDrag(friendWindow,true,null);
@@ -260,7 +278,7 @@ public partial class Cat {
   }else if(friendWindow!=null&&friendWindow.IsVisible)friendWindow.Hide();
   if(yard.game==Game.Chase){
    if(toy==null){
-    toy=Glass(34,34,a.onTop);toy.ShowActivated=false;if(forestTest)toy.Opacity=0;toy.Cursor=Cursors.Hand;
+    toy=Glass(34,34,a.onTop);toy.Title="Miso • Yarn";toy.ShowActivated=false;if(forestTest)toy.Opacity=0;toy.Cursor=Cursors.Hand;
     toy.Content=Box(T("≋",19,White,true,true),"#E95081",0,17,Ink);
     toy.MouseLeftButtonUp+=delegate{BeginPlay(Game.Chase);};
    }
@@ -270,11 +288,9 @@ public partial class Cat {
   }else if(toy!=null&&toy.IsVisible)toy.Hide();
  }
  void StartGame(Game game,bool buddy){
-  if(!SystemParameters.ClientAreaAnimation){Tell("Turn on Windows animation effects to enable play.");return;}
-  if(Current().phase=="focus"||e.partnerUntil>Engine.Now()||hasLetter||campPlace!="pc"){
-   Tell("Playtime resumes when Miso is back, notes are read and focus ends.");return;
-  }
-  a.roam=true;a.buddy=buddy;Save();Hide();
+  var reason=PlayBlock();
+  if(reason!=null){Tell(reason);return;}
+  a.roam=true;a.buddy=buddy;if(!forestTest)Save();Hide();
   if(bubble!=null)bubble.Hide();
   BeginPlay(game);
  }

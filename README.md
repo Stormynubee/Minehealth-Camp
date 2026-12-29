@@ -148,7 +148,7 @@ Open **Miso-3.7.0.exe** from the Boss Trail Windows 3.7.13 ZIP. Hide the study p
 
 - Right-click **Spawn a friend · Pip** or **Play fight** to bring in a second cat. They trade paw taps, tumble and make up. **Send Pip home** returns to one cat.
 - Choose **Throw yarn**, then click the ball to toss it again. Drag either cat and release to watch it bounce. One tap shows hearts. Two quick taps bring out a grumpy face.
-- Choose **Stay here** to pin Miso. Choose **Walk the screen edge** to resume. Play pauses during focus, while a partner note is waiting or while Miso is on Android. Windows animation effects must be enabled for roaming.
+- Choose **Stay here** to pin Miso. Choose **Walk the screen edge** to resume. In Miso 3.7.14 or later, **My cat → Bring Pip along** enables walking and brings Pip out even with a study timer running. Select **Pause play during focus** to keep the cats still during active timers. Paused timers allow play. A waiting partner note or a trip to Android still pauses play. Windows animation effects must be enabled for roaming.
 
 Play stays on this PC. The cat in Camp also reacts to single and double taps on Windows and Android.
 

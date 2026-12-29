@@ -85,13 +85,20 @@ public partial class Cat {
       var sample=Pic(Frame(j,0,1),60,47);var bt=Btn(Stack(sample,T(coats[j],12,Ink,true,true)),()=>{a.coat=j;Update();Play(4);},a.coat==j?Gold:Light,Ink,73);bt.Padding=new Thickness(0);return (UIElement)bt;
   }).ToArray());
   var sizes=Row(Enumerable.Range(0,3).Select(j=>(UIElement)Btn(new[]{"Tiny","Regular","Big cat"}[j],()=>{a.size=j;ResizeCat();Update();},a.size==j?Mint:Light)).ToArray());
+  var walking=Check("Walk the screen edge",a.roam,on=>{a.roam=on;Save();CheckPlay();});
   var p=Padded(Pair(name,save),Gap(13),T("Choose a coat",15,Ink,true),Gap(7),skins,Gap(10),sizes,Gap(13),
     Row(Btn("Head pats",()=>Play(4),Blush),Btn("Yarn ball",()=>Play(5),Gold),Btn("Nap",()=>{Play(3);actionTo=Engine.Now()+9000;},Mint)),
     Gap(10),T("Desktop playground",15,Ink,true),Gap(6),
     Row(Btn("Chase yarn",()=>StartGame(Game.Chase,a.buddy),Gold),Btn("Play fight",()=>StartGame(Game.Meet,true),Blush)),
-    Check("Walk the screen edge",a.roam,on=>{a.roam=on;Save();}),
-    Check("Bring Pip along",a.buddy,on=>{a.buddy=on;Save();}),
-    T("Hide this panel to play. Pat Miso, double-tap for a huff or drag and drop. Click the name to return. Play pauses for focus and unread notes.",12,Muted),
+    walking,
+    Check("Bring Pip along",a.buddy,on=>{
+     a.buddy=on;
+     if(on){a.roam=true;walking.IsChecked=true;}
+     Save();CheckPlay();
+     var reason=PlayBlock();if(on&&reason!=null)Tell(reason);
+    }),
+    Check("Pause play during focus",a.pausePlayOnFocus,on=>{a.pausePlayOnFocus=on;Save();CheckPlay();}),
+    T("Pat either cat, double-tap for a huff or drag and drop. Click Miso’s name or timer to reopen the panel. Unread partner notes pause play.",12,Muted),
     Gap(9),Row(Btn("Send an emote",OpenEmotes,Ink,White,38,14),Btn("Morse notes",()=>Open(7),Mint,Teal,38,14)),
     Gap(12),T(a.done.Count+" chart sessions ticked  •  "+a.rounds+" personal rounds",13,Muted,true,true),Gap(12),
     Row(Btn("Move to phone",ExportPhone,Ink,White,38,14),Btn("Bring back",ImportPhone,Light,Ink,38,14)),

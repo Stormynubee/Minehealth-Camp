@@ -41,11 +41,15 @@ node camp/updates/native/build.cjs pack "$STAGE" "$DEST" "$VERSION"
 python3 camp/updates/publish.py "$DEST" --native
 ```
 
-The signed metadata binds platform, version and both encrypted and decrypted SHA-256 hashes. The native client verifies the signature and ciphertext before decryption. Native and web releases share one branch and preserve each other's files. Each native publication replaces all three native channels. A native release includes the current web updater, so keep its embedded web version consistent with the corresponding published web build.
+The signed metadata binds platform, version and both encrypted and decrypted SHA-256 hashes. The native client verifies the signature and ciphertext before decryption. Native and web releases share one branch and preserve each other's files. A full native publication replaces all three native channels. A targeted publication preserves the other channels. A native release includes the current web updater, so keep its embedded web version consistent with the corresponding published web build.
 
 ### Windows only
 
 For a Windows-only release, prepare a fresh destination as above, run windows/build.ps1 with the SDK and loader from pc/camp, then run the resulting Camp executable with --check --check-battle in pc/artifacts. Run `node camp/updates/native/build.cjs pack-windows "$STAGE" "$DEST" "$VERSION"`. Compile TestFeed.cs with the staged windows/NativeUpdate.cs and run TestFeed.exe windows pc/artifacts/Minehealth-3.7.1.exe from the destination. Publish with `python3 camp/updates/publish.py "$DEST" --windows-native`. Verify the live hash, distribute the tested executable in the Windows ZIP and mark the Windows release as non-latest to preserve the Android fallback link.
+
+### Miso only
+
+Use a fresh web stage with the current web revision and run native preparation with a higher Miso version. In the prepared pc/camp/companion directory run build.ps1, then the generated Miso executable with --self-test. Check qa/result.txt. Run `node camp/updates/native/build.cjs pack-miso "$STAGE" "$DEST" "$VERSION"`, compile TestFeed.cs with the prepared companion/NativeUpdate.cs and run TestFeed.exe miso pc/artifacts/Miso-3.7.0.exe. Publish via `python3 camp/updates/publish.py "$DEST" --miso-native` and verify the manifest and downloaded payload.
 
 ### Windows and Miso together
 
