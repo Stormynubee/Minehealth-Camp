@@ -12,7 +12,7 @@
   <a href="docs/camp/BUILD.md"><img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-92ccff?style=flat-square&amp;labelColor=20243d"></a>
   <a href="docs/camp/BUILD.md#android"><img alt="Android 8+" src="https://img.shields.io/badge/Android-8%2B-b0ee78?style=flat-square&amp;labelColor=20243d"></a>
   <a href="docs/camp/SYNC.md"><img alt="Storage local first" src="https://img.shields.io/badge/Storage-local%20first-fbd389?style=flat-square&amp;labelColor=20243d"></a>
-  <a href="CHANGELOG.md"><img alt="Boss Trail 3.7.23" src="https://img.shields.io/badge/Boss_Trail-3.7.23-cdb4ff?style=flat-square&amp;labelColor=20243d"></a>
+  <a href="CHANGELOG.md"><img alt="Boss Trail 3.7.24" src="https://img.shields.io/badge/Boss_Trail-3.7.24-cdb4ff?style=flat-square&amp;labelColor=20243d"></a>
 </p>
 <p align="center">
   <b><a href="https://github.com/Stormynubee/Minehealth-Camp/archive/refs/heads/main.zip">Download source</a> · <a href="#download-minehealth-camp">Install Camp</a> · <a href="docs/camp/BUILD.md">Native builds</a> · <a href="docs/camp/SYNC.md">Pair devices</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="CONTRIBUTING.md">Contribute</a></b>
@@ -20,13 +20,13 @@
 
 ## Download Minehealth Camp
 
-### Boss Trail 3.7.23
+### Boss Trail 3.7.24
 
 **[Windows x64 with Miso](https://github.com/Stormynubee/Minehealth-Camp/releases/latest/download/Minehealth-Boss-Trail-Windows-x64.zip)** · **[Android APK](https://github.com/Stormynubee/Minehealth-Camp/releases/latest/download/Minehealth-Boss-Trail.apk)** · [Release notes and checksums](https://github.com/Stormynubee/Minehealth-Camp/releases/latest)
 
 On Windows, extract the ZIP and run **Minehealth-Boss-Trail.exe**. The optional desktop companion keeps the filename **Miso-3.7.0.exe** for existing shortcuts. Both apps check for signed updates at launch and every 15 minutes while running, including in the tray. From 3.7.17 onward, both apps restart themselves to apply a verified update when idle. If you are upgrading from an earlier version, quit each app from the tray and reopen it once after the download. Windows may show a publisher warning because the executables lack Authenticode signatures.
 
-The Android app remains at 3.7.19 and receives web build 11 automatically, including the meow emote. Boss Trail 3.7.19 for Android 8+ checks for signed updates every 15 minutes while in the foreground and catches up when you return. Tap the gear and look at **App updates** for a manual check, installation or a fresh download. From 3.7.17 onward, automatic downloads install when Camp is idle in the foreground. Android may require approval or a tap to return to Camp. Older versions need one last installation through **App updates** or a fresh launch. Internet sync is optional. Updates work without PC pairing.
+The Android app remains at 3.7.19 and receives web build 12 automatically, including the meow emote and partner chat. Boss Trail 3.7.19 for Android 8+ checks for signed updates every 15 minutes while in the foreground and catches up when you return. Tap the gear and look at **App updates** for a manual check, installation or a fresh download. From 3.7.17 onward, automatic downloads install when Camp is idle in the foreground. Android may require approval or a tap to return to Camp. Older versions need one last installation through **App updates** or a fresh launch. Internet sync is optional. Updates work without PC pairing.
 
 Camp waits for 30 seconds of inactivity and pauses updates during active timers, open questions and unfinished edits. Complete or clear drafts and return to Camp to let it update. Miso waits for a break in play and a quiet focus panel or a hidden panel.
 
@@ -156,9 +156,9 @@ Start with one quest. Camp shows the current study block, time remaining, water 
 
 Right-click either cat to open the menu. The portrait matches the cat you clicked. The line below the name shows the timer, roaming status or an unread note.
 
-Your private code opens Miso’s separate chat window; pressing `'` anywhere hides it instantly. Type in the chat box or press the smiley for a full-window emoji board, and attach images for Command Code to look at. If the connection drops, **Retry online** sends the question again and replaces the offline reply. The color emoji artwork uses Twemoji (CC BY 4.0).
+Your private code opens a separate chat with your partner through your encrypted room; pressing `'` anywhere hides it instantly. Send text, full-window color emojis, images or a gentle meow. Miso’s Command Code study chat stays in the **Chat** tab and right-click menu; if the connection drops, **Retry online** sends the question again and replaces the offline reply. The color emoji artwork uses Twemoji (CC BY 4.0).
 
-<p align="center"><img src="docs/camp/miso-chat.png" width="520" alt="Miso’s separate chat window with color emoji and image attachments"></p>
+<p align="center"><img src="docs/camp/miso-chat.png" width="520" alt="Miso’s private partner chat with color emoji and image attachments"></p>
 
 Since 3.7.18 the cats walk about 29% slower and take a 12-second nap before stretching awake. Each cat turns, blinks and swishes its tail independently. Hover to catch up with a walking cat. The pair pause briefly and keep breathing while you decide whether to give them a pat.
 

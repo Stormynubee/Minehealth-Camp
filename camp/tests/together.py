@@ -130,12 +130,12 @@ with sync_playwright() as pl:
  def add(p,title):
   p.get_by_label('Shared task',exact=True).fill(title)
   click(p,'Add shared task')
- def pet(p,op,room='',value='',coat=0):
+ def pet(p,op,room='',value='',coat=0,image=''):
   return p.evaluate("""request=>{
    window.mail=null
    campEvent({type:'pet-mail',ticket:'test',request:JSON.stringify(request)})
    return window.mail
-  }""",dict(op=op,room=room,value=value,coat=coat))
+  }""",dict(op=op,room=room,value=value,coat=coat,image=image))
  a=page()
  assert not pet(a,'status')['paired']
  a.get_by_placeholder('Add one clear task').fill('Private physics notes')
@@ -299,6 +299,16 @@ with sync_playwright() as pl:
  mk=pet(b,'peek')
  assert mk['meowId'] and mk['meowCoat']==2
  assert pet(a,'status')['meowAt']>0
+ assert pet(a,'chat',ra,'Hello partner 📚')['accepted']
+ testimg='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+ assert pet(a,'chat',ra,'',image=testimg)['accepted']
+ assert pet(a,'chat',ra,'',image='not-an-image')['error']
+ assert pet(a,'chat',ra,'x'*2001)['error']
+ flush(a)
+ sync(b)
+ wait(b,"JSON.parse(localStorage.getItem('camp.together.1')).data.messages.filter(m=>m.text!==undefined||m.image).length===2")
+ cl=pet(b,'chat-list')
+ assert len(cl['chats'])==2 and cl['chats'][0]['text']=='Hello partner 📚' and not cl['chats'][0]['mine'] and cl['chats'][1]['image'].startswith('data:image/png')
  assert not any(k in inbox for k in ['tasks','secret','auth','code','profile'])
  print('PASS in-pet emote, meow cooldown, offline note, decode, reply, room validation and no window switch',flush=True)
  offline.add(a)

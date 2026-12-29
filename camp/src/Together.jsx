@@ -129,7 +129,7 @@ function Bubble({m,mine,pending}){
  },[show])
  return <article className={mine?'outgoing':'incoming'}>
  <small>{mine?'You':'Teammate'} · {new Date(m.time).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</small>
- {emoteFor(m.emote)?<EmoteCard m={m} mine={mine} pending={pending}/>:<button className={'noteText '+(show?'plain':'')} onClick={()=>toggle(!show)}><span>{show?decode(m.code):m.code}</span><small>{show?'Show Morse':'Decode'}</small></button>}
+ {emoteFor(m.emote)?<EmoteCard m={m} mine={mine} pending={pending}/>:m.text!==undefined||m.image?<div className="chatBubble">{m.image&&<img className="chatImage" src={m.image} alt="Shared image"/>}{m.text&&<p className="chatText">{m.text}</p>}</div>:<button className={'noteText '+(show?'plain':'')} onClick={()=>toggle(!show)}><span>{show?decode(m.code):m.code}</span><small>{show?'Show Morse':'Decode'}</small></button>}
  </article>
 }
 function Messages({d}){

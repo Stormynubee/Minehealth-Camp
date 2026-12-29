@@ -22,6 +22,7 @@ public partial class Cat {
   public int pending,meowCoat;
   public long meowAt,meowTime;
   public Letter[] notes;
+  public ChatLine[] chats;
  }
  static readonly string[] stamps={"play","read","nap","chat","boop","hug","zoom","crown","dance","peek","cheer","kiss","spin","water","sun","grow","meow"};
  static readonly string[] names={"Play","Read","Nap","Chat","Boop","Solid work","Zoomies","Royalty","Disco","Peekaboo","On fire","GG","Tornado","Sip sip","Rise up","High five","Meow"};
@@ -219,14 +220,14 @@ public partial class Cat {
   if(bottom)threadScroll.ScrollToEnd();
  }
  readonly System.Threading.SemaphoreSlim channel=new System.Threading.SemaphoreSlim(1,1);
- async Task<Mailbox> MailCall(string op,string value=""){
-  string room=roomHandle;
-  string request=Store.Json().Serialize(new{op=op,room=room,value=value,coat=a.coat});
+ async Task<Mailbox> MailCall(string op,string value="",string image="",string roomOverride=null){
+  string room=roomOverride==null?roomHandle:roomOverride;
+  string request=Store.Json().Serialize(new{op=op,room=room,value=value,image=image,coat=a.coat});
   await channel.WaitAsync();
   try{
    string reply=await Task.Run(()=>PartnerPipe.Call(PartnerPipe.Name,request));
    return Store.Json().Deserialize<Mailbox>(reply)??new Mailbox{error="Check your Minehealth version."};
-  }catch{return new Mailbox{error="Open Minehealth 3.7.0 and enter camp. It can stay in the tray."};}
+  }catch{return new Mailbox{error="Open Minehealth and enter camp. It can stay in the tray."};}
   finally{channel.Release();}
  }
  void SetMailbox(Mailbox box){

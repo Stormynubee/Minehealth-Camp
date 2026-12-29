@@ -12,6 +12,83 @@ using System.Threading.Tasks;
 using Microsoft.Win32;
 namespace Miso {
 public partial class Cat {
+ readonly List<Message> aiHistory=new List<Message>(),aiShown=new List<Message>();
+ string aiSession=Guid.NewGuid().ToString(),aiDraft="",aiLinkState="",aiRetryQuestion="";
+ bool aiBusy=false;
+ UIElement ChatPage(){
+  var h=Pair(aiChatTitle=T(aiBusy?"Thinking…":aiLinkState!=""?aiLinkState:Store.Key()==""?"Local replies":Agent.Label(a.useV4),14,Teal,true),Btn("New chat",NewAiChat,Light,Ink,30,13));
+  var p=new DockPanel{Margin=new Thickness(15,0,15,14)};
+  var top=Stack(h,Gap(7),T("Command Code gets this chat"+(a.sendPlan?", your schedule and preferences":"")+(AiTotals()!=""?", and today's Camp totals":"")+". App activity stays local.",12,Muted),Gap(9));
+  DockPanel.SetDock(top,Dock.Top);p.Children.Add(top);
+  var ask=Btn("Send",AiSend,Ink,White,39);ask.Width=67;ask.Margin=new Thickness(8,0,0,0);
+  aiQuestion=Input(aiDraft,1600);aiQuestion.TextWrapping=TextWrapping.Wrap;aiQuestion.AcceptsReturn=true;aiQuestion.MinLines=1;aiQuestion.MaxLines=4;aiQuestion.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
+  aiQuestion.ToolTip="Enter sends • Shift + Enter adds a line";
+  aiQuestion.TextChanged+=delegate{aiDraft=aiQuestion.Text;};
+  aiQuestion.PreviewKeyDown+=delegate(object obj,KeyEventArgs ev){if(ev.Key==Key.Enter&&Keyboard.Modifiers==ModifierKeys.None){ev.Handled=true;AiSend();}};
+  var quick=Row(Btn("Quiz me",()=>AiSendText("Quiz me on today’s work. One question."),Blush,Ink,31,13),Btn("Next step",()=>AiSendText("What’s my next step?"),Light,Ink,31,13),Btn("I’m stuck",()=>AiSendText("I’m stuck. One hint, please."),Mint,Ink,31,13));
+  UIElement retry=null;
+  if(aiRetryQuestion!=""&&!aiBusy){
+   string pending=aiRetryQuestion;
+   var edit=Btn("Edit question",()=>{aiQuestion.Text=pending;aiQuestion.CaretIndex=pending.Length;aiQuestion.Focus();},Light,Ink,31,13);
+   var again=Btn("Retry online",()=>AiSendText(pending,true),Gold,Ink,31,13);
+   edit.IsEnabled=again.IsEnabled=aiDraft=="";
+   aiQuestion.TextChanged+=delegate{edit.IsEnabled=again.IsEnabled=aiQuestion.Text=="";};
+   retry=Row(edit,again);
+  }
+  var bottom=Stack(retry,Gap(8),quick,Gap(8),Pair(aiQuestion,ask));DockPanel.SetDock(bottom,Dock.Bottom);p.Children.Add(bottom);
+  aiMessages=new StackPanel();aiScroll=Scroll(aiMessages);p.Children.Add(aiScroll);
+  var me=Pic(Frame(a.coat,4,0),90,71);aiMessages.Children.Add(me);
+  aiMessages.Children.Add(T("Hey, I’m "+a.name+".",20,Ink,true,true));aiMessages.Children.Add(Gap(5));
+  string hi=e.Kind=="study"?"I’ve got a paw on your place in "+e.Headline+". Want one small question?":e.Kind=="break"?"This break belongs to you. I’ll keep an eye on the clock.":"A study question, a pep talk, or just company?";
+  AiAdd(new Message("assistant",hi));
+  foreach(var m in aiShown)AiAdd(m);
+  if(aiBusy)AiAdd(new Message("system",a.name+" is thinking…"));
+  aiScroll.ScrollToEnd();return p;
+ }
+ void AiAdd(Message m){
+  if(aiMessages==null)return;bool mine=m.role=="user";
+  var text=new TextBox{Text=m.content,FontSize=m.role=="system"?13:15,Background=Brushes.Transparent,Foreground=C(m.role=="system"?Muted:Ink),TextWrapping=TextWrapping.Wrap,IsReadOnly=true,BorderThickness=new Thickness(0),Padding=new Thickness(0),IsReadOnlyCaretVisible=false};
+  var b=Box(text,mine?Mint:m.role=="system"?Paper:White,10,13,mine?Mint:m.role=="system"?Paper:Line);
+  b.Margin=new Thickness(mine?42:0,6,mine?0:34,2);aiMessages.Children.Add(b);
+ }
+ void NewAiChat(){if(aiBusy){Tell("Let me finish this answer first.");return;}aiSession=Guid.NewGuid().ToString();aiHistory.Clear();aiShown.Clear();aiDraft="";aiLinkState="";aiRetryQuestion="";Open(1);}
+ string AiTotals(){
+  var frame=CampForest.Bus.Get<CampForest.View>(CampForest.Bus.Frame,11);
+  return Engine.Numbers(frame==null?null:frame.totals);
+ }
+ bool aiHadTotals=false,aiHadPlan=false,aiLastV4=false;
+ void AiSend(){if(aiQuestion!=null)AiSendText(aiQuestion.Text);}
+ void AiCompleteChat(Message user,Answer result,string local,bool retry){
+  if(retry)aiShown.RemoveRange(aiShown.Count-2,2);
+  bool ok=result.Error=="";
+  aiRetryQuestion=ok?"":user.content;
+  aiLinkState=ok?Agent.Label(a.useV4):"Offline helper";
+  if(!ok)aiShown.Add(new Message("system",result.Error+" Here’s an offline reply."));
+  var response=new Message("assistant",ok?result.Text:local);
+  aiShown.Add(response);if(ok){aiHistory.Add(user);aiHistory.Add(response);}
+  if(aiShown.Count>70)aiShown.RemoveRange(0,aiShown.Count-70);
+  if(aiHistory.Count>16)aiHistory.RemoveRange(0,aiHistory.Count-16);
+ }
+ async void AiSendText(string value,bool retry=false){
+  value=value.Trim();if(aiBusy||value=="")return;
+  if(Store.LooksPrivate(value)){Tell("Please keep keys out of chat. Use Settings instead.");return;}
+  string totals=AiTotals();
+  if(aiHadTotals!=(totals!="")||aiHadPlan!=a.sendPlan||aiLastV4!=a.useV4){
+   aiHistory.Clear();aiSession=Guid.NewGuid().ToString();
+  }
+  aiHadTotals=totals!="";aiHadPlan=a.sendPlan;aiLastV4=a.useV4;
+  string system=(a.sendPlan?e.Context():"You are Miso, a concise, kind study companion. Never invent a schedule or claim to change the app.")+totals;
+  var user=new Message("user",value);
+  if(!retry){if(aiQuestion!=null&&aiQuestion.Text.Trim()==value)aiDraft="";aiShown.Add(user);}
+  var turn=aiHistory.Skip(Math.Max(0,aiHistory.Count-10)).Concat(new[]{user}).ToArray();
+  string local=e.Local(value);aiBusy=true;Open(1);
+  var r=await Agent.Ask(aiSession,system,turn,false,false,a.useV4);
+  aiBusy=false;
+  AiCompleteChat(user,r,local,retry);
+  Play(6);
+  if(page==1&&panel!=null&&panel.IsVisible){Open(1);aiQuestion.Focus();}
+  else if(!exiting)Say("Your reply is ready. Tap me to read it.",null,1);
+ }
  void OpenEmotes(){
   Open(6);
  }
@@ -83,7 +160,7 @@ public partial class Cat {
     T("Desktop",18,Ink,true),start,Check("Keep cat on top",a.onTop,x=>{a.onTop=x;mini.Topmost=x;Save();}),
     Check("Chime when a timer ends",!a.quiet,x=>{a.quiet=!x;Save();}),
     Gap(13),T("Command Code",18,Ink,true),Gap(3),
-    Check("Use V4 Flash instead of V4.1 Flash",a.useV4,x=>{a.useV4=x;linkState="";Save();}),
+    Check("Use V4 Flash instead of V4.1 Flash",a.useV4,x=>{a.useV4=x;aiLinkState="";Save();}),
     Check("Share study plan and preferences with chat",a.sendPlan,x=>{a.sendPlan=x;Save();}),
     T("For daily totals, open Minehealth, then My goals. Only chats you send can include them.",12,Muted),Gap(5),
     T((Store.Key()==""?"No key found.":File.Exists(Store.overridePath)?"Using a Windows-protected override.":"Using a Windows environment key.")+" Chat and connection tests use your Command Code account. Optional pep talks may also use credits.",13,Muted),

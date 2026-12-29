@@ -10,6 +10,7 @@ const key='camp.together.1'
 const meowKey='camp.meow.1'
 export function meowAt(){return Number(localStorage.getItem(meowKey))||0}
 export function meowLeft(){return Math.max(0,meowAt()+600000-Date.now())}
+const validImage=s=>typeof s==='string'&&s.length<=200000&&(s===''||/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s))
 const empty=()=>({messages:[],tasks:[],focus:null})
 const blank=()=>({rev:-1,data:empty(),queue:[],seen:[],muted:false,watch:false})
 const listeners=new Set()
@@ -27,7 +28,10 @@ function apply(base,op){
  const x=op.value
  switch(op.kind){
  case 'message':
-  if(!d.messages.some(a=>a.id===x.id))d.messages=[...d.messages,x].slice(-60)
+  if(!d.messages.some(a=>a.id===x.id)){
+   d.messages=[...d.messages,x].slice(-60)
+   if(x.image)while(d.messages.length>2&&JSON.stringify(d.messages).length>460000)d.messages=d.messages.slice(1)
+  }
   break
  case 'clear': d.messages=d.messages.filter(m=>!x.includes(m.id));break
  case 'add':
@@ -143,7 +147,8 @@ async function readData(body,secret){
  const id=v=>typeof v==='string'&&/^[a-f0-9]{32}$/.test(v)
  const valid=m=>m&&id(m.id)&&['host','guest'].includes(m.by)
  if(!Array.isArray(value.messages)||!Array.isArray(value.tasks)||value.messages.length>60||value.tasks.length>100)throw Error('invalid')
- if(!value.messages.every(m=>valid(m)&&Number.isSafeInteger(m.time)&&typeof m.code==='string'&&m.code.length<=13000&&/^[. \/-]+$/.test(m.code)))throw Error('invalid')
+ if(!value.messages.every(m=>valid(m)&&Number.isSafeInteger(m.time)&&typeof m.code==='string'&&m.code.length<=13000&&/^[. \/-]+$/.test(m.code)&&
+  (m.text===undefined||(typeof m.text==='string'&&m.text.length<=2000))&&(m.image===undefined||validImage(m.image))))throw Error('invalid')
  // An unknown sticker from a newer client degrades to its ordinary Morse text.
  for(const m of value.messages){
   const e=emoteFor(m.emote)
@@ -216,6 +221,16 @@ export function change(kind,value){
   kind='message'
   value={id:uid(),by:state.side,time:Date.now(),code:encode(e.caption),emote:e.id,coat:value.coat}
   if(e.id==='meow')localStorage.setItem(meowKey,String(value.time))
+ }else if(kind==='chat'){
+  const text=typeof value.text==='string'?value.text.trim():''
+  const image=typeof value.image==='string'?value.image:''
+  if(!text&&!image)throw Error('Write a message or add an image.')
+  if(text.length>2000)throw Error('Keep messages under 2000 characters.')
+  if(image&&!validImage(image))throw Error('Use a PNG, JPG or WEBP image.')
+  const caption=text||'Image'
+  const short=caption.length>120?caption.slice(0,120):caption
+  kind='message'
+  value={id:uid(),by:state.side,time:Date.now(),code:encode(short),text,image}
  }else if(kind==='message')value={id:uid(),by:state.side,time:Date.now(),code:encode(value.trim())}
  if(kind==='add')value={id:uid(),title:value.trim(),done:false,by:state.side}
  save({...state,queue:[...state.queue,{kind,value}]})
@@ -262,6 +277,11 @@ function petMail(r){
  const paired=!!state.paired
  const quiet=!!(view.focus?.end>Date.now())
  const info={paired,online:view.online,quiet,room:paired?petHandle:'',pending:view.pending,meowAt:meowAt()}
+ if(r.op==='chat-list'){
+  const pending=new Set(state.queue.filter(op=>op.kind==='message').map(op=>op.value.id))
+  const chats=paired?view.messages.filter(m=>m.text!==undefined||m.image).map(m=>({id:m.id,mine:m.by===state.side,text:m.text||'',image:m.image||'',time:m.time,pending:pending.has(m.id)})):[]
+  return {...info,chats,latest:paired?view.latest:''}
+ }
  if(!paired)return info
  if(r.op==='peek'){
   const m=view.messages.filter(x=>x.by!==state.side&&x.emote==='meow').at(-1)
@@ -271,6 +291,10 @@ function petMail(r){
  if(r.room!==petHandle)return {...info,error:'Room changed. Check your teammate before sending.'}
  if(r.op==='emote'){
   try{change('emote',{id:r.value,coat:r.coat});return {...info,accepted:true,pending:view.pending,meowAt:meowAt()}}
+  catch(e){return {...info,error:e.message}}
+ }
+ if(r.op==='chat'){
+  try{change('chat',{text:r.value||'',image:r.image||''});return {...info,accepted:true,pending:view.pending}}
   catch(e){return {...info,error:e.message}}
  }
  if(quiet)return info

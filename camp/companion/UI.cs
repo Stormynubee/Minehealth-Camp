@@ -83,8 +83,10 @@ public partial class Cat {
  static ScrollViewer Scroll(UIElement el){return new ScrollViewer{Content=el,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,PanningMode=PanningMode.VerticalOnly};}
  static void Shadow(Border b){b.Effect=new DropShadowEffect{BlurRadius=15,Opacity=.23,ShadowDepth=3,Color=Color.FromRgb(58,25,47)};}
  Image roomPet,miniPet;Window mini,panel,bubble;
- TextBlock clock,underClock,subtitle,miniLabel,notice;Border fill;
- ScrollViewer body;
+ TextBlock clock,underClock,subtitle,miniLabel,notice,aiChatTitle;Border fill;
+ ScrollViewer body,aiScroll;
+ StackPanel aiMessages;
+ TextBox aiQuestion;
  int page=0,frame,action=-1;long actionTo,balloonTo,noticeTo;
  string[] coats={"Calico","Ginger","Tuxedo","Cloud","Sakura"};
  string[] modes={"Gentle","Friendly","Firm"};
@@ -98,7 +100,7 @@ public partial class Cat {
  void Play(int how){action=how;actionTo=Engine.Now()+(how==5?6500:3400);Animate();}
  int Pose(){
   if(Engine.Now()<actionTo)return action;
-  if(busy)return 6;
+  if(aiBusy)return 6;
   if(e.Kind=="break"||e.Kind=="rest"||e.Kind=="away"||a.paused>0)return 3;
   if(e.Kind=="focus"||e.Kind=="study"&&!a.done.Contains(e.slot.id))return 1;
   return 0;
@@ -113,7 +115,7 @@ public partial class Cat {
   if(chatHeaderCat!=null)chatHeaderCat.Source=Frame(a.coat,p,frame);
  }
  UIElement Page(int n){
-  ResetGardenRefs();ResetPartner();page=n;roomPet=null;clock=null;
+  ResetGardenRefs();ResetPartner();page=n;roomPet=null;clock=null;aiChatTitle=null;aiMessages=null;aiQuestion=null;
   var h=Btn("—",Hide,Light,Ink,30,16);h.Width=36;h.ToolTip="Back to desktop cat";
   var right=Btn("⋯",Menu,Light,Ink,30,17);right.Width=36;right.Margin=new Thickness(0,0,7,0);right.ToolTip="Quick actions";
   var left=Stack(T(a.name,19,Ink,true),subtitle=T("Your study cat",12,Muted));
@@ -121,14 +123,14 @@ public partial class Cat {
   var title=new DockPanel{Margin=new Thickness(12,8,14,9),Cursor=Cursors.SizeAll};
   DockPanel.SetDock(h,Dock.Right);DockPanel.SetDock(right,Dock.Right);title.Children.Add(h);title.Children.Add(right);title.Children.Add(avatar);title.Children.Add(left);
   title.MouseLeftButtonDown+=delegate(object sender,MouseButtonEventArgs evt){if(panel!=null&&evt.ButtonState==MouseButtonState.Pressed)panel.DragMove();};
-  string[] tabs={"Focus","Forest","My cat","Settings"};int[] pages={0,5,2,3};
-  var nav=Row(Enumerable.Range(0,4).Select(j=>(UIElement)Btn(tabs[j],()=>Open(pages[j]),pages[j]==page?Ink:Paper,pages[j]==page?White:Muted,35,12)).ToArray());
+  string[] tabs={"Focus","Forest","Chat","My cat","Settings"};int[] pages={0,5,1,2,3};
+  var nav=Row(Enumerable.Range(0,5).Select(j=>(UIElement)Btn(tabs[j],()=>Open(pages[j]),pages[j]==page?Ink:Paper,pages[j]==page?White:Muted,35,12)).ToArray());
   nav.Margin=new Thickness(13,0,13,10);
   var head=Stack(title,nav);
   notice=T("",13,Teal,true,true);notice.Visibility=Visibility.Collapsed;notice.Margin=new Thickness(12,0,12,8);head.Children.Add(notice);
-  var content=n==0?FocusPage():n==2?PetPage():n==3?SettingsPage():n==5?ForestPage():n==6||n==7?PartnerPage():PlanPage();
+  var content=n==0?FocusPage():n==1?ChatPage():n==2?PetPage():n==3?SettingsPage():n==5?ForestPage():n==6||n==7?PartnerPage():PlanPage();
   DockPanel dock=new DockPanel();DockPanel.SetDock(head,Dock.Top);dock.Children.Add(head);
-  if(n==6||n==7)dock.Children.Add(content);
+  if(n==1||n==6||n==7)dock.Children.Add(content);
   else{body=Scroll(content);dock.Children.Add(body);}
   var border=Box(dock,Paper,0,20,Ink);border.BorderThickness=new Thickness(2);border.Margin=new Thickness(10);Shadow(border);
   Refresh();return border;
@@ -152,7 +154,7 @@ public partial class Cat {
   }else if(e.Kind=="study"){
     bool done=a.done.Contains(e.slot.id);
     controls=Row(Btn(done?"Undo done":"Mark done",()=>{e.Toggle(e.slot);Play(4);Update();},done?Mint:Ink,done?Ink:White,39),Btn("Day plan",()=>Open(4),Light,Ink,39));
-  }else controls=Row(Btn("Day plan",()=>Open(4),Ink,White,38),Btn("My cat",()=>Open(2)));
+  }else controls=Row(Btn("Day plan",()=>Open(4),Ink,White,38),Btn("Talk to "+(a.name.Length>9?"cat":a.name),()=>Open(1)));
   var desc=T(e.Instruction,14,Muted);desc.LineHeight=19;
   var main=Box(Stack(dial,Gap(12),controls,Gap(11),desc),White,14,15,Line);
   var buttons=Row(Btn("Focus "+a.work+"m",()=>Personal("focus"),Gold,Ink,36),Btn("Rest "+a.rest+"m",()=>Personal("break"),Light),Btn("Play",()=>Play(5),Blush));

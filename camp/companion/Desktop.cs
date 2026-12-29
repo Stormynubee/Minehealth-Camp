@@ -94,6 +94,7 @@ public partial class Cat {
      Place(panel,left,mini.Top+mini.Height-panel.Height+8);
    }
    panel.Content=Page(n);panel.Show();panel.Activate();panel.UpdateLayout();Refresh();
+   if(n==1){aiScroll.ScrollToEnd();aiQuestion.Focus();}
    if(n==6||n==7)PollMail();
  }
  void Hide(){if(panel!=null){if(page==6||page==7){ResetPartner();panel.Content=null;}panel.Hide();}}
@@ -112,7 +113,7 @@ public partial class Cat {
    if(bubble==null){bubble=Glass(277,145,true);bubble.SizeToContent=SizeToContent.Height;bubble.ShowActivated=false;}
    string scope=e.Scope;
    var txt=T(s,14,Ink,true);var dismiss=Btn("×",()=>bubble.Hide(),Paper,Muted,24,17);dismiss.Margin=new Thickness(5,0,0,0);dismiss.Width=27;
-   UIElement buttons=app==null?(target==1?null:(UIElement)Btn("Open room",()=>Open(0),Mint,Ink,30,13)):Row(
+   UIElement buttons=app==null?(UIElement)Btn(target==1?"Open chat":"Open room",()=>Open(target),Mint,Ink,30,13):Row(
     Btn("Studying",()=>{if(scope==e.Scope){watch.Allow(e,app);Save();}bubble.Hide();Play(4);},Mint,Ink,32,13),
     Btn("5 min",()=>{a.snooze=e.time+300000;watch.Clear();Save();bubble.Hide();},Light,Ink,32,13),
     Btn("Focus",()=>Open(0),Ink,White,32,13));
@@ -125,7 +126,7 @@ public partial class Cat {
  async void Nudge(string app){
    string target=e.Scope;string hint=(a.tone==2?"Ready to switch back from ":"Study stop or a little detour on ")+app+"? "+(a.tone==2?"Try one line now.":"One tiny step together?");
    action=2;actionTo=e.time+18500;Say(hint,app);
-   if(a.pep&&pepped!=target&&!busy&&Store.Key()!=""){
+   if(a.pep&&pepped!=target&&!aiBusy&&Store.Key()!=""){
      pepped=target;
      var r=await Agent.Ask(Guid.NewGuid().ToString(),"You are a supportive study companion.",new[]{new Message("user","Give me one playful, kind, concrete return-to-focus prompt in at most 13 words.")},false,true,a.useV4);
      if(!exiting&&e.OnDuty&&bubble.IsVisible&&e.Scope==target&&r.Error==""&&r.Text.Length<=100&&Watch.Match(a,Watch.Foreground())==app)
@@ -163,7 +164,7 @@ public partial class Cat {
  int idleBeats;
  void ApplyWhenIdle(){
    bool visible=panel!=null&&panel.IsVisible;
-   if(exiting||forestTest||busy||menuOpen||clicked||mini.IsMouseOver||draft!=""||noteDraft!=""||pendingImage!=""
+   if(exiting||forestTest||aiBusy||menuOpen||clicked||mini.IsMouseOver||aiDraft!=""||partnerDraft!=""||noteDraft!=""||pendingImage!=""
       ||(chat!=null&&(chat.IsVisible||chat.IsMouseOver))
       ||(visible&&(page!=0||panel.IsMouseOver||!panel.IsEnabled||Keyboard.FocusedElement is TextBox))
       ||(bubble!=null&&bubble.IsVisible)||Current().end>e.time||e.partnerUntil>e.time
@@ -177,6 +178,7 @@ public partial class Cat {
  void Beat(){
    CampCheck();ReadForest();
    if(counts%2==0)PollMail();
+   if(ChatVisible&&counts%2==0)PollChat();
    if(!forestTest&&counts%3==0)PollPeek();
   bool planting=a.mode=="focus";
   var prev=e.slot;string oldscope=e.Scope;

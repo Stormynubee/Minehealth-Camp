@@ -1,5 +1,12 @@
 # Camp release history
 
+## Boss Trail 3.7.24 | A private chat with your partner
+
+- The secret chat window now talks to your partner through your encrypted room. Send text, color emojis from the full-window board, images and a gentle meow. A private code opens it and `'` hides it instantly.
+- Miso’s Command Code study chat is back in the **Chat** tab and right-click menu. Its chat recovery buttons and image support are unchanged.
+- The shared room shows the same chat text and images alongside emotes and Morse notes. Room payloads trim the oldest messages when large images arrive.
+- Both Windows apps update through their existing feeds. Android stays on 3.7.19; web build 12 adds the partner chat to Camp.
+
 ## Boss Trail 3.7.23 | Chat focus and a clearer meow moon
 
 - The private chat takes keyboard focus as soon as it opens, so typing continues in the message box without clicking.

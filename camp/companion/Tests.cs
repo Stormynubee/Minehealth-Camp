@@ -32,16 +32,16 @@ public partial class Cat {
 
   var c=new Cat(true);
   var user=new Message("user","I’m stuck. One hint, please.");
-  c.shown.Add(user);
+  c.aiShown.Add(user);
   var offline=new Answer{Error=Agent.Transport(WebExceptionStatus.ConnectionClosed)};
-  c.CompleteChat(user,offline,"Try the first step.",false);
-  var chat=c.BuildChatRoot();c.RebuildChat(false);Draw(chat,800,850,"offline");
-  Require(c.retryQuestion==user.content&&c.history.Count==0,"keep retry local");
-  c.question.Text="Keep this draft";
-  c.CompleteChat(user,offline,"Still offline.",true);
-  Require(c.shown.Count==3&&c.history.Count==0&&c.draft=="Keep this draft","failed retry");
-  c.CompleteChat(user,new Answer{Text="Hint"},"",true);
-  Require(c.retryQuestion==""&&c.shown.Count==2&&c.history.Count==2&&c.history.Last().content=="Hint"&&c.shown.First()==user,"recovered once");
+  c.AiCompleteChat(user,offline,"Try the first step.",false);
+  var chat=c.Page(1);Draw(chat,432,708,"offline");
+  Require(c.aiRetryQuestion==user.content&&c.aiHistory.Count==0,"keep retry local");
+  c.aiQuestion.Text="Keep this draft";
+  c.AiCompleteChat(user,offline,"Still offline.",true);
+  Require(c.aiShown.Count==3&&c.aiHistory.Count==0&&c.aiDraft=="Keep this draft","failed retry");
+  c.AiCompleteChat(user,new Answer{Text="Hint"},"",true);
+  Require(c.aiRetryQuestion==""&&c.aiShown.Count==2&&c.aiHistory.Count==2&&c.aiHistory.Last().content=="Hint"&&c.aiShown.First()==user,"recovered once");
 
   var pick=new SecretMatcher();
   foreach(char ch in "xxsun90789")pick.Feed(ch);
@@ -58,13 +58,17 @@ public partial class Cat {
    Require(wav.Length>40000&&wav[0]=='R'&&wav[1]=='I'&&wav[8]=='W'&&wav[9]=='A',"meow sound");
   }
   Draw(MoonForTest(),66,54,"moon");
-  var withImage=new List<Message>{new Message("user","Look at this 🌙","data:image/png;base64,"+Convert.ToBase64String(Store.Bytes("room")))};
-  c.shown.Add(withImage[0]);
-  c.shown.Add(new Message("assistant","Cozy 🌙 with 🐱 and 🍓 ✨"));
-  c.shown.Add(new Message("user","🐱🐾🌙✨"));
-  var view=c.BuildChatRoot();c.RebuildChat(false);Draw(view,800,850,"chat-image");
-  c.emojiCategory="Cats";c.emojiSheet.Visibility=Visibility.Visible;Draw(view,800,850,"chat-emoji");
-  Require(withImage[0].image.StartsWith("data:image/png"),"image message");
+  var parsedChat=Store.Json().Deserialize<Mailbox>("{\"paired\":true,\"online\":true,\"room\":\"fixture\",\"latest\":\"x\",\"chats\":[{\"id\":\"x\",\"mine\":false,\"text\":\"Hi 🌙\",\"image\":\"\",\"time\":1234,\"pending\":false}]}");
+  Require(parsedChat.chats!=null&&parsedChat.chats.Length==1&&parsedChat.chats[0].text=="Hi 🌙"&&!parsedChat.chats[0].mine,"chat json");
+  var pchat=new Cat(true);
+  pchat.chatPaired=true;pchat.chatOnline=true;pchat.chatRoom="fixture";
+  pchat.chats.Add(new ChatLine{id="a",mine=true,text="Hello partner 📚",time=Engine.Now()-60000});
+  pchat.chats.Add(new ChatLine{id="b",mine=false,text="Cozy 🌙 with 🐱 and 🍓 ✨",time=Engine.Now()-50000});
+  pchat.chats.Add(new ChatLine{id="c",mine=false,text="🐱🐾🌙✨",time=Engine.Now()-40000});
+  pchat.chats.Add(new ChatLine{id="d",mine=true,text="Look at this 🌙",image="data:image/png;base64,"+Convert.ToBase64String(Store.Bytes("room")),time=Engine.Now()-30000});
+  var view=pchat.BuildChatRoot();pchat.RebuildChat(false);Draw(view,800,850,"chat");
+  pchat.emojiCategory="Cats";pchat.emojiSheet.Visibility=Visibility.Visible;Draw(view,800,850,"chat-emoji");
+  Require(pchat.chats[3].image.StartsWith("data:image/png"),"image message");
  }
  static void CheckStride(){
   // A planted paw offsets the same distance that the body travels.
@@ -188,10 +192,10 @@ public partial class Cat {
   var c=new Cat(true);
   var menu=c.PetMenu(false);
   var commands=menu.Items.OfType<MenuItem>().ToList();
-  Require(commands.Count==15&&commands.All(m=>System.Windows.Automation.AutomationProperties.GetName(m)!=""),"pet menu commands");
+  Require(commands.Count==16&&commands.All(m=>System.Windows.Automation.AutomationProperties.GetName(m)!=""),"pet menu commands");
   menu.Measure(new Size(800,600));
   Draw(menu,(int)Math.Ceiling(menu.DesiredSize.Width),(int)Math.Ceiling(menu.DesiredSize.Height),"pet-menu");
-  Require(commands.All(m=>m.ActualWidth>0)&&commands.Last().TranslatePoint(new Point(),menu).Y>240,"pet menu layout");
+  Require(commands.All(m=>m.ActualWidth>0)&&commands.Last().TranslatePoint(new Point(),menu).Y>300,"pet menu layout");
   c.a.name=new string('W',18);c.a.buddy=true;c.hasLetter=true;
   var pip=c.PetMenu(true);pip.MaxHeight=290;
   pip.Measure(new Size(800,600));
@@ -321,8 +325,8 @@ public partial class Cat {
     pet.ResetPartner();Require(pet.thread==null&&pet.compose==null&&pet.roomHandle=="","folded");
     File.AppendAllText("qa/result.txt","\nPassed per-user pipe, all 16 emotes, meow cooldown, secret code, Morse UI, conceal, offline, focus and transport checks.");
     cat=new Cat(true);
-    foreach(int p in new[]{0,5,2,3,4}){
-      var v=cat.Page(p);Draw(v,432,708,"page"+p);cat.Refresh();Draw(v,432,708,"page"+p);
+    for(int i=0;i<5;i++){
+      var v=cat.Page(i);Draw(v,432,708,"page"+i);cat.Refresh();Draw(v,432,708,"page"+i);
     }
     var layout=new Grid{Background=C("#F3DABD")};
     var ui=cat.Page(0);ui.SetValue(FrameworkElement.WidthProperty,432d);ui.SetValue(FrameworkElement.HeightProperty,708d);ui.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Left);ui.SetValue(FrameworkElement.MarginProperty,new Thickness(10,0,0,0));layout.Children.Add(ui);

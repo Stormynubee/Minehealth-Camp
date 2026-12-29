@@ -60,6 +60,10 @@
 .outgoing .noteText{background:#1a3740;border-color:#345960;color:#b0f6e2}
 .noteText.plain{font:600 16px/1.5 'Segoe UI',sans-serif;letter-spacing:0;color:white}
 .noteText small{font-size:11px;letter-spacing:0;margin-top:3px;font-weight:500}
+.chatBubble{margin-top:5px;max-width:min(100%,320px);display:flex;flex-direction:column;gap:6px;background:#352841;border:1px solid #604566;border-radius:10px;padding:8px 10px;color:#ffe6f1}
+.outgoing .chatBubble{background:#1a3740;border-color:#345960;color:#d7fff5}
+.chatText{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:600 14px/1.45 'Segoe UI',sans-serif}
+.chatImage{display:block;max-width:100%;max-height:260px;border-radius:7px;border:1px solid #6e5077}
 .quietLetters{margin:auto;text-align:center;padding:24px;color:var(--ink-muted)}.quietLetters .item{margin:0 auto 13px}.quietLetters b{font:700 23px Consolas;color:#ffd4e6}
 .letters form{margin-top:auto}.liveCode{margin:11px 0;max-height:104px;overflow:auto;font-size:16px}
 .footnote{margin-top:9px}.footnote small{font-weight:400}
