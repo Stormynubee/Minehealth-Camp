@@ -110,6 +110,25 @@ public partial class Cat {
   meowBtn.Content=ready?"Send meow":"Meow "+Engine.Stamp(left);
   if(meowNote!=null)meowNote.Text=ready?"A gentle meow · rests 10 minutes":"Resting · "+Engine.Stamp(left)+" left";
  }
+ void QuickFeedback(string text){
+  if(panel!=null&&panel.IsVisible)Tell(text);
+  else Say(text);
+ }
+ async void QuickMeow(){
+  if(posting)return;
+  if(MeowLeft()>0){QuickFeedback("Meow rests for "+Engine.Stamp(MeowLeft()));return;}
+  posting=true;UpdatePost();
+  try{
+   var box=await MailCall("status");
+   if(!box.paired||String.IsNullOrEmpty(box.room)){QuickFeedback(box.error!=""?box.error:"Set up Room in Minehealth first.");return;}
+   if(box.meowAt>a.meowAt){a.meowAt=box.meowAt;Save();}
+   if(MeowLeft()>0){QuickFeedback("Meow rests for "+Engine.Stamp(MeowLeft()));return;}
+   var result=await MailCall("chime","","",box.room);
+   if(result.meowAt>a.meowAt){a.meowAt=result.meowAt;Save();}
+   if(result.accepted){Play(4);QuickFeedback(result.online?"Meow sent.":"Meow queued for reconnect.");}
+   else QuickFeedback(result.error!=""?result.error:"Couldn’t send a meow.");
+  }finally{posting=false;UpdatePost();UpdateChatMeow();}
+ }
  async void SendMeow(){
   if(!PartnerVisible||posting||!canPost||MeowLeft()>0)return;
   int gen=mailPage;
@@ -122,7 +141,7 @@ public partial class Cat {
    long at=Math.Max(Engine.Now(),result.meowAt);
    a.meowAt=at;Save();
    Play(4);PlayMeowSound("sent-"+at);
-   Tell(result.online?"Meow sent to your partner.":"Meow queued for reconnect.");
+   Tell(result.online?"Meow sent.":"Meow queued for reconnect.");
   }else Tell(result.error!=""?result.error:"Check the room before sending.");
   UpdatePost();PollMail();
  }
@@ -173,9 +192,9 @@ public partial class Cat {
   string request=Store.Json().Serialize(new{op=op,room=room,value=value,image=image,coat=a.coat,replyTo=replyTo});
   await channel.WaitAsync();
   try{
-   string reply=await Task.Run(()=>PartnerPipe.Call(PartnerPipe.Name,request));
+   string reply=await RoomRequest(request);
    return Store.Json().Deserialize<Mailbox>(reply)??new Mailbox{error="Check your Minehealth version."};
-  }catch{return new Mailbox{error="Open Minehealth and enter camp. It can stay in the tray."};}
+  }catch{return new Mailbox{error="Reconnecting to Room… Check Minehealth if this continues."};}
   finally{channel.Release();}
  }
  void SetMailbox(Mailbox box){

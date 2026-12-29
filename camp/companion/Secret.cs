@@ -55,6 +55,7 @@ sealed class SecretHook : IDisposable {
  SecretMatcher matcher;
  uint previous;
  bool opening;
+ public Func<bool> Minimized=()=>false;
  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
  IntPtr foreground;
  public void SetCode(string value){matcher=new SecretMatcher(value);}
@@ -95,7 +96,7 @@ sealed class SecretHook : IDisposable {
  }
  internal bool HandleKey(int vk,uint time,IntPtr current,bool modified){
   bool down=visible()||opening;
-  if(vk==VK_OEM_7&&down){
+  if(vk==VK_OEM_7&&(down||Minimized())){
    matcher.Reset();opening=false;
    dispatcher.BeginInvoke(DispatcherPriority.Send,close);
    return true;

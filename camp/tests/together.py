@@ -22,8 +22,9 @@ with sync_playwright() as pl:
   def serve(route):
    req=route.request
    if req.url.startswith(url):
-    if req.url==url+'app.js':
-     js=(folder/'app.js').read_text(encoding='utf8')
+    if req.url==url+'worker.html':return route.fulfill(content_type='text/html',body='<meta charset="utf-8"><script src="roomWorker.js"></script>')
+    if req.url in (url+'app.js',url+'roomWorker.js'):
+     js=(folder/req.url.split('/')[-1]).read_text(encoding='utf8')
      empty='{"url":"","publishableKey":"","guestOnly":false}'
      assert empty in js, 'Build with the default empty Together settings'
      # This test only contacts its in-memory route, even if it fails midway.
@@ -99,6 +100,7 @@ with sync_playwright() as pl:
    return reply(**{**db,'body':db['body'] if op in ('read','join') and r.get('expected')!=db['rev'] else None})
   p.route('https://**/*',serve)
   if not phone:p.add_init_script("""window.chrome=window.chrome||{};window.signals=[];window.guards=[];window.notices=[];window.petFrames=[];window.chrome.webview={addEventListener(){},postMessage(m){
+    if(m.cmd==='room-ready')window.workerStatus=m.error;
     if(m.cmd==='pet-reply')window.mail=JSON.parse(m.reply);
     if(m.cmd==='duo-key')window.campEvent({type:'duo-key',value:'%s'});
     if(m.cmd==='forest-frame')petFrames.push(JSON.parse(m.model));if(m.cmd==='forest-react')notices.push(m);if(m.cmd==='guard')guards.push(m);if(m.cmd==='leaf')notices.push(m);if(m.cmd==='duo-signal')signals.push(m);
@@ -139,6 +141,10 @@ with sync_playwright() as pl:
   }""",dict(op=op,room=room,value=value,coat=coat,image=image,replyTo=replyTo))
  a=page()
  assert not pet(a,'status')['paired']
+ a.evaluate("campEvent({type:'native-status',status:{target:2,current:1,phase:'ready'}})")
+ a.locator(".settings .updateMark").wait_for()
+ a.evaluate("campEvent({type:'native-status',status:{current:2,phase:'current'}})")
+ a.locator(".settings .updateMark").wait_for(state="detached")
  a.get_by_placeholder('Add one clear task').fill('Private physics notes')
  click(a,'Add quest')
  a.get_by_label('Complete Private physics notes').wait_for()
@@ -157,7 +163,7 @@ with sync_playwright() as pl:
  a.goto(url+'#Miso')
  click(a,'More emotes')
  picker=a.locator('dialog.stampBook[open]')
- picker.get_by_text('Open Together').wait_for()
+ picker.get_by_text('Open Room').wait_for()
  assert picker.locator('.stampChoices button').count()==17
  for width in [320,390,768,1280]:
   a.set_viewport_size({'width':width,'height':750})
@@ -168,7 +174,7 @@ with sync_playwright() as pl:
    click(a,'Boop')
    picker.screenshot(path='../Emotes-preview.png')
  a.set_viewport_size({'width':1920,'height':1056})
- click(a,'Open Together')
+ click(a,'Open Room')
  wait(a,"typeof window.chrome.webview.postMessage==='function'")
  click(a,'Create invite')
  code=a.locator('.invite').inner_text()
@@ -200,33 +206,24 @@ with sync_playwright() as pl:
  assert a.get_by_label('Check Physics worksheet').get_attribute('aria-pressed')=='true'
  assert 'Private physics notes' not in b.evaluate('JSON.stringify(localStorage)')
  b.locator('.brand').click()
- a.get_by_label('Message',exact=True).fill('hi')
- assert a.locator('.liveCode').inner_text()=='.... ..'
- click(a,'Send Morse note')
- flush(a)
- sync(b)
- wait(b,"signals.at(-1).signal.length===32 && document.documentElement.dataset.letter==='yes'")
+ a.get_by_label('Personal notes').fill('Local only 🌙')
+ a.reload()
+ assert a.get_by_label('Personal notes').input_value()=='Local only 🌙'
+ assert 'Local only' not in a.evaluate("localStorage.getItem('camp.together.1')")
  b.bring_to_front()
  b.locator('.duoLink').click()
- wait(b,"!signals.at(-1).signal")
- b.locator('.noteText').first.click()
- assert b.locator('.noteText span').first.inner_text()=='HI'
- b.get_by_label('Message',exact=True).fill('Ready? \U0001f49b')
- click(b,'Send Morse note')
- flush(b)
+ assert not b.get_by_label('Personal notes').input_value()
+ assert 'Morse' not in a.locator('body').inner_text()
  a.bring_to_front()
- sync(a)
- a.locator('.incoming .noteText').click()
- assert a.locator('.incoming .noteText span').inner_text()=='READY? \U0001f49b'
  a.screenshot(path='../OurCamp34.png')
  for w in [320,390,768,876,1100,1920]:
   a.set_viewport_size({'width':w,'height':1056})
   assert a.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),('room',w)
- print('Merged tasks, encrypted wire, Morse, Unicode, unread pet signals passed',flush=True)
+ print('Merged tasks and device-only scratchpad passed',flush=True)
  def emote(page,label):
   click(page,'Emotes')
   click(page,label)
-  click(page,'Send to partner')
+  click(page,'Send to room')
  a.bring_to_front()
  a.evaluate("campEvent({type:'emotes'})")
  a.locator('dialog.stampBook[open]').wait_for()
@@ -246,7 +243,7 @@ with sync_playwright() as pl:
  click(b,'Replay Zoomies')
  b.locator('.incoming .stampMessage .textbtn').first.click()
  click(b,'Solid work')
- click(b,'Send to partner')
+ click(b,'Send to room')
  flush(b)
  a.bring_to_front()
  sync(a)
@@ -343,6 +340,27 @@ with sync_playwright() as pl:
  print('PASS private incoming IDs for photos and replies, independent of own sends, notes and meows',flush=True)
  assert response['text']=='reply 🐈' and response['replyTo']==cl['chats'][0]['id']
  assert pet(b,'notes',rb)['notes']==before
+ # Reactions can be changed independently. Private notices don't count as unread messages.
+ target=response['id']
+ assert pet(a,'reaction',ra,'bad',replyTo=target).get('error')
+ assert pet(a,'reaction',ra,'😭',replyTo=target)['accepted']
+ assert pet(a,'opened',ra)['accepted']
+ flush(a)
+ sync(b)
+ wait(b,"JSON.parse(localStorage.getItem('camp.together.1')).data.opened?.host")
+ lines=pet(b,'thread')['chats']
+ assert lines[-1]['system'] and lines[-2]['otherReaction']=='😭'
+ assert pet(b,'peek')['incomingId']==peek['incomingId']
+ assert pet(b,'reaction',rb,'✨',replyTo=target)['accepted']
+ flush(b)
+ sync(a)
+ wait(a,"JSON.parse(localStorage.getItem('camp.together.1')).data.thread.at(-1).guestReaction==='✨'")
+ assert pet(a,'reaction',ra,'😭',replyTo=target)['accepted']
+ assert pet(a,'thread')['chats'][-1]['otherReaction']=='✨' and not pet(a,'thread')['chats'][-1]['mineReaction']
+ flush(a)
+ assert pet(b,'notes',rb)['notes']==before
+ sync(b)
+ wait(b,"JSON.parse(localStorage.getItem('camp.together.1')).data.thread.at(-1).hostReaction===''")
  # Simulate a 3.7.24 cache plus a queued message on an offline, linked PC.
  old=page(True)
  offline.add(old)
@@ -358,7 +376,7 @@ with sync_playwright() as pl:
  handle=pet(old,'status')['room']
  assert pet(old,'notes',handle)['notes']==before and not pet(old,'reveal',handle,legacy['id']).get('plain')
  assert 'Older text' not in old.locator('body').inner_text() and 'Queued legacy' not in old.locator('body').inner_text()
- assert len(pet(old,'thread')['chats'])==5
+ assert len(pet(old,'thread')['chats'])==6
  assert pet(old,'peek')['incomingId']==peek['incomingId']
  offline.clear()
  sync(old)
@@ -429,7 +447,7 @@ with sync_playwright() as pl:
  assert not b.locator('.stampArrival').count() and not b.get_by_label('Replay Disco').count()
  assert pet(b,'notes',rb)['quiet'] and 'notes' not in pet(b,'notes',rb)
  assert not pet(b,'write',rb,'quiet').get('accepted')
- def pet(p,cmd):
+ def forest_action(p,cmd):
   p.evaluate("cmd=>campEvent({type:'forest-command',action:{cmd,session:petFrames.at(-1).session}})",cmd)
  wait(a,"petFrames.at(-1).joint&&petFrames.at(-1).phase==='focus'")
  wait(b,"petFrames.at(-1).joint&&petFrames.at(-1).phase==='focus'")
@@ -437,10 +455,10 @@ with sync_playwright() as pl:
  a.evaluate("campEvent({type:'forest-command',action:{cmd:'watch',session:'wrong'}})")
  a.wait_for_timeout(100)
  assert not a.evaluate("petFrames.at(-1).watch")
- pet(a,'share')
+ forest_action(a,'share')
  a.wait_for_timeout(100)
  assert not a.evaluate("petFrames.at(-1).share")
- pet(a,'watch')
+ forest_action(a,'watch')
  wait(a,"Number(guards.at(-1).until)>Date.now()")
  assert b.evaluate("signals.at(-1).until")== '0'
  def drift():
@@ -449,7 +467,7 @@ with sync_playwright() as pl:
  a.locator('.forestToast').wait_for()
  a.wait_for_timeout(300)
  assert not a.evaluate("JSON.parse(localStorage.getItem('camp.together.1')).data.focus.hostPulse")
- pet(a,'share')
+ forest_action(a,'share')
  wait(a,'petFrames.at(-1).share')
  a.wait_for_timeout(250)
  drift()
@@ -459,14 +477,14 @@ with sync_playwright() as pl:
  b.wait_for_timeout(800)
  b.screenshot(path='../leaf34.png')
  wait(b,'notices.length>0')
- pet(b,'leaf')
+ forest_action(b,'leaf')
  flush(b)
  sync(a)
  a.get_by_text('A leaf for you',exact=True).wait_for()
  wait(a,'notices.length>0')
- pet(a,'private')
+ forest_action(a,'private')
  wait(a,'!petFrames.at(-1).share&&petFrames.at(-1).watch')
- pet(a,'off')
+ forest_action(a,'off')
  wait(a,'!petFrames.at(-1).watch')
  print("PASS Miso, consent, stale command ignored, minimal fields, partner drift, return leaf, revoke",flush=True)
  click(b,'End session')
@@ -474,6 +492,24 @@ with sync_playwright() as pl:
  sync(a)
  wait(a,"!petFrames.at(-1).joint&&guards.at(-1).until===0")
  b.get_by_label('Replay Disco').wait_for()
+ # Standalone transport, using the original same-origin storage after Camp exits.
+ a.goto(url+'worker.html')
+ wait(a,"window.workerStatus===''")
+ standalone=pet(a,'status')['room']
+ assert standalone and pet(a,'thread-send',standalone,'Standalone test')['accepted']
+ flush(a)
+ sync(b)
+ wait(b,"JSON.parse(localStorage.getItem('camp.together.1')).data.thread.length===6")
+ assert pet(b,'thread')['chats'][-1]['text']=='Standalone test'
+ assert pet(b,'opened',rb)['accepted']
+ flush(b)
+ sync(a)
+ wait(a,"JSON.parse(localStorage.getItem('camp.together.1')).data.opened.guest")
+ assert pet(a,'thread')['chats'][-1]['system']
+ a.goto(url+'#Together')
+ a.locator('.sharedList').wait_for()
+ assert pet(a,'thread')['chats'][-2]['text']=='Standalone test'
+ print('PASS standalone room, notices, reactions and return to Camp',flush=True)
  click(a,'Disconnect')
  a.get_by_text('Create invite').first.wait_for()
  sync(b)
@@ -561,5 +597,19 @@ with sync_playwright() as pl:
  sync(host)
  host.get_by_text('Create invite',exact=True).wait_for()
  assert not db['body'] and not errors,errors
+ # A saved sign-in must block background access until explicitly enabled from Camp.
+ for allowed in [False,True]:
+  b.evaluate('''allowed=>new Promise(resolve=>{
+   const open=indexedDB.open('minehealth.camp')
+   open.onsuccess=()=>{
+    const tx=open.result.transaction('records','readwrite'),store=tx.objectStore('records')
+    store.put({v:{salt:'fixture'}},'local/signin')
+    store.put({v:allowed},'local/misoAfterExit')
+    tx.oncomplete=resolve
+   }
+  })''',allowed)
+  b.goto(url+'worker.html')
+  wait(b,"typeof window.workerStatus==='string'")
+  assert (b.evaluate('workerStatus')=='')==allowed
  print('PASS Android host setup, replay denial, restart, cancellation, new invite, PC sync and disconnect')
  br.close()

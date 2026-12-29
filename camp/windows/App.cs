@@ -45,7 +45,12 @@ static class Boot {
  return Assembly.LoadFrom(Path.Combine(Dir,a.Name+".dll"));};
  if(LoadLibrary(Path.Combine(Dir,"WebView2Loader.dll"))==IntPtr.Zero)throw new Exception("WebView2 loader unavailable.");
  SetProcessDPIAware();Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
- Run();return Environment.ExitCode;
+ // Miso relinquishes the shared profile when it sees the Camp mutex.
+ using(var owner=new Mutex(false,Test?null:@"Local\MinehealthRoomOwner")){
+  try{if(!owner.WaitOne(15000))throw new IOException("Miso is still syncing. Restart Miso and try again.");}
+  catch(AbandonedMutexException){}
+  try{Run();return Environment.ExitCode;}finally{owner.ReleaseMutex();}
+ }
  }catch(Exception e){Fail(e);return 1;}
  }}
  public static void Fail(Exception e){if(Test)File.WriteAllText("check-error.txt",e.ToString());else MessageBox.Show("Minehealth could not start. Check Microsoft Edge WebView2 Runtime and local storage.\n"+e.Message,"Minehealth");}
@@ -92,7 +97,7 @@ class Camp:Form {
   if(r.cmd=="emotes"){Bring();Emit(new{type="emotes"});return;}
  if(r.cmd=="together"){Bring();Emit(new{type="together"});return;}
   if(r.cmd=="watch"||r.cmd=="share"){
-   Bring();var question=r.cmd=="watch"?"Let Miso check selected apps and visible YouTube titles on this PC during this session?":"Notify your partner if you get distracted this session? Only the distraction signal is shared.";
+   Bring();var question=r.cmd=="watch"?"Let Miso check selected apps and visible YouTube titles on this PC during this session?":"Notify your teammate if you get distracted this session? Only the distraction signal is shared.";
    if(MessageBox.Show(this,question,"Miso forest",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
   }
   Emit(new{type="forest-command",action=r});
@@ -107,6 +112,19 @@ class Camp:Form {
  // locally, then resize outside the synchronous accelerator callback.
  bool f11Down;
  void ScreenKeyDown(object sender,KeyEventArgs e){
+  if(e.Control&&!e.Alt){
+   bool plus=e.KeyCode==Keys.Oemplus||e.KeyCode==Keys.Add;
+   bool minus=e.KeyCode==Keys.OemMinus||e.KeyCode==Keys.Subtract;
+   if(plus||minus||e.KeyCode==Keys.D0||e.KeyCode==Keys.NumPad0){
+    e.Handled=true;
+    BeginInvoke(new Action(()=>{
+     if(IsDisposed||view.CoreWebView2==null)return;
+     double next=plus?view.ZoomFactor+.1:minus?view.ZoomFactor-.1:1;
+     view.ZoomFactor=Math.Max(.7,Math.Min(1.8,Math.Round(next,1)));
+    }));
+    return;
+   }
+  }
   if(e.KeyData!=Keys.F11)return;
   e.Handled=true;
   if(f11Down)return;
@@ -195,6 +213,10 @@ class Camp:Form {
  w.Navigate("https://camp.minehealth.invalid/index.html");
  if(!Boot.Test){PartnerPipe.Start(Mail);timer.Start();}
  if(Boot.Test){await Task.Delay(3800);
+ ScreenKeyDown(view,new KeyEventArgs(Keys.Control|Keys.Oemplus));await Task.Delay(120);
+ if(Math.Abs(view.ZoomFactor-1.1)>.01)throw new Exception("Zoom in failed");
+ ScreenKeyDown(view,new KeyEventArgs(Keys.Control|Keys.Subtract));await Task.Delay(120);
+ if(Math.Abs(view.ZoomFactor-1)>.01)throw new Exception("Zoom out failed");
  if(Environment.GetCommandLineArgs().Contains("--check-full")){
   var f11=new KeyEventArgs(Keys.F11);
   ScreenKeyDown(view,f11);
@@ -329,8 +351,8 @@ string text=await w.ExecuteScriptAsync("document.body.innerText");File.WriteAllT
  case "forest-react":if(!Boot.Test)Bus.Notify("reaction");break;
  case "leaf":
  if(!Boot.Test&&Bus.Notify(Convert.ToBoolean(m["cheer"])?"leaf":"drift"))break;
- if(Convert.ToBoolean(m["cheer"]))Bloom("A leaf from your partner","You’ve got this. Keep growing together.");
- else Bloom("A little encouragement?","Your partner lost focus. Click to send a leaf.");
+ if(Convert.ToBoolean(m["cheer"]))Bloom("A leaf from your teammate","You’ve got this. Keep growing together.");
+ else Bloom("A little encouragement?","Your teammate lost focus. Click to send a leaf.");
  break;
  case "bank-generate":Draft(m);break;
  case "board-open":Bring();SetFull(true);break;

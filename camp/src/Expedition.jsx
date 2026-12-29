@@ -13,7 +13,7 @@ const links=[
  ['Profile','Profile and goals','Login and Command Code sharing','star'],
  ['Focus','Focus timer','25 / 45 / 60 / 90 min','focus'],
  ['Focus/schedule','Study schedule','Timetable, KEEP and + blocks','book'],
- ['Together','Study room','Morse notes and shared quests','lotus'],
+ ['Together','Study room','Personal notes and study tasks','lotus'],
  ['Alarms','Alarms','Daily reminders and water breaks','clock'],
  ['Miso',"Miso’s den",'Travel and coats','heart'],
  ['Health','Health','Habits and check-ins','sprout'],

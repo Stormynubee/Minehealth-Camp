@@ -65,7 +65,7 @@ public partial class Cat {
   bool demo=previewEnd>e.time;
   if(subtitle!=null&&v.watch&&v.phase=="focus"){
    bool paused=v.end<=e.time||(!Following&&a.snooze>e.time);
-   subtitle.Text=(paused?"Forest checks paused":v.share?"Partner alerts on":"Forest reminders on")+"  \u00b7  "+e.ist.ToString("HH:mm")+" IST";
+   subtitle.Text=(paused?"Forest checks paused":v.share?"Team alerts on":"Forest reminders on")+"  \u00b7  "+e.ist.ToString("HH:mm")+" IST";
   }
   if(forestClock!=null){
    forestClock.Text=Engine.Stamp(v.phase=="idle"?a.forestMinutes*60000L:TimeLeft(v,e.time));
@@ -179,7 +179,7 @@ public partial class Cat {
     add(Row(new[]{25,45,60,90}.Select(m=>(UIElement)Btn(m+" min",()=>{a.forestMinutes=m;Update();},m==a.forestMinutes?Ink:Light,m==a.forestMinutes?White:Ink,32,12)).ToArray()));
     add(Gap(9));add(Btn("Plant "+Seeds[a.seed]+"   \u00b7   "+a.forestMinutes+" min",Plant,Mint,Ink,39));
   }else if(joint){
-    add(Row(Btn("Open Together",()=>RequestCamp("together"),Ink,White),Btn("Send a leaf",()=>{if(RequestCamp("leaf"))Play(4);},Mint)));
+    add(Row(Btn("Open Room",()=>RequestCamp("together"),Ink,White),Btn("Send a leaf",()=>{if(RequestCamp("leaf"))Play(4);},Mint)));
     if(v.phase=="rest")((Grid)p.Children[p.Children.Count-1]).Children[1].IsEnabled=false;
   }else add(Row(Btn(v.end==0?"Resume":"Pause",PauseForest,Ink,White),Btn(v.phase=="rest"?"Finish break":"End round",StopForest,Light)));
   add(Gap(8));
@@ -188,14 +188,14 @@ public partial class Cat {
       add(Btn(v.watch?"Stop forest reminders":"Enable forest reminders",()=>GuardSwitch(!v.watch),v.watch?Blush:Mint,Ink,34,13));
       if(v.watch&&joint){
        add(Gap(6));
-       add(Btn(v.share?"Stop partner alerts":"Notify my partner this session",()=>RequestCamp(v.share?"private":"share"),v.share?Blush:Light,Ink,34,13));
+       add(Btn(v.share?"Stop team alerts":"Notify my teammate this session",()=>RequestCamp(v.share?"private":"share"),v.share?Blush:Light,Ink,34,13));
       }
       add(Gap(5));add(T(v.watch&&v.share?"A distraction signal is shared. No titles or app names.":"Local checks after 30 seconds in a selected app. Five minutes between nudges.",12,Muted));
     }else add(T("Paused. Forest reminders resume with this round.",13,Muted));
     add(Gap(8));
   }
   if(Linked&&!joint){
-   add(Btn(camp.invited?"Focus invite   \u00b7   Open Together":camp.paired?"Open Together":"Pair in Together",()=>RequestCamp("together"),Light,Teal,32,13));add(Gap(9));
+   add(Btn(camp.invited?"Focus invite   \u00b7   Open Room":camp.paired?"Open Room":"Pair in Room",()=>RequestCamp("together"),Light,Teal,32,13));add(Gap(9));
   }
   add(Pair(T("Tree collection",15,Ink,true),T((a.grown+(Linked?camp.total:0))+" grown",13,Teal,true)));
   var recent=new List<int>();
@@ -210,7 +210,7 @@ public partial class Cat {
     add(Gap(5));var r=Row(row.ToArray());r.Height=45;add(r);
   }
   add(Gap(8));
-  add(T(Linked?camp.total+" in Minehealth  \u00b7  "+a.grown+" on this PC":"Local trees stay in Miso. Open Minehealth 3.4 for synced timers and partner alerts.",12,Muted));
+  add(T(Linked?camp.total+" in Minehealth  \u00b7  "+a.grown+" on this PC":"Local trees stay in Miso. Open Minehealth 3.4 for synced timers and team alerts.",12,Muted));
   add(Gap(10));add(Row(Btn("Preview nudge",()=>Petal("demo"),Blush,Ink,34,13),Btn("Settings",()=>Open(3),Light,Ink,34,13)));
   add(Gap(7));add(Check("Show a tree by the floating cat",a.showTree,on=>{a.showTree=on;Save();Refresh();}));
   add(Check("Animate tree and nudge effects",a.forestMotion,on=>{a.forestMotion=on;Save();Refresh();}));

@@ -23,7 +23,8 @@ namespace Miso {
 public class ChatLine {
  public string id="",text="",image="",replyTo="";
  public long time;
- public bool mine,pending;
+ public bool mine,pending,system;
+ public string mineReaction="",otherReaction="";
 }
 public partial class Cat {
  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
@@ -35,7 +36,11 @@ public partial class Cat {
  string chatRoom="",partnerDraft="",pendingImage="",chatListKey="",chatError="";
  bool chatPaired,chatOnline,chatFetching,chatSending;
  int chatPending,chatSession;
- bool pickingImage;
+ bool pickingImage,notifyOpen,minimized;
+ double zoom=1;
+ FrameworkElement reactionBar;
+ Button maximize;
+ Canvas draftEmoji;
  TextBox search;
  Border searchRow,shortcutSheet,replyBar;
  TextBlock replyText;
@@ -189,14 +194,55 @@ public partial class Cat {
    Width=size,Height=size,Stretch=Stretch.Uniform};
  }
  static Window GlassChat(double w,double h,bool top){
-  return new Window{Width=w,Height=h,Title="Moonrise",AllowsTransparency=true,WindowStyle=WindowStyle.None,Background=Brushes.Transparent,ResizeMode=ResizeMode.NoResize,ShowInTaskbar=false,Topmost=top,FontFamily=new FontFamily("Segoe UI"),UseLayoutRounding=true,SnapsToDevicePixels=true,WindowStartupLocation=WindowStartupLocation.Manual};
+  return new Window{Width=w,Height=h,Title="Moonrise",AllowsTransparency=true,WindowStyle=WindowStyle.None,Background=Brushes.Transparent,ResizeMode=ResizeMode.CanResize,ShowInTaskbar=false,Topmost=top,FontFamily=new FontFamily("Segoe UI"),UseLayoutRounding=true,SnapsToDevicePixels=true,WindowStartupLocation=WindowStartupLocation.Manual};
  }
  bool ChatVisible{get{return chat!=null&&chat.IsVisible;}}
+ void MinimizeChat(){
+  // Minimize to the pet instead of exposing a conversation thumbnail on the taskbar.
+  minimized=true;chatSession++;chat.Hide();
+ }
+ void MaximizeChat(){
+  chat.WindowState=chat.WindowState==WindowState.Maximized?WindowState.Normal:WindowState.Maximized;
+ }
+ void ScaleChat(double value){
+  zoom=Math.Round(Fit(value,.7,1.8),1);
+  chatScroll.LayoutTransform=new ScaleTransform(zoom,zoom);
+  question.FontSize=14.5*zoom;
+  ChatTell("Zoom  "+Math.Round(zoom*100)+"%   ·   Ctrl+0 resets");
+ }
+ static void ResizeEdges(Grid frame,Window window){
+  if(window==null)return;
+  for(int n=1;n<=8;n++){
+   int edge=n;
+   bool left=n==1||n==4||n==7,right=n==2||n==5||n==8;
+   bool top=n>=3&&n<=5,bottom=n>=6;
+   var grip=new Border{Background=Brushes.Transparent,
+    HorizontalAlignment=left?HorizontalAlignment.Left:right?HorizontalAlignment.Right:HorizontalAlignment.Stretch,
+    VerticalAlignment=top?VerticalAlignment.Top:bottom?VerticalAlignment.Bottom:VerticalAlignment.Stretch,
+    Width=left||right?(top||bottom?20:13):Double.NaN,Height=top||bottom?(left||right?20:13):Double.NaN,
+    Cursor=n<3?Cursors.SizeWE:n==3||n==6?Cursors.SizeNS:n==4||n==8?Cursors.SizeNWSE:Cursors.SizeNESW};
+   grip.MouseLeftButtonDown+=delegate(object o,MouseButtonEventArgs ev){
+    if(window.WindowState!=WindowState.Normal)return;
+    ev.Handled=true;
+    PostMessage(new WindowInteropHelper(window).Handle,0x112,(IntPtr)(0xF000+edge),IntPtr.Zero);
+   };
+   frame.Children.Add(grip);
+  }
+ }
  void EnsureChat(){
   if(chat!=null)return;
   var wa=SystemParameters.WorkArea;
   double w=Math.Min(658,wa.Width-10), h=Math.Min(786,wa.Height-10);
   chat=GlassChat(w,h,true);
+  chat.MinWidth=Math.Min(w,438);chat.MinHeight=Math.Min(h,480);
+  chat.MaxWidth=wa.Width;chat.MaxHeight=wa.Height;
+  chat.StateChanged+=delegate{
+   if(maximize==null)return;
+   bool full=chat.WindowState==WindowState.Maximized;
+   maximize.Content=ChatIcon(full?"M6,5 V2 H16 V12 H13 M2,6 H12 V16 H2 Z":"M3,3 H15 V15 H3 Z",14,White);
+   maximize.ToolTip=full?"Restore":"Maximize";
+   System.Windows.Automation.AutomationProperties.SetName(maximize,(string)maximize.ToolTip);
+  };
   chat.Left=wa.Left+(wa.Width-w)/2;chat.Top=wa.Top+(wa.Height-h)/2;
   var scroll=ChatScrollBar();if(scroll!=null)chat.Resources.Add(typeof(ScrollBar),scroll);
   chat.SourceInitialized+=delegate{
@@ -218,6 +264,11 @@ public partial class Cat {
   chat.Closing+=delegate(object o,System.ComponentModel.CancelEventArgs ev){if(!exiting){ev.Cancel=true;HideChat();}};
   chat.PreviewKeyDown+=delegate(object o,KeyEventArgs ev){
    if(ev.Key==Key.Escape){ev.Handled=true;HideChat();return;}
+   if(Keyboard.Modifiers==ModifierKeys.Control||Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift)){
+    if(ev.Key==Key.OemPlus||ev.Key==Key.Add){ev.Handled=true;ScaleChat(zoom+.1);return;}
+    if(ev.Key==Key.OemMinus||ev.Key==Key.Subtract){ev.Handled=true;ScaleChat(zoom-.1);return;}
+    if(ev.Key==Key.D0||ev.Key==Key.NumPad0){ev.Handled=true;ScaleChat(1);return;}
+   }
    if(Keyboard.Modifiers!=ModifierKeys.Control)return;
    if(ev.Key==Key.F){ev.Handled=true;ToggleSearch();}
    if(ev.Key==Key.V&&question.IsKeyboardFocused){
@@ -252,7 +303,9 @@ public partial class Cat {
   EnsureChat();
   if(chat.IsVisible){FocusChatWindow();return;}
   if(chat.Content==null)chat.Content=BuildChatRoot();
-  chatError="Loading…";RebuildChat(true);
+  notifyOpen=true;
+  if(!minimized){chatError="Loading…";RebuildChat(true);}
+  minimized=false;
   chat.Show();chat.Topmost=true;
   SetStar(a.starId,false);
   FocusChatWindow();
@@ -266,12 +319,15 @@ public partial class Cat {
   pendingImage=partnerDraft="";emojiCategory="All";SetReply(null);
   if(question!=null){question.Clear();question.IsUndoEnabled=false;question.IsUndoEnabled=true;}
   if(search!=null){search.Clear();search.IsUndoEnabled=false;search.IsUndoEnabled=true;searchRow.Visibility=Visibility.Collapsed;}
+  reactionBar=null;
+  if(draftEmoji!=null)draftEmoji.Children.Clear();
   if(messages!=null)messages.Children.Clear();
   if(chatNotice!=null){chatNotice.Text="";chatNotice.Visibility=Visibility.Collapsed;}
   CloseShortcut();HideLightbox();HideEmojiSheet();UpdatePreview();
  }
  void HideChat(){
-  if(!ChatVisible)return;
+  if(!ChatVisible&&!minimized)return;
+  minimized=notifyOpen=false;
   chatSession++;
   if(pickingImage){
    var owner=new WindowInteropHelper(chat).Handle;
@@ -356,7 +412,7 @@ public partial class Cat {
  UIElement BuildChatRoot(){
   quickButtons.Clear();
   messages=new StackPanel{Margin=new Thickness(6,4,12,10)};
-  chatScroll=Scroll(messages);chatScroll.Margin=new Thickness(12,4,4,2);
+  chatScroll=Scroll(messages);chatScroll.LayoutTransform=new ScaleTransform(zoom,zoom);chatScroll.Margin=new Thickness(12,4,4,2);
   var header=new Border{Height=76,CornerRadius=new CornerRadius(18,18,0,0),ClipToBounds=true,Background=new ImageBrush(Art("sunset")){Stretch=Stretch.UniformToFill}};
   var shade=new Border{CornerRadius=header.CornerRadius,Background=new LinearGradientBrush(Color.FromArgb(246,57,37,60),Color.FromArgb(44,57,37,60),new Point(0,.5),new Point(1,.5))};
   header.Child=shade;
@@ -378,12 +434,20 @@ public partial class Cat {
   actions.Children.Add(HeaderButton("M12,12 L17,17 M13,7.5 A5.5,5.5 0 1 1 2,7.5 A5.5,5.5 0 1 1 13,7.5","Search (Ctrl+F)",ToggleSearch));
   actions.Children.Add(HeaderButton("M8,10 A4.5,4.5 0 1 1 10,8 L17,1 M13,5 L16,8 M15,3 L18,6","Change opening shortcut",ToggleShortcut));
   actions.Children.Add(HeaderButton(a.night?"M13,9 A4,4 0 1 1 5,9 A4,4 0 1 1 13,9 M9,0 V2 M9,16 V18 M0,9 H2 M16,9 H18 M2,2 L4,4 M14,14 L16,16 M2,16 L4,14 M14,4 L16,2":"M15,12 A7,7 0 0 1 6,2 A7,7 0 1 0 15,12",a.night?"Light mode":"Dark mode",ToggleNight));
+  actions.Children.Add(HeaderButton("M3,9 H15","Minimize to pet · use shortcut to restore",MinimizeChat));
+  maximize=HeaderButton("M3,3 H15 V15 H3 Z","Maximize",MaximizeChat);actions.Children.Add(maximize);
   actions.Children.Add(HeaderButton("M3,3 L15,15 M3,15 L15,3","Close (Esc)",HideChat));
   Grid.SetColumn(actions,2);headGrid.Children.Add(actions);
   shade.Child=headGrid;
+  header.SizeChanged+=delegate{
+   bool small=header.ActualWidth<508;
+   mark.Visibility=small?Visibility.Collapsed:Visibility.Visible;
+   nameRow.FontSize=small?16:21;
+   foreach(Button icon in actions.Children)icon.Width=small?30:35;
+  };
   header.MouseLeftButtonDown+=delegate(object sender,MouseButtonEventArgs ev){
    if(ev.ChangedButton==MouseButton.Left&&ev.ButtonState==MouseButtonState.Pressed&&!InsideControl(ev.OriginalSource)){
-    try{if(chat!=null)chat.DragMove();}catch{}
+    try{if(ev.ClickCount==2)MaximizeChat();else if(chat!=null)chat.DragMove();}catch{}
    }
   };
   var body=new Grid{ClipToBounds=true};
@@ -457,13 +521,31 @@ public partial class Cat {
   var textHost=new Grid{Margin=new Thickness(2,0,4,0)};
   chatHint=T("Write a message…",14,ChatDim);chatHint.Margin=new Thickness(8,0,0,0);chatHint.VerticalAlignment=VerticalAlignment.Center;chatHint.IsHitTestVisible=false;
   question=new TextBox{Text=partnerDraft,AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,MinLines=1,MaxLines=4,MaxHeight=98,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=C(ChatInk),FontSize=14.5,Padding=new Thickness(7,8,7,8),VerticalContentAlignment=VerticalAlignment.Center,CaretBrush=C(ChatInk)};
+  question.FontSize=14.5*zoom;question.MaxLength=2000;
   question.ToolTip="Enter sends • Shift + Enter adds a line";
   System.Windows.Automation.AutomationProperties.SetName(question,"Message");
   question.TextChanged+=delegate{partnerDraft=question.Text;if(chatHint!=null)chatHint.Visibility=question.Text.Length==0?Visibility.Visible:Visibility.Collapsed;UpdateChatControls();};
   question.GotFocus+=delegate{if(inputBorder!=null){inputBorder.BorderBrush=C(ChatAccent);inputBorder.BorderThickness=new Thickness(1.6);}};
   question.LostFocus+=delegate{if(inputBorder!=null){inputBorder.BorderBrush=C(ChatEdge);inputBorder.BorderThickness=new Thickness(1.4);}};
   question.PreviewKeyDown+=delegate(object obj,KeyEventArgs ev){if(ev.Key==Key.Enter&&Keyboard.Modifiers==ModifierKeys.None){ev.Handled=true;SendPartner();}};
-  textHost.Children.Add(question);textHost.Children.Add(chatHint);
+  textHost.Children.Add(question);
+  draftEmoji=new Canvas{IsHitTestVisible=false,ClipToBounds=true};
+  textHost.Children.Add(draftEmoji);textHost.Children.Add(chatHint);
+  var editor=question;
+  bool pendingPaint=false;
+  Action paint=delegate{
+   if(pendingPaint||editor!=question)return;
+   pendingPaint=true;
+   editor.Dispatcher.BeginInvoke(DispatcherPriority.Loaded,new Action(delegate{
+    pendingPaint=false;
+    if(editor==question)PaintDraftEmoji();
+   }));
+  };
+  editor.TextChanged+=delegate{paint();};
+  editor.SizeChanged+=delegate{paint();};
+  editor.SelectionChanged+=delegate{paint();};
+  editor.AddHandler(ScrollViewer.ScrollChangedEvent,new ScrollChangedEventHandler(delegate{paint();}));
+  paint();
   Grid.SetColumn(textHost,2);inputGrid.Children.Add(textHost);
   var sendContent=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
   var arrow=ChatIcon("M2,9 H14.5 M9.5,4 L14.5,9 L9.5,14",15,ChatAction,1.7);arrow.Margin=new Thickness(0,0,6,0);
@@ -480,7 +562,32 @@ public partial class Cat {
   Grid.SetRow(body,1);root.Children.Add(body);
   Grid.SetRow(composer,2);root.Children.Add(composer);
   var card=Box(root,ChatPaper,0,19,ChatEdge);card.BorderThickness=new Thickness(1);card.Margin=new Thickness(10);Shadow(card);
-  return card;
+  var frame=new Grid();frame.Children.Add(card);ResizeEdges(frame,chat);
+  return frame;
+ }
+ // Keep the native text editor for IME, selection, copy/paste, undo and the caret.
+ // Paint the same color sprites as the transcript over their measured text cells.
+ void PaintDraftEmoji(){
+  draftEmoji.Children.Clear();
+  if(!question.IsArrangeValid)question.UpdateLayout();
+  if(!question.IsArrangeValid)return;
+  string text=question.Text;
+  for(int i=0;i<text.Length;i++){
+   string found;
+   if(!TryEmojiAt(text,i,out found))continue;
+   int end=i+found.Length;
+   Rect start=question.GetRectFromCharacterIndex(i),last=question.GetRectFromCharacterIndex(end-1,true);
+   i=end-1;
+   if(start.IsEmpty||last.IsEmpty||start.Y!=last.Y||start.Bottom<0||start.Y>question.ActualHeight)continue;
+   double width=Math.Abs(last.X-start.X);
+   if(width<2)continue;
+   var cell=new Border{Width=width,Height=start.Height,Background=C(ChatSurface),
+    Child=EmojiGlyph(found,Math.Min(width,start.Height))};
+   if(question.SelectionLength>0&&question.SelectionStart<end&&question.SelectionStart+question.SelectionLength>end-found.Length)
+    cell.Background=C(ChatMine);
+   Canvas.SetLeft(cell,Math.Min(start.X,last.X));Canvas.SetTop(cell,start.Y);
+   draftEmoji.Children.Add(cell);
+  }
  }
  bool InsideControl(object src){
   var d=src as DependencyObject;
@@ -556,7 +663,36 @@ public partial class Cat {
   replyBar.Visibility=m==null?Visibility.Collapsed:Visibility.Visible;
   AddEmojiRuns(replyText,m==null?"":"↩   "+Snippet(m),15);
  }
+ async void ReactTo(ChatLine m,string glyph){
+  if(chatSending||!ChatVisible||chatRoom=="")return;
+  int session=chatSession;
+  chatSending=true;UpdateChatControls();
+  try{
+   var result=await MailCall("reaction",glyph,"",chatRoom,m.id);
+   if(session==chatSession&&!result.accepted)ChatTell("Reaction unavailable. Check both app versions.");
+  }finally{chatSending=false;UpdateChatControls();PollChat();}
+ }
+ void ShowReactions(StackPanel row,ChatLine m,HorizontalAlignment align){
+  bool close=reactionBar!=null&&reactionBar.Parent==row;
+  if(reactionBar!=null)((Panel)reactionBar.Parent).Children.Remove(reactionBar);
+  reactionBar=null;
+  if(close)return;
+  var choices=new WrapPanel{MaxWidth=228};
+  foreach(string glyph in new[]{"❤️","😹","😭","🙀","🐾","✨"}){
+   var button=Btn(EmojiGlyph(glyph,21),delegate{ShowReactions(row,m,align);ReactTo(m,glyph);},
+    m.mineReaction==glyph?ChatMine:ChatSubtle,ChatInk,34);
+   button.Width=36;button.Padding=new Thickness(0);button.ToolTip=m.mineReaction==glyph?"Remove reaction":"React "+glyph;
+   System.Windows.Automation.AutomationProperties.SetName(button,(string)button.ToolTip);
+   choices.Children.Add(button);
+  }
+  reactionBar=Box(choices,ChatSubtle,4,15,ChatEdge);reactionBar.HorizontalAlignment=align;
+  row.Children.Add(reactionBar);reactionBar.BringIntoView();
+ }
  void AddChatBubble(ChatLine m){
+  if(m.system){
+   var note=T("☾   "+m.text+"   ·   "+StampTime(m.time),12,ChatDim,false,true);
+   note.Margin=new Thickness(6,10,6,10);messages.Children.Add(note);return;
+  }
   var align=m.mine?HorizontalAlignment.Right:HorizontalAlignment.Left;
   var body=(FrameworkElement)BubbleContent(m,m.mine);
   body.HorizontalAlignment=align;
@@ -575,19 +711,36 @@ public partial class Cat {
    content.Children.Add(quoted);
   }
   content.Children.Add(body);
+  var reactions=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=align};
+  foreach(string glyph in new[]{m.mineReaction,m.otherReaction}){
+   if(!String.IsNullOrEmpty(glyph)){
+    var chip=Box(EmojiGlyph(glyph,17),ChatSubtle,4,11,ChatEdge);
+    chip.ToolTip=glyph==m.mineReaction&&reactions.Children.Count==0?"You":"Other PC";
+    chip.Margin=new Thickness(1,2,1,0);reactions.Children.Add(chip);
+   }
+  }
   var line=new DockPanel{HorizontalAlignment=align};
+  var row=Stack(line,reactions,meta);
+  var react=Btn(ChatIcon("M2,9 A7,7 0 1 1 16,9 A7,7 0 1 1 2,9 M6,7 v.6 M12,7 v.6 M6,11 Q9,15 12,11",15,ChatDim),
+   delegate{ShowReactions(row,m,align);},ChatSubtle,ChatInk,28);
+  react.Width=30;react.Padding=new Thickness(0);react.Opacity=0;react.ToolTip="React";
+  System.Windows.Automation.AutomationProperties.SetName(react,"React");
+  react.GotKeyboardFocus+=delegate{react.Opacity=1;};
+  react.LostKeyboardFocus+=delegate{if(!line.IsMouseOver)react.Opacity=0;};
+  DockPanel.SetDock(react,m.mine?Dock.Left:Dock.Right);line.Children.Add(react);
+  line.MouseRightButtonUp+=delegate{ShowReactions(row,m,align);};
   DockPanel.SetDock(reply,m.mine?Dock.Left:Dock.Right);line.Children.Add(reply);line.Children.Add(content);
-  line.MouseEnter+=delegate{reply.Opacity=1;};
-  line.MouseLeave+=delegate{if(!reply.IsKeyboardFocused)reply.Opacity=0;};
+  line.MouseEnter+=delegate{react.Opacity=reply.Opacity=1;};
+  line.MouseLeave+=delegate{if(!reply.IsKeyboardFocused)reply.Opacity=0;if(!react.IsKeyboardFocused)react.Opacity=0;};
   reply.GotKeyboardFocus+=delegate{reply.Opacity=1;};
   reply.LostKeyboardFocus+=delegate{if(!line.IsMouseOver)reply.Opacity=0;};
-  var row=Stack(line,meta);
+
   row.Margin=m.mine?new Thickness(15,4,0,3):new Thickness(0,4,15,3);
   messages.Children.Add(row);
  }
  void RebuildChat(bool toEnd){
   if(messages==null)return;
-  messages.Children.Clear();
+  reactionBar=null;messages.Children.Clear();
   string query=search.Text.Trim();
   DateTime last=DateTime.MinValue;
   foreach(var m in chats){
@@ -622,7 +775,7 @@ public partial class Cat {
  }
  void RefreshChatStatus(){
   if(chatStatus!=null){
-   chatStatus.Text=chatError!=""?"Waiting":!chatPaired?"Setup needed":!chatOnline?"Offline":chatPending>0?"Syncing…":"Up to date";
+   chatStatus.Text=chatError=="Loading…"?"Connecting…":chatError!=""?"Check Room":!chatPaired?"Setup needed":!chatOnline?"Offline":chatPending>0?"Syncing…":"Up to date";
    chatDot.Fill=C(chatPaired&&chatOnline&&chatError==""?Mint:Gold);
   }
   if(chatNotice!=null&&e.time>chatNoticeTo&&chatNotice.Visibility==Visibility.Visible)chatNotice.Visibility=Visibility.Collapsed;
@@ -700,7 +853,14 @@ public partial class Cat {
   chatFetching=true;
   try{
    var box=await MailCall("thread");
-   if(session==chatSession&&ChatVisible&&!exiting)ApplyChat(box);
+   if(session==chatSession&&ChatVisible&&!exiting){
+    ApplyChat(box);
+    if(notifyOpen&&chatRoom!=""){
+     notifyOpen=false;
+     var notice=await MailCall("opened","","",chatRoom);
+     if(session==chatSession&&ChatVisible&&!notice.accepted)ChatTell("Opening notice unavailable. Check the room and app version.");
+    }
+   }
   }finally{chatFetching=false;}
  }
  void ApplyChat(Mailbox box){
@@ -712,7 +872,7 @@ public partial class Cat {
   chatPaired=box.paired;chatOnline=box.online;chatPending=box.pending;chatRoom=room;
   if(box.meowAt>a.meowAt){a.meowAt=box.meowAt;if(!forestTest)Save();}
   var list=String.IsNullOrEmpty(room)?new List<ChatLine>():box.chats.ToList();
-  string key=String.Join("|",list.Select(m=>m.id+(m.pending?"*":"")));
+  string key=String.Join("|",list.Select(m=>m.id+(m.pending?"*":"")+m.mineReaction+"/"+m.otherReaction));
   if(changed||key!=chatListKey){
    bool follow=changed||chatScroll==null||chatScroll.ScrollableHeight-chatScroll.VerticalOffset<48;
    chatListKey=key;chats=list;RebuildChat(follow);

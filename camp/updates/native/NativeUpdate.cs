@@ -17,12 +17,14 @@ internal static class NativeUpdate {
     static Timer poll;
     static int busy;
     internal static volatile int Pending;
+    internal static volatile bool Available;
     internal static bool Resuming { get; private set; }
     internal static bool InTray { get; private set; }
     static volatile object snapshot = new { current=Current, manual=true, phase="idle" };
     internal static object Status() { return snapshot; }
     static void Report(string phase,int target=0) {
         long timestamp = (DateTime.UtcNow.Ticks-621355968000000000L)/10000;
+        Available = target>Current && (phase=="downloading" || phase=="ready");
         Pending = phase=="ready" ? target : 0;
         snapshot = new { current=Current, manual=true, auto=true, phase, target, @checked=timestamp };
     }

@@ -14,6 +14,8 @@ export function meowAt(){
  return Math.max(Number(localStorage.getItem(meowKey))||0,note?.time||0,state.data.chimes?.[state.side]?.time||0)
 }
 export function meowLeft(){return Math.max(0,meowAt()+600000-Date.now())}
+const reactionSet=['❤️','😹','😭','🙀','🐾','✨']
+const privateOp=op=>isChat(op)||['chime','reaction','opened'].includes(op.kind)
 const empty=()=>({messages:[],tasks:[],focus:null})
 const blank=()=>({rev:-1,data:empty(),queue:[],seen:[],muted:false,watch:false})
 const listeners=new Set()
@@ -32,6 +34,13 @@ function apply(base,op){
  switch(op.kind){
  case 'chat':
   d.thread=appendChat(d.thread,x)
+  break
+ case 'reaction':
+  d.thread=(d.thread||[]).map(m=>m.id===x.id?{...m,[x.by+'Reaction']:x.glyph}:m)
+  break
+ case 'opened':
+  // A bounded, room-encrypted notice per side. Never evict a photo or ring the unread star.
+  d.opened={...d.opened,[x.by]:x}
   break
  case 'chime':
   d.chimes={...d.chimes,[x.by]:x}
@@ -68,9 +77,9 @@ function apply(base,op){
 function refresh(){
  const data=state.queue.reduce(apply,state.data)
  const messages=data.messages.filter(isNote)
- const unread=messages.filter(m=>m.by!==state.side&&!state.seen.includes(m.id))
+ const unread=messages.filter(m=>m.emote&&m.by!==state.side&&!state.seen.includes(m.id))
  view={messages,tasks:data.tasks,focus:data.focus,side:state.side,paired:state.paired,expires:state.expires,code:state.paired?'':state.secret,
-  unread:unread.length,latest:unread.at(-1)?.id,pending:state.queue.filter(op=>!isChat(op)&&op.kind!=='chime').length,muted:state.muted,watch:state.watch,
+  unread:unread.length,latest:unread.at(-1)?.id,pending:state.queue.filter(op=>!privateOp(op)).length,muted:state.muted,watch:state.watch,
   pendingEmotes:state.queue.filter(op=>op.kind==='message'&&op.value.emote).map(op=>op.value.id),
   mobile:state.mobile,hostReady:!!phoneAuth,configured:!!cloud.url,login:!!state.auth,...info}
  emit()
@@ -163,6 +172,10 @@ async function readData(body,secret){
  if(!value.messages.every(m=>valid(m)&&Number.isSafeInteger(m.time)&&typeof m.code==='string'&&m.code.length<=13000&&/^[. \/-]+$/.test(m.code)&&
   (m.text===undefined||(typeof m.text==='string'&&m.text.length<=2000))&&(m.image===undefined||validImage(m.image))))throw Error('invalid')
  if(value.thread!==undefined&&!validThread(value.thread,valid))throw Error('invalid')
+ for(const m of value.thread||[])for(const k of ['hostReaction','guestReaction'])
+  if(m[k]!==undefined&&m[k]!==''&&!reactionSet.includes(m[k]))throw Error('invalid')
+ for(const [side,m] of Object.entries(value.opened||{}))
+  if(!valid(m)||m.by!==side||!Number.isSafeInteger(m.time))throw Error('invalid')
  for(const m of Object.values(value.chimes||{}))if(!valid(m)||!Number.isSafeInteger(m.time)||!validCoat(m.coat))throw Error('invalid')
  // An unknown sticker from a newer client degrades to its ordinary Morse text.
  for(const m of value.messages){
@@ -290,9 +303,17 @@ async function petMail(r){
  if(paired&&(r.op==='peek'||r.op==='thread'||r.op==='chat-list'))
   info.incomingId=thread(state.data).filter(m=>m.by!==state.side).at(-1)?.id||''
  if(r.op==='thread'||r.op==='chat-list'){
-  const pending=new Set(state.queue.filter(isChat).map(op=>op.value.id))
-  const list=paired?thread(state.queue.reduce(apply,state.data)):[]
-  const chats=await Promise.all(list.map(async m=>({id:m.id,mine:m.by===state.side,...await readChat(m,state.secret),time:m.time,pending:pending.has(m.id)})))
+  const pending=new Set(state.queue.filter(op=>isChat(op)||op.kind==='reaction').map(op=>op.value.id))
+  const data=state.queue.reduce(apply,state.data)
+  const list=paired?thread(data):[]
+  const other=state.side==='host'?'guest':'host'
+  const chats=await Promise.all(list.map(async m=>({id:m.id,mine:m.by===state.side,...await readChat(m,state.secret),time:m.time,pending:pending.has(m.id),
+   mineReaction:m[state.side+'Reaction']||'',otherReaction:m[other+'Reaction']||''})))
+  const notice=data.opened?.[other]
+  if(paired&&notice){
+   const index=chats.findIndex(m=>m.time>notice.time)
+   chats.splice(index<0?chats.length:index,0,{id:notice.id,system:true,time:notice.time,text:'Moonrise opened on the other PC'})
+  }
   if(info.room!==petHandle&&paired)return {error:'Room changed.'}
   return {...info,chats,pending:pending.size}
  }
@@ -305,6 +326,19 @@ async function petMail(r){
  }
  if(r.op==='status')return info
  if(r.room!==petHandle)return {...info,error:'Room changed. Check your teammate before sending.'}
+ if(r.op==='opened'||r.op==='reaction'){
+  if(state.queue.length>=80)return {...info,error:'Reconnect before sending more.'}
+  const value={by:state.side,time:Date.now(),id:uid()}
+  if(r.op==='reaction'){
+   const m=thread(state.queue.reduce(apply,state.data)).find(m=>m.id===r.replyTo)
+   if(!m||!reactionSet.includes(r.value))return {...info,error:'Reaction unavailable.'}
+   value.id=m.id
+   value.glyph=m[state.side+'Reaction']===r.value?'':r.value
+  }
+  save({...state,queue:[...state.queue,{kind:r.op,value}]})
+  schedule()
+  return {...info,accepted:true}
+ }
  if(r.op==='emote'){
   try{change('emote',{id:r.value,coat:r.coat});return {...info,accepted:true,pending:view.pending,meowAt:meowAt()}}
   catch(e){return {...info,error:e.message}}

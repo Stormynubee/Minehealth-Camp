@@ -30,3 +30,5 @@ __pycache__/
 /camp/companion/qa/
 /camp/companion/res/phone.html
 /camp/companion/Focusdesk.html
+
+/camp/web/roomWorker.js*

@@ -85,7 +85,7 @@ function preview(e){choose(e);replay(n=>n+1)}
    lock.current=true
    change('emote',{id:pick.id,coat:validCoat(coat)?coat:0})
    dialog.current.close()
-   toast(d.online?pick.label+' added to Together':pick.label+' queued for reconnect')
+   toast(d.online?pick.label+' sent to room':pick.label+' queued for reconnect')
   }catch(err){toast.error(err.message)}
   finally{lock.current=false}
  }
@@ -109,9 +109,9 @@ function preview(e){choose(e);replay(n=>n+1)}
      </button>)}
     </div>
     <footer>
-     <small>{wait>0?'Meow is resting for '+leftText(wait)+'.':!d.paired?'Pair in Together to send emotes.':!d.online?'Offline. Emotes will wait for a connection.':quiet?'Quiet focus is on. Your teammate can see this after the round.':'Only your teammate can see what you send.'}</small>
-     {d.paired?<button className="primary" disabled={pick.id==='meow'&&wait>0} onClick={sendPick}><Send size={16}/>Send to partner</button>:
-      <button className="primary" onClick={()=>{dialog.current.close();location.hash='Together'}}>Open Together</button>}
+     <small>{wait>0?'Meow is resting for '+leftText(wait)+'.':!d.paired?'Pair in Room to send emotes.':!d.online?'Offline. Emotes will wait for a connection.':quiet?'Quiet focus is on. Your teammate can see this after the round.':'Only your teammate can see what you send.'}</small>
+     {d.paired?<button className="primary" disabled={pick.id==='meow'&&wait>0} onClick={sendPick}><Send size={16}/>Send to room</button>:
+      <button className="primary" onClick={()=>{dialog.current.close();location.hash='Together'}}>Open Room</button>}
     </footer>
    </div>
   </dialog>

@@ -41,6 +41,28 @@ function current(){let k=location.hash==='#Focus/schedule'?'Focus':location.hash
 class Boundary extends React.Component{
  state={bad:false};static getDerivedStateFromError(){return {bad:true}}
  render(){return this.state.bad?<div className="panel">This view could not load. Your other tools are available. <a href="#Camp">Back to camp</a></div>:this.props.children}}
+function SettingsLink(){
+ const [ready,setReady]=useState(false)
+ useEffect(()=>{
+  const service=window.campUpdates
+  let native=false
+  const update=()=>setReady(native||!!service?.snapshot().pending)
+  const stop=service?.subscribe(update)
+  const off=onNative(event=>{
+   if(event.type!=='native-status')return
+   try{
+    const s=event.status||JSON.parse(event.text)
+    native=s.target>s.current&&['downloading','ready','postponed','permission'].includes(s.phase)
+    update()
+   }catch{}
+  })
+  update()
+  send('native-status')
+  return ()=>{stop?.();off()}
+ },[])
+ return <a href="#Sync" className="settings" title={ready?'App update available':'Sync and backups'} aria-label="Sync and backups">
+  <Settings size={21}/>{ready&&<span className="updateMark" aria-label="Update available">↑</span>}</a>
+}
 function Main(){
  useEffect(()=>{window.campReady?.();return autoUpdate(window.campUpdates)},[])
  const [entered,enter]=useState(()=>!!get('local/arrived')&&!get('local/signin'))
@@ -60,7 +82,7 @@ function Main(){
  <div className="skybar"><div className="bar"><a className="brand" href="#Camp"><Item name="grass" size={40}/><span>Mine<b>health</b></span></a>
  <nav aria-label="Main">{['Camp','Boards','Focus','Alarms','More'].map(k=>{let active=key===k||k==='Boards'&&key==='Battle'||k==='More'&&sub&&key!=='Boards';return <a key={k} aria-current={active?'page':undefined} className={active?'here':''} href={'#'+k}><Item name={art[k]} size={24}/>{k}</a>})}</nav>
  <Finder/><TogetherLink/><a className="level" href="#Awards" title={p.total_xp+' XP total'}><Item name="star" size={28}/><div><div>Lv. {p.level}<span>{p.total_xp%500} / 500 XP</span></div><div className="track"><i style={{width:(p.total_xp%500)/5+'%'}}/></div></div></a>
- <WindowControls/><a href="#Sync" className="settings" aria-label="Sync and backups"><Settings size={21}/></a></div></div>
+ <WindowControls/><SettingsLink/></div></div>
  <TimerStrip page={key}/><main key={key+date} className={'page'+key}>{key!=='Camp'&&key!=='Together'&&key!=='Boards'&&key!=='Battle'&&<div className="heading"><Item name={art[key]} size={36}/><h2>{key==='Miso'?'Companions':name}</h2><a href={sub?'#More':'#Camp'}><ArrowLeft size={16}/>{sub?'More':'Camp'}</a></div>}
  <Boundary key={key+refresh}><View/></Boundary></main></SoundRoom>
 }

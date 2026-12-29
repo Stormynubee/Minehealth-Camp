@@ -82,7 +82,13 @@ public partial class Cat {
   pchat.chats.Add(new ChatLine{id="b",replyTo="a",mine=false,text="Yep, then a break 🌙",time=Engine.Now()-50000});
   pchat.chats.Add(new ChatLine{id="c",mine=false,text="🐱🐾🌙✨",time=Engine.Now()-40000});
   pchat.chats.Add(new ChatLine{id="d",mine=true,text="Found my study spot ✨",image="data:image/png;base64,"+Convert.ToBase64String(Store.Bytes("room")),time=Engine.Now()-30000});
+  pchat.chats[1].mineReaction="✨";pchat.chats[1].otherReaction="🐾";
+  pchat.chats.Add(new ChatLine{id="e",system=true,text="Moonrise opened on the other PC",time=Engine.Now()});
+  pchat.partnerDraft="Hey 😭😭😭";
   var view=pchat.BuildChatRoot();pchat.RebuildChat(false);Draw(view,658,786,"chat");
+  pchat.PaintDraftEmoji();
+  Require(pchat.draftEmoji.Children.Count==3,"color emoji in composer");
+  Draw(view,658,786,"chat");
   pchat.emojiCategory="Cats";pchat.DrawEmojiBoard();pchat.emojiSheet.Visibility=Visibility.Visible;Draw(view,658,786,"chat-emoji");
   Require(pchat.chats[3].image.StartsWith("data:image/png"),"image message");
   pchat.a.night=false;view=pchat.BuildChatRoot();pchat.RebuildChat(false);Draw(view,658,786,"chat-light");
@@ -102,6 +108,16 @@ public partial class Cat {
   gate.ApplyChat(new Mailbox{paired=true,room="fixture",chats=new[]{new ChatLine{id="1",text="fixture"}}});
   gate.question.Text="draft";gate.SetReply(gate.chats[0]);gate.ToggleNight();
   Require(gate.question.Text=="draft"&&gate.replyId=="1"&&!gate.a.night,"theme keeps draft");
+  gate.ShowReactions((StackPanel)gate.messages.Children[1],gate.chats[0],HorizontalAlignment.Left);
+  Require(gate.reactionBar!=null,"reaction choices");
+  gate.ShowReactions((StackPanel)gate.messages.Children[1],gate.chats[0],HorizontalAlignment.Left);
+  Require(gate.reactionBar==null,"collapse reaction choices");
+  gate.ScaleChat(1.3);
+  Require(gate.question.FontSize>18&&gate.chat.ResizeMode==ResizeMode.CanResize,"zoom and resize");
+  gate.MaximizeChat();Require(gate.chat.WindowState==WindowState.Maximized,"maximize");
+  gate.MaximizeChat();gate.MinimizeChat();
+  Require(gate.minimized&&!gate.ChatVisible&&gate.question.Text=="draft","minimize preserves draft");
+  gate.ShowChat();Require(gate.ChatVisible&&gate.question.Text=="draft","restore draft");
   gate.ToggleShortcut();gate.newShortcut.Password="testonly";
   gate.HideChat();
   Require(!gate.ChatVisible&&gate.chats.Count==0&&gate.question.Text==""&&!gate.question.CanUndo&&
@@ -117,6 +133,11 @@ public partial class Cat {
   c.a=Store.Json().Deserialize<State>(Store.Json().Serialize(first.a));
   c.e=new Engine(c.a);
   c.MakeMini(true);c.mini.Opacity=0;c.mini.Show();
+  c.MarkUpdate(true);
+  Require(c.misoUpdate.Visibility==Visibility.Visible,"pet update available");
+  Draw((UIElement)c.mini.Content,152,146,"update-mark");
+  c.MarkUpdate(false);
+  Require(c.misoUpdate.Visibility==Visibility.Collapsed,"update clears");
   Require(c.star.IsVisible&&!c.star.ShowActivated&&!c.star.ShowInTaskbar,"restore star on restart");
   var handle=new System.Windows.Interop.WindowInteropHelper(c.star).Handle;
   int mask=WS_EX_TRANSPARENT|WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE;
@@ -269,7 +290,7 @@ public partial class Cat {
   var c=new Cat(true);
   var menu=c.PetMenu(false);
   var commands=menu.Items.OfType<MenuItem>().ToList();
-  Require(commands.Count==15&&commands.All(m=>System.Windows.Automation.AutomationProperties.GetName(m)!=""),"pet menu commands");
+  Require(commands.Count==16&&commands.All(m=>System.Windows.Automation.AutomationProperties.GetName(m)!=""),"pet menu commands");
   menu.Measure(new Size(800,600));
   Draw(menu,(int)Math.Ceiling(menu.DesiredSize.Width),(int)Math.Ceiling(menu.DesiredSize.Height),"pet-menu");
   Require(commands.All(m=>m.ActualWidth>0)&&commands.Last().TranslatePoint(new Point(),menu).Y>300,"pet menu layout");
@@ -279,7 +300,7 @@ public partial class Cat {
   Draw(pip,(int)Math.Ceiling(pip.DesiredSize.Width),290,"pip-menu");
   foreach(var popup in new[]{menu,pip}){
    var labels=popup.Items.OfType<MenuItem>().Select(m=>System.Windows.Automation.AutomationProperties.GetName(m)).ToList();
-   Require(labels.Contains("AI study chat")&&!labels.Any(x=>x.Contains("Morse")||x.Contains("note")||x.Contains("Moonrise")),"neutral pet menu");
+   Require(labels.Contains("Send meow")&&labels.Contains("AI study chat")&&!labels.Any(x=>x.Contains("Morse")||x.Contains("note")||x.Contains("Moonrise")),"neutral pet menu");
   }
   c.a.name="Miso";c.a.buddy=false;
   c.MakeMini(true);c.a.roam=true;c.playing=true;c.mini.Top=c.Bounds().Top;c.Drop(c.mini,false);
@@ -330,9 +351,36 @@ public partial class Cat {
   c.campPlace="pc";c.a.roam=false;Require(!c.CanPlay(),"pinned");
   c.friendWindow.Close();c.toy.Close();c.mini.Close();
  }
+ static async System.Threading.Tasks.Task CheckRoomRuntime(){
+  var win=Glass(120,120,false);win.Opacity=0;win.Show();
+  try{
+   using(var worker=new RoomWorker()){
+    string dir=Path.GetFullPath("qa/worker-"+Guid.NewGuid().ToString("N"));
+    await worker.Start(new System.Windows.Interop.WindowInteropHelper(win).Handle,dir,true);
+    var status=Store.Json().Deserialize<Mailbox>(await worker.Call("{\"op\":\"status\"}"));
+    Require(status.paired&&!String.IsNullOrEmpty(status.room),"isolated WebView room: "+status.error);
+    var request=Store.Json().Serialize(new{op="chime",coat=2,room=status.room});
+    var result=Store.Json().Deserialize<Mailbox>(await worker.Call(request));
+    Require(result.accepted&&result.meowAt>0,"standalone meow");
+    Require(!Store.Json().Deserialize<Mailbox>(await worker.Call(request)).accepted,"standalone cooldown");
+   }
+  }finally{win.Close();}
+ }
+ static void TestRoomEngine(){
+  RoomRuntime.Load();
+  var dispatcher=System.Windows.Threading.Dispatcher.CurrentDispatcher;
+  var frame=new System.Windows.Threading.DispatcherFrame();
+  Exception error=null;
+  dispatcher.BeginInvoke(new Action(async delegate{
+   try{await CheckRoomRuntime();}catch(Exception ex){error=ex;}
+   finally{frame.Continue=false;}
+  }));
+  System.Windows.Threading.Dispatcher.PushFrame(frame);
+  if(error!=null)throw error;
+ }
  public static int Tests(){
    try{
-    CheckPlayground();CheckChatRecovery();CheckStar();
+    CheckPlayground();CheckChatRecovery();CheckStar();TestRoomEngine();
     var cat=new Cat(true);var a=cat.a;var e=cat.e;
     int n=0;
     Require(Engine.Days.Length==22&&Engine.All.Length==128&&Engine.All.Count(b=>b.optional)==15,"source calendar");

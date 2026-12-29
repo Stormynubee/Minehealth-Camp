@@ -262,7 +262,8 @@ public partial class Cat {
    if(friendWindow==null){
     friendWindow=Glass(mini.Width,mini.Height,a.onTop);friendWindow.Title="Pip • Study cat";friendWindow.ShowActivated=false;if(forestTest)friendWindow.Opacity=0;
     friendArt=new Player{second=true,Cursor=Cursors.Hand,ToolTip="Pip · pat me or double-tap to tease"};
-    friendWindow.Content=friendArt;
+    var scene=new Grid();scene.Children.Add(friendArt);scene.Children.Add(pipUpdate=UpdateMark());
+    friendWindow.Content=scene;
     TrackStar(friendWindow);
     BindDrag(friendWindow,true,null);
     friendWindow.MouseRightButtonUp+=delegate{Menu(true);};

@@ -85,3 +85,11 @@
  .roomStatus{min-height:49px}.letters>header{margin-bottom:12px;padding-bottom:10px}
  .letters{padding:17px 20px}.letterLog{height:clamp(180px,calc(100vh - 510px),380px)}
 }
+.deskNotes header small{margin-left:auto;font-size:12px;color:var(--ink-muted)}
+.deskNotes textarea{display:block;width:100%;height:clamp(144px,22vh,330px);resize:vertical;line-height:28px;padding:10px 14px;border:1px solid #394664;border-radius:6px;color:#f1f3ff;background:repeating-linear-gradient(#101629 0 27px,#1b2842 27px 28px) 0 9px;box-sizing:border-box}
+.deskNotes>small{display:block;margin-top:9px;color:var(--ink-muted)}
+.duoGrid .stack .letters{min-height:0;position:static}
+.letters .letterLog{height:auto;max-height:220px;padding-bottom:0}
+.letters .empty{font-size:14px;margin:5px 0}
+.bar .settings{position:relative}
+.updateMark{position:absolute;right:0;top:1px;border-radius:5px;box-shadow:0 0 0 2px #11182b,0 0 10px #7dffe977;background:#82f5d1;color:#132d38;font:bold 16px/17px monospace;width:17px;text-align:center}

@@ -46,6 +46,7 @@ export function Landing({enter,settings=false}){
    const changes=[['local/arrived',true],['config/profile',{...get('config/profile',{}),name:name.trim()}],['config/rhythm',goals]]
    if(win)changes.push(['local/sendTotals',share])
    if(remind!=='keep')changes.push(['config/water',{from:8,until:20,interval:2,count:+remind,on:+remind>0}])
+   if(remove||pass)changes.push(['local/misoAfterExit',false])
    if(remove)changes.push(['local/signin',null])
    else if(pass){
     const salt=uid()

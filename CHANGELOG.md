@@ -1,5 +1,11 @@
 # Camp release history
 
+## Boss Trail 3.7.27 | Standalone Moonrise
+
+- Miso now syncs the paired room without Camp running. Password-protected installations require explicit permission in Room. Both desktop cats offer Send meow and show a mint arrow for a Miso update. Camp shows an arrow on the settings gear.
+- Moonrise gains color emoji in drafts, per-message reactions, a private system notice for the latest shortcut opening, resize handles, maximize, minimize to the pet and keyboard zoom.
+- Web build 15 replaces the Morse editor with Notes saved on the current device. Stickers, tasks and focus sessions stay shared. Android stays on native 3.7.19.
+
 ## Boss Trail 3.7.26 | Pip’s star
 
 - Incoming Moonrise texts, replies, emoji and photos light a small pixel star over Pip on Windows. It follows Miso when Pip is away. Opening Moonrise clears it on that PC.

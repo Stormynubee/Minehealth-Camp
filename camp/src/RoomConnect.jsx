@@ -42,7 +42,7 @@ function ScanField({desk=false,ready=false,submit,busy}){
  return <form className="stack roomField" onSubmit={e=>{e.preventDefault();if(accept(code))submit(code.trim(),validRoomCode(code,'HOST'))}}>
   <button type="button" disabled={busy} onClick={()=>show(true)}><ScanLine size={18}/>Scan room QR</button>
   <input aria-label={desk?'PC link code':ready?'Phone invitation':'Phone setup or link code'} type="password" autoComplete="off" autoCapitalize="none" maxLength={64} placeholder={desk?'Or paste DESK-…':ready?'Or paste PHONE-…':'Or paste HOST-… or PHONE-…'} value={code} onChange={e=>set(e.target.value)}/>
-  {code&&!accept(code)&&<small role="status">{/^duo-/i.test(code.trim())?'DUO invites belong on your partner’s PC.':'Check the code type and copy the complete code.'}</small>}
+  {code&&!accept(code)&&<small role="status">{/^duo-/i.test(code.trim())?'DUO invites belong on your teammate’s PC.':'Check the code type and copy the complete code.'}</small>}
   <button disabled={busy||!accept(code)} className="primary">{busy?'Connecting…':action}</button>
  </form>
 }
@@ -82,7 +82,7 @@ export function PocketLink(){
  {status.code&&<PrivateCode code={status.code}/>}
  <div className="row"><small>Expires in {stamp(Date.parse(status.expires)-Date.now())}</small><button onClick={()=>request('status')}>Check link</button><button onClick={()=>request('revoke')}>Cancel link</button></div></>:phone?<><p>On your own host PC, open Room → Join my phone’s room. Only scan your own screen.</p>
  <ScanField desk busy={busy} submit={value=>request('issue',value)}/></>:<>
- <p>Link your phone to this room without inviting your partner again. The private QR lasts 10 minutes.</p>
+ <p>Link your phone to this room without inviting your teammate again. The private QR lasts 10 minutes.</p>
  <button className="primary" onClick={()=>request('issue')}>Create phone code</button></>}
  </section></dialog></>
 }
@@ -97,10 +97,10 @@ function Join(){
    field.current?.focus()
    throw Error('Paste the invite into the box with Ctrl + V, then press Enter.')
   }
-  if(!validRoomCode(text,'DUO'))throw Error('Copy the complete DUO invite from your partner first.')
+  if(!validRoomCode(text,'DUO'))throw Error('Copy the complete DUO invite from your teammate first.')
   set(text.trim());await connect(text)
  })
- return <><header><Item name="gem"/><h2>Join your partner</h2></header>
+ return <><header><Item name="gem"/><h2>Join your teammate</h2></header>
  <p>Copy their DUO invite, then select Paste &amp; join. It works whether they invited you from a phone or PC.</p>
  <form className="stack roomField" onSubmit={e=>{e.preventDefault();if(valid)run(()=>connect(code))}}>
  <input autoComplete="off" spellCheck={false} ref={field} value={code} readOnly={busy} onChange={e=>{set(e.target.value);warn('')}} aria-label="Team invitation" placeholder="DUO-…" maxLength={80}/>
@@ -121,17 +121,17 @@ function Invite({d,Leave}){
   try{await navigator.clipboard.writeText(display);setCopied(true)}
   catch{throw Error('Select the DUO code above and copy it manually.')}
  })
- if(!d.login)return <><header><Item name="house"/><h2>Invite your partner</h2></header>
+ if(!d.login)return <><header><Item name="house"/><h2>Invite your teammate</h2></header>
  <p>Send one private invite to their PC. Once they join, either of your devices can use the room.</p>
  <button disabled={busy} className="primary" onClick={create}><Plus size={18}/>{busy?'Creating…':'Create invite'}</button>{notice}
  {phone?<details className="roomExtra" onToggle={e=>expand(e.currentTarget.open)}><summary>Already connected on your PC?</summary>{expanded&&<PhoneSetup ready/>}</details>:<DeviceSetup/>}</>
  return <><header><Item name="gem"/><h2>{left>0?'Your invite':'Invite expired'}</h2></header>
- {left>0?<><div className="roomWait"><span role="status">{d.online?'Waiting for your partner':d.text}</span><b>{stamp(left)}</b></div>
+ {left>0?<><div className="roomWait"><span role="status">{d.online?'Waiting for your teammate':d.text}</span><b>{stamp(left)}</b></div>
  <progress className="roomTime" max="900000" value={left} aria-label="Time left to join"/>
  <code className="invite">{display}</code>
  <button disabled={busy} className="primary" onClick={copy}>{copied?<Check size={18}/>:<Copy size={18}/>}{copied?'Copied · copy again':'Copy invite'}</button>
- <p>Send this code privately. On their PC, your partner opens Room → Paste &amp; join.</p></>:<>
- <p>The 15 minutes are up. Create a new invite for your partner.</p>
+ <p>Send this code privately. On their PC, your teammate opens Room → Paste &amp; join.</p></>:<>
+ <p>The 15 minutes are up. Create a new invite for your teammate.</p>
  <button disabled={busy} className="primary" onClick={create}>Create new invite</button></>}
  {notice}<div className="row"><button disabled={busy} className="textbtn" onClick={()=>run(async()=>{await syncRoom();markChecked(Date.now())})}>{busy?'Checking…':d.online&&Date.now()-checked<3500?'Checked just now':'Check connection'}</button><Leave pending/></div></>
 }
@@ -140,7 +140,7 @@ function PhoneSetup({ready=false}){
  return <>{!ready&&<header><Item name="gem"/><h2>Connect this phone</h2></header>}
  <p>{ready?'On your PC, open Room → My phone → Create phone code.':'Use your private HOST code once, or open Room → Set up Android host on your PC and scan the QR.'}</p>
  <ScanField ready={ready} busy={busy} submit={(value,setup)=>run(()=>setup?activateHost(value):claimPhone(value))}/>
- {notice}{!ready&&<p>Already together on two PCs? Use the QR from My phone in that room.</p>}</>
+ {notice}{!ready&&<p>Already linked on two PCs? Use the QR from My phone in that room.</p>}</>
 }
 export default function RoomConnect({d,Leave}){
  const [host,setHost]=useState(null)
@@ -158,7 +158,7 @@ export default function RoomConnect({d,Leave}){
  </section>
  <section className="panel duoGuide"><header><Item name="book"/><h2>Inside the room</h2></header>
  <div><Item name="quest"/><span><b>Shared quests</b>Check off tasks together.</span></div>
- <div><Item name="book"/><span><b>Notes &amp; emotes</b>Send a note or a little encouragement.</span></div>
+ <div><Item name="book"/><span><b>Notes</b>Keep a scratchpad on this device.</span></div>
  <div><Item name="focus"/><span><b>Quiet focus</b>Start a timer when you’re both ready.</span></div>
  <p className="privacyLine"><LockKeyhole size={14}/> Your journal, health logs and personal tasks stay private.</p></section></div></>
 }

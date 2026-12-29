@@ -63,10 +63,10 @@ The build verifies its APK and writes `artifacts/Minehealth-3.7.2.apk`. It targe
 
 ## Floating Miso
 
-The companion requires Windows, WPF and the .NET Framework. Run the build in a child shell so your working folder stays unchanged.
+The companion requires Windows x64, WPF, the .NET Framework and the same WebView2 SDK and runtime as Camp. Run `npm run build` in `camp` first to generate the standalone room bundle. Run the build in a child shell so your working folder stays unchanged.
 
 ```powershell
-pwsh -NoProfile -File ./companion/build.ps1
+pwsh -NoProfile -File ./companion/build.ps1 -Sdk $managed -Loader $loader
 ```
 
 Open `artifacts/Miso-3.7.0.exe` alongside Camp. Quit older Miso processes first. The tray icon keeps study tools available while the cat visits Android. The companion can run its own timer or follow a Minehealth or Together round. Its optional coach is configured separately.

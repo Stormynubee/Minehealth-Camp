@@ -58,6 +58,21 @@ public partial class Cat {
   var b=Bounds();Place(mini,a.left<0?b.Right-mini.Width-24:a.left,a.top<0?b.Bottom-mini.Height-15:a.top);
   Animate();
  }
+ Border misoUpdate,pipUpdate;
+ static Border UpdateMark(){
+  var arrow=new System.Windows.Shapes.Path{Data=Geometry.Parse("M8,1 H12 V4 H15 V7 H18 V10 H12 V15 H8 V10 H2 V7 H5 V4 H8 Z M2,17 H18 V19 H2 Z"),Fill=C(Ink),Width=20,Height=20};
+  var mark=Box(arrow,"#82F5D1",3,7,Ink);
+  mark.BorderThickness=new Thickness(2);mark.ToolTip="Miso update available · applies when idle";
+  mark.HorizontalAlignment=HorizontalAlignment.Right;mark.VerticalAlignment=VerticalAlignment.Top;
+  mark.Margin=new Thickness(0,5,5,0);mark.Visibility=Visibility.Collapsed;
+  System.Windows.Automation.AutomationProperties.SetName(mark,"Miso update available");
+  return mark;
+ }
+ void MarkUpdate(bool available){
+  var state=available?Visibility.Visible:Visibility.Collapsed;
+  if(misoUpdate!=null)misoUpdate.Visibility=state;
+  if(pipUpdate!=null)pipUpdate.Visibility=state;
+ }
  void MakeMini(bool test=false){
   mini=Glass(150,144,a.onTop);mini.ShowActivated=false;mini.Cursor=Cursors.Hand;
   miniPet=Pic(Frame(a.coat,0,0));var d=new DockPanel();
@@ -67,7 +82,7 @@ public partial class Cat {
   var scenery=new Grid();scenery.Children.Add(d);
   badge=new Garden(true){Width=47,Height=47,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,Cursor=Cursors.Hand,Visibility=Visibility.Collapsed};
   badge.MouseLeftButtonDown+=delegate(object o,MouseButtonEventArgs ev){ev.Handled=true;Open(5);};
-  scenery.Children.Add(badge);mini.Content=scenery;ResizeCat();
+  scenery.Children.Add(badge);scenery.Children.Add(misoUpdate=UpdateMark());mini.Content=scenery;ResizeCat();
   mini.ToolTip="Click the name for your room • pat or double-tap the cat • drag to drop • right-click to play";
   BindDrag(mini,false,pill);
   mini.MouseRightButtonUp+=delegate{Menu();};
@@ -159,7 +174,7 @@ public partial class Cat {
  void ApplyWhenIdle(){
    bool visible=panel!=null&&panel.IsVisible;
    if(exiting||forestTest||aiBusy||menuOpen||clicked||mini.IsMouseOver||aiDraft!=""||partnerDraft!=""||pendingImage!=""
-      ||(chat!=null&&(chat.IsVisible||chat.IsMouseOver))
+      ||minimized||(chat!=null&&(chat.IsVisible||chat.IsMouseOver))
       ||(visible&&(page!=0||panel.IsMouseOver||!panel.IsEnabled||Keyboard.FocusedElement is TextBox))
       ||(bubble!=null&&bubble.IsVisible)||Current().end>e.time||e.partnerUntil>e.time
       ||(playing&&(yard.game==Game.Chase||yard.game==Game.Catch||yard.Watching||yard.game==Game.Spar||yard.cat.huff+yard.pal.huff+yard.cat.pat+yard.pal.pat>0))){
@@ -170,7 +185,7 @@ public partial class Cat {
  }
 #endif
  void Beat(){
-   CampCheck();ReadForest();
+   RoomBeat();CampCheck();ReadForest();
    if(counts%2==0)PollMail();
    if(ChatVisible&&counts%2==0)PollChat();
    if(!forestTest&&counts%3==0)PollPeek();
@@ -191,14 +206,14 @@ public partial class Cat {
   ForestBeat();
   Refresh();CheckPlay();counts++;
 #if CAMP_UPDATES
-  ApplyWhenIdle();
+   MarkUpdate(NativeUpdate.Available);ApplyWhenIdle();
 #endif
  }
  public void Start(bool signin){
    first=!a.onboarded;
    if(first){a.onboarded=true;}
    Save();MakeMini();MakeTray();CampCheck();ReadForest();Refresh();
-   if(!forestTest){secretHook=new SecretHook(System.Windows.Threading.Dispatcher.CurrentDispatcher,ShowChat,()=>ChatVisible,HideChat,SecretMatcher.Load(a.shortcut));secretHook.Start();}
+   if(!forestTest){secretHook=new SecretHook(System.Windows.Threading.Dispatcher.CurrentDispatcher,ShowChat,()=>ChatVisible,HideChat,SecretMatcher.Load(a.shortcut));secretHook.Minimized=()=>minimized;secretHook.Start();}
    anim=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(210)};
    anim.Tick+=delegate{frame=(frame+1)%12;Animate();};anim.Start();
    tick=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};tick.Tick+=delegate{Beat();};tick.Start();
@@ -209,7 +224,7 @@ public partial class Cat {
    else Say("Good to see you. I'm "+a.name+". "+(e.OnDuty?"I’ll watch for detours.":"I’ll be here when you study."));
  }
  void Quit(){
-   exiting=true;if(secretHook!=null){secretHook.Dispose();secretHook=null;}
+   exiting=true;StopWorker();if(secretHook!=null){secretHook.Dispose();secretHook=null;}
    if(chat!=null)chat.Close();if(meowMoon!=null)meowMoon.Close();if(star!=null)star.Close();
    StopPlay();if(!forestTest)CampForest.Bus.Clear(CampForest.Bus.Ready);Save();if(tick!=null)tick.Stop();if(anim!=null)anim.Stop();
    if(tray!=null){tray.Visible=false;tray.Dispose();}if(icon!=null)icon.Dispose();
