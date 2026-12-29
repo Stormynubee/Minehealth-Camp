@@ -18,13 +18,13 @@ def api(endpoint, body=None, method='POST'):
         args.extend(['-X',method,'--input','-'])
     return json.loads(subprocess.check_output(args,input=None if body is None else json.dumps(body).encode()))
 
-if sys.argv[2:] not in ([], ['--initial'], ['--android-native'], ['--camp-native'], ['--native']):
+if sys.argv[2:] not in ([], ['--initial'], ['--android-native'], ['--windows-native'], ['--camp-native'], ['--native']):
     raise SystemExit('Unknown release mode')
 source = source_commit(feed.parent)
 initial = sys.argv[2:] == ['--initial']
 parent = None if initial else api('git/ref/'+ref)['object']['sha']
 base = {} if initial else {'base_tree':api('git/commits/'+parent)['tree']['sha']}
-channels = {'--android-native':['android'], '--camp-native':['windows','android'],
+channels = {'--android-native':['android'], '--windows-native':['windows'], '--camp-native':['windows','android'],
             '--native':['windows','miso','android']}
 native = channels.get(sys.argv[2] if len(sys.argv)>2 else '')
 tree = []

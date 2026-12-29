@@ -26,7 +26,7 @@ with sync_playwright() as pl:
      empty='{"url":"","publishableKey":"","guestOnly":false}'
      assert empty in js, 'Build with the default empty Together settings'
      # This test only contacts its in-memory route, even if it fails midway.
-     settings=json.dumps(dict(url='https://together.invalid',publishableKey='offline-fixture',guestOnly=guest))
+     settings=json.dumps(dict(url='https://together.invalid',publishableKey='offline-fixture',guestOnly=False))
      return route.fulfill(content_type='application/javascript',body=js.replace(empty,settings))
     return route.fulfill(path=folder/(req.url.split('/')[-1] or 'index.html'))
    assert req.url.endswith(('camp_duo','camp_pocket'))
@@ -137,7 +137,11 @@ with sync_playwright() as pl:
  assert len(code)==43
  b=page(True)
  b.locator('.duoLink').click()
+ b.get_by_label('Team invitation').wait_for()
  assert not b.get_by_text('Create invite').count()
+ for invalid in ['PHONE-'+code[4:],code[4:],'DUO-1234']:
+  b.get_by_label('Team invitation').fill(invalid)
+  assert b.get_by_role('button',name='Join room').is_disabled()
  b.get_by_label('Team invitation').fill(code)
  click(b,'Join room')
  b.locator('.sharedList').wait_for()
@@ -266,6 +270,8 @@ with sync_playwright() as pl:
  click(a,'Close phone link')
  mobile=page(phone=True)
  mobile.locator('.duoLink').click()
+ mobile.get_by_label('Phone invitation').fill(code)
+ assert mobile.get_by_role('button',name='Link this phone').is_disabled()
  mobile.get_by_label('Phone invitation').fill(mobilecode)
  click(mobile,'Link this phone')
  mobile.get_by_text('Pack books').wait_for()

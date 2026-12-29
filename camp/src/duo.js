@@ -97,6 +97,11 @@ function getOwner(){
   send('duo-key')
  })
 }
+// Only the provisioned Windows profile can host. The relay verifies ownership again at invite time.
+export async function canHost(){
+ if(!win||cloud.guestOnly||!cloud.url)return false
+ try{await getOwner();return true}catch{return false}
+}
 const explain=e=>e.message==='host'?'Create the invitation on the original Windows PC. The other PC can join with a code.':errorText[e.message]||'Can’t reach the room. Check your internet connection and try again.'
 async function readData(body,secret){
  const value=await openBox(body,secret)
@@ -119,7 +124,8 @@ export async function connect(code,create=false){
  if(active)throw Error('Sync in progress. Try again in a moment.')
  active=true
  try{
-  if(phone)throw Error('host')
+  if(phone||!cloud.url||create&&cloud.guestOnly)throw Error('host')
+  if(!create&&!/^duo-/i.test(code.trim()))throw Error('denied')
   const secret=create?uid():code.trim().toLowerCase().replace(/^duo-/,'').replace(/[\s-]/g,'')
   if(!/^[a-f0-9]{32}$/.test(secret))throw Error('denied')
   const auth=create?await digest('camp-duo-owner:'+await getOwner()):await digest('camp-duo-device:'+uid())
@@ -248,7 +254,8 @@ export async function phoneLink(op){
  }catch(e){throw Error(e.message==='paired'?'Unlink the previous phone first.':explain(e))}
 }
 export async function claimPhone(raw){
- if(!phone||active||state.paired)throw Error('Cannot link right now.')
+ if(!phone||!cloud.url||active||state.paired)throw Error('Cannot link right now.')
+ if(!/^phone-/i.test(raw.trim()))throw Error('Use the PHONE code from Together on your PC.')
  const secret=raw.trim().toLowerCase().replace(/^phone-/,'').replace(/[\s-]/g,'')
  if(!/^[0-9a-f]{32}$/.test(secret))throw Error('Use the PHONE code from Together on your PC.')
  active=true

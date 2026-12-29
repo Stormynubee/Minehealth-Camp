@@ -86,13 +86,13 @@ The client sends a derived access header. Row-level policies compare its digest.
 
 ## Together
 
-Together uses a separate room for two Windows users and an optional linked Android phone. The self-hosted personal sync relay does not provide rooms. Both cloud endpoints start blank.
+Together uses a separate room for two Windows users and an optional linked Android phone. The self-hosted personal sync relay does not provide rooms. Community builds start with both cloud endpoints blank. In a configured Boss Trail release both PCs use the same Windows app. The PC with the protected owner profile creates an invite and the other joins. The relay checks the owner credential and accepts only one guest. Do not copy the host profile to a guest PC.
 
 1. Use a fresh Supabase test project. On the Windows host, run `pwsh -NoProfile -File ./windows/setup-room.ps1` from the camp directory with PowerShell 7.2 or newer. The script stores a separate Windows-protected owner profile and prints only the policy digest. Repeating the command reuses that profile.
 2. In a private copy of [together.sql](../../camp/server/together.sql), replace `__DUO_OWNER_DIGEST__` with the printed digest. Apply that file once, then apply [pocket.sql](../../camp/server/pocket.sql) once. Keep the original templates unchanged.
-3. In a local copy of [duoConfig.json](../../camp/src/duoConfig.json), set the project URL and publishable key. Leave `guestOnly` false for the host build. Set it to true for the partner build. Rebuild the web client before packaging each edition. Keep configured builds and edits out of public commits.
-4. Open **Together** on the host and create an invite. Send the DUO code privately. The other person has 15 minutes to join. Each person chooses whether to share distraction alerts during a focus round. **Stop partner alerts** leaves local reminders on.
-5. To link your own phone, open **Together > My phone** on the host. Enter the one-time phone code in Together on Android within ten minutes. Unlinking the phone leaves the two PCs connected.
+3. For a self-hosted build, set the project URL and publishable key in a local copy of [duoConfig.json](../../camp/src/duoConfig.json). Leave `guestOnly` false to support both PCs, or use true for a dedicated guest build. Rebuild the web client before packaging. Keep configured builds and edits out of source commits.
+4. Open **Room** on the host and create an invite. Send the DUO code privately. The other person has 15 minutes to join. Each person chooses whether to share distraction alerts during a focus round. **Stop partner alerts** leaves local reminders on.
+5. To link your own phone, open **Room → My phone** on the host. Enter the one-time phone code in Room on Android within ten minutes. Unlinking the phone leaves the two PCs connected.
 
 Disconnecting a room clears shared content for both people once online. Use a test room to try this. Personal sync has its own settings and credentials.
 

@@ -6,11 +6,10 @@ import {toast} from 'sonner'
 import {GuardPanel,Grove,ForestDriver,pulse} from './Grove'
 import {uid,get} from './store'
 import {send,onNative,win,phone} from './bridge'
-import {phoneLink,claimPhone,useDuo,startDuo,connect,disconnect,change,preference,markSeen,syncRoom} from './duo'
+import {phoneLink,claimPhone,useDuo,startDuo,canHost,connect,disconnect,change,preference,markSeen,syncRoom} from './duo'
 import {encode,decode} from './morse'
 import {useTick,stamp} from './components/Pomodoro'
 import Item from './Items'
-import cloud from './roomConfig'
 
 function currentRound(d){
  const t=d.focus,now=Date.now()
@@ -84,7 +83,7 @@ function PhoneJoin({d}){
  const [code,set]=useState(''),[busy,wait]=useState(false)
  return <><Cover/><section className="panel linkMobile">
  <header><Item name="gem"/><h2>Bring your room along</h2></header>
- <p>On your PC, connect your teammate first. In Room, open My phone and create a phone code. It lasts 10 minutes.</p>
+ <p>Join your partner on both PCs first. On the host PC, open Room → My phone → Create phone code. Enter that private PHONE code here within 10 minutes.</p>
  <form className="stack" onSubmit={async e=>{
   e.preventDefault();wait(true)
   try{await claimPhone(code);set('')}catch(e){toast.error(e.message)}finally{wait(false)}
@@ -114,6 +113,12 @@ function PocketLink(){
 function Pair({d}){
  const [code,set]=useState(''),[busy,wait]=useState(false)
  useTick()
+ const [host,setHost]=useState(null)
+ useEffect(()=>{
+  let mounted=true
+  canHost().then(value=>{if(mounted)setHost(value)})
+  return()=>{mounted=false}
+ },[])
  const expired=d.expires&&Date.parse(d.expires)<=Date.now()
  const call=async make=>{
   wait(true)
@@ -121,18 +126,18 @@ function Pair({d}){
  }
  const display=d.code?'DUO-'+d.code.match(/.{4}/g).join('-'):''
  return <><Cover/><div className="cols pairCols">
- {!cloud.guestOnly?<section className="panel"><header><Item name="house"/><h2>{d.login?'Your invite':'Start a room'}</h2></header>
- {!d.configured?<p>The room server is not configured for this build.</p>:d.login?<>{expired?<p>Invite expired. Create a fresh one.</p>:<>
+ {host===null&&!d.login?<section className="panel" role="status">Checking this PC…</section>:host||d.login?<section className="panel"><header><Item name="house"/><h2>{d.login?'Your invite':'Start a room'}</h2></header>
+ {d.login?<>{expired?<p>Invite expired. Create a fresh one.</p>:<>
  <p>Send this once to your teammate through a private channel. Expires in {stamp(Date.parse(d.expires)-Date.now())}.</p>
  <code className="invite">{display}</code><button className="primary" onClick={run(async()=>{await navigator.clipboard.writeText(display);toast('Invite copied')})}><Copy size={17}/>Copy invite</button></>}
- <div className="row"><small>{d.text}</small><Leave pending/></div></>:<><p>On the host PC, create a one-time invitation for your teammate. Only shared tasks, Morse notes and the focus timer belong in this room.</p>
+ <div className="row"><small>{d.text}</small><Leave pending/></div></>:<><p>Create a private DUO code. Your partner has 15 minutes to enter it in Room on their PC.</p>
  <button className="primary" disabled={busy} onClick={()=>call(true)}><Plus size={17}/>Create invite</button></>}
  {expired&&<button onClick={()=>call(true)} disabled={busy}>Create new invite</button>}
  </section>:<section className="panel"><header><Item name="gem"/><h2>Join your teammate</h2></header>
- <p>Use the DUO invitation. Keep your personal device sync code private.</p>
+ <p>Paste the DUO code your partner created on their PC. Keep your personal sync code private.</p>
  <form className="stack" onSubmit={e=>{e.preventDefault();call(false)}}>
  <input autoComplete="off" disabled={busy||d.login} value={code} onChange={e=>set(e.target.value)} aria-label="Team invitation" placeholder="DUO-…" maxLength={56}/>
- <button className="primary" disabled={busy||d.login||!d.configured||!/^duo-/i.test(code.trim())}>Join room <ArrowRight size={17}/></button></form>
+ <button className="primary" disabled={busy||d.login||!d.configured||!/^duo-(?:[a-f0-9]{4}-?){7}[a-f0-9]{4}$/i.test(code.trim())}>Join room <ArrowRight size={17}/></button></form>
  {!d.login&&d.text&&<p>{d.text}</p>}</section>}
  <section className="panel duoGuide"><header><Item name="book"/><h2>Inside the room</h2></header>
  <div><Item name="quest"/><span><b>Shared quests</b>Make a list and check things off together.</span></div>
@@ -231,6 +236,7 @@ function Messages({d}){
 export default function Together(){
  const d=useDuo()
  useTick()
+ if(!d.configured)return <><Cover/><section className="panel linkMobile"><h2>Room unavailable</h2><p>The room server is not configured for this build. Use the same room-enabled edition as your partner.</p></section></>
  if(!d.paired)return phone?<PhoneJoin d={d}/>:<Pair d={d}/>
  return <><Cover paired/><div className="roomStatus"><i className={d.online?'lit':''}/><span>{d.text}{d.pending?' · '+d.pending+' pending':''}</span>
  <button className="flat" aria-label="Refresh room" onClick={syncRoom}><RefreshCw size={15}/></button>

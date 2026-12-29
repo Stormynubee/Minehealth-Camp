@@ -1,6 +1,6 @@
 # Boss Trail app updates
 
-The personal Windows and Android shells include a pinned verifier and an offline copy of Camp. Public Community builds remain unconfigured. The update feed is independent of pairing and sync. Checks contact raw.githubusercontent.com on startup, when connectivity returns and every 15 minutes while visible. A foreground event also checks if due. Each device downloads only its own channel.
+The personal Windows and Android shells include a pinned verifier and an offline copy of Camp. Public Community builds remain unconfigured. The update feed is independent of pairing and sync. Boss Trail staging requires the camp_boss_sync project with the camp_duo and camp_pocket functions installed. The staging script selects only the project URL, publishable key and sync table from the build settings. The same Windows release supports the provisioned host and an invited guest. Keep all device credentials out of the release. Checks contact raw.githubusercontent.com on startup, when connectivity returns and every 15 minutes while visible. A foreground event also checks if due. Each device downloads only its own channel.
 
 ## Source and release order
 
@@ -42,6 +42,10 @@ python3 camp/updates/publish.py "$DEST" --native
 ```
 
 The signed metadata binds platform, version and both encrypted and decrypted SHA-256 hashes. The native client verifies the signature and ciphertext before decryption. Native and web releases share one branch and preserve each other's files. Each native publication replaces all three native channels. A native release includes the current web updater, so keep its embedded web version consistent with the corresponding published web build.
+
+### Windows only
+
+For a Windows-only release, prepare a fresh destination as above, run windows/build.ps1 with the SDK and loader from pc/camp, then run the resulting Camp executable with --check --check-battle in pc/artifacts. Run `node camp/updates/native/build.cjs pack-windows "$STAGE" "$DEST" "$VERSION"`. Compile TestFeed.cs with the staged windows/NativeUpdate.cs and run TestFeed.exe windows pc/artifacts/Minehealth-3.7.1.exe from the destination. Publish with `python3 camp/updates/publish.py "$DEST" --windows-native`. Verify the live hash, distribute the tested executable in the Windows ZIP and mark the Windows release as non-latest to preserve the Android fallback link.
 
 ### Android only and public fallback
 

@@ -58,10 +58,10 @@ On Windows you can optionally draft a new written question. Configure your own k
 
 On Android, open **Boards → Limits** for instructions on setting YouTube’s own Shorts reminder. It can be dismissed. Forest can still nudge you during focus sessions if you grant usage access. On Windows, see the [optional browser extension guide](Shorts-Guard/README.md).
 
-### Test a shared room
+### Connect two PCs in a shared room
 
-1. Use the configured host and partner editions with the same relay. The public Community APK and ZIP are for solo use or self-hosting.
-2. Keep both Camp apps open. On the host PC, click the blue gem → **Room → Create invite**. Send only the **DUO** code privately. The other person enters it under **Join room** within 15 minutes.
+1. Both people can use the same [Boss Trail Windows ZIP](https://github.com/Stormynubee/Minehealth-Camp/releases/download/windows-v3.7.12/Minehealth-Boss-Trail-Windows-x64.zip). Extract it and run **Minehealth-Boss-Trail.exe**. One PC needs a provisioned host profile. The other PC can join by invitation. The Community downloads above do not include the room service.
+2. Keep both Camp apps open. On the host PC, click **Room → Create invite**. Send only the **DUO** code privately. The other person enters it under **Join room** within 15 minutes.
 3. Add a shared task. Have the other person check it off and send a note back. Open **Notes** to decode it. Morse is readable and is no substitute for encryption.
 4. Choose **Invite to focus** and wait for acceptance. To use the pet, open Miso alongside Camp and right-click it for notes and emotes.
 5. **My phone** creates a separate ten-minute PHONE code for your own phone. Never send someone your personal sync or PHONE code.

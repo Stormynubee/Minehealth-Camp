@@ -10,7 +10,7 @@ python3 camp/updates/release_source.py > "$stage/source.sha"
 cp -r camp/{build.cjs,package.json,src,web} "$stage"
 python3 camp/android/prepare_compat.py "$stage/androidbuild"
 for dir in "$stage" "$stage/androidbuild"; do
-  cp "$cloud" "$dir/src/cloud.json"
+  python3 camp/updates/configure.py "$cloud" "$dir/src"
   ln -s "$PWD/camp/node_modules" "$dir/node_modules"
   (cd "$dir" && node build.cjs)
 done
