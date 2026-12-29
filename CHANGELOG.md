@@ -1,5 +1,11 @@
 # Camp release history
 
+## Boss Trail 3.7.21 | Command Code connection fix
+
+- Miso and Camp on Windows forced an invalid TLS setting, so Command Code requests closed during the secure connection and showed only the offline reply. Both apps now use TLS 1.2 and receive online replies.
+- The desktop self-test checks the secure transport setting so the regression cannot return.
+- Both Windows apps update through their existing feeds. Android stays on 3.7.19 and web build 10 is unchanged.
+
 ## Boss Trail 3.7.20 | Miso’s desktop menu
 
 - Right-click Miso or Pip for a portrait, a status line and three illustrated play commands. Study, partner and desktop shortcuts share the same menu.

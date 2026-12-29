@@ -255,7 +255,8 @@ public partial class Cat {
     File.WriteAllText("qa/result.txt","Engine OK · "+n+" intervals, grace, cooldown, break, timer, mobile handoff, chat parsing.");
     Require(Agent.Transport(System.Net.WebExceptionStatus.NameResolutionFailure).Contains("DNS"),"DNS hint");
     Require(Agent.Transport(System.Net.WebExceptionStatus.TrustFailure).Contains("certificate"),"certificate hint");
-    Require((System.Net.ServicePointManager.SecurityProtocol&(System.Net.SecurityProtocolType.Ssl3|System.Net.SecurityProtocolType.Tls))==0,"legacy transport");
+    Require(System.Net.ServicePointManager.SecurityProtocol.HasFlag(System.Net.SecurityProtocolType.Tls12)&&
+      (System.Net.ServicePointManager.SecurityProtocol&(System.Net.SecurityProtocolType.Ssl3|System.Net.SecurityProtocolType.Tls))==0,"secure transport");
     string pipeName=CampForest.PartnerPipe.Name+".check."+Guid.NewGuid().ToString("N");
     var serverTest=CampForest.PartnerPipe.Listen(pipeName,s=>{
       Require(s==".... ..","mail request");return System.Threading.Tasks.Task.FromResult("HI "+new string('.',24000));

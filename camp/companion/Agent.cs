@@ -9,10 +9,11 @@ using System.Threading.Tasks;
 namespace Miso {
 public class Answer {public string Text="",Error="";}
 public class Agent {
- // The framework compiler otherwise defaults to SSL3 / TLS 1.0.
+ // The framework compiler otherwise defaults to SSL3 / TLS 1.0. Setting this
+ // to 0 breaks the handshake on .NET Framework, so require TLS 1.2.
  static Agent(){
-  try{ServicePointManager.SecurityProtocol=(SecurityProtocolType)0;}
-  catch(NotSupportedException){ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;}
+  try{ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;}
+  catch(NotSupportedException){ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls;}
  }
  public static string Transport(WebExceptionStatus status){
   switch(status){
