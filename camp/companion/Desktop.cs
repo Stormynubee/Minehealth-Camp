@@ -72,6 +72,7 @@ public partial class Cat {
   BindDrag(mini,false,pill);
   mini.MouseRightButtonUp+=delegate{Menu();};
   mini.MouseEnter+=delegate{if(actionTo<e.time&&Pose()==1){action=7;actionTo=Engine.Now()+1200;}};
+  TrackStar(mini);
   if(!test)mini.Show();
  }
  void MakeTray(){
@@ -209,7 +210,7 @@ public partial class Cat {
  }
  void Quit(){
    exiting=true;if(secretHook!=null){secretHook.Dispose();secretHook=null;}
-   if(chat!=null)chat.Close();if(meowMoon!=null)meowMoon.Close();
+   if(chat!=null)chat.Close();if(meowMoon!=null)meowMoon.Close();if(star!=null)star.Close();
    StopPlay();if(!forestTest)CampForest.Bus.Clear(CampForest.Bus.Ready);Save();if(tick!=null)tick.Stop();if(anim!=null)anim.Stop();
    if(tray!=null){tray.Visible=false;tray.Dispose();}if(icon!=null)icon.Dispose();
    Application.Current.Shutdown();

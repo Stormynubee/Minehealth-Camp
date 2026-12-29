@@ -75,6 +75,71 @@ public partial class Cat {
    meowPlayer.Play();
   }catch{}
  }
+ static void ClickThrough(Window w){
+  try{
+   var h=new WindowInteropHelper(w).Handle;
+   int style=GetWindowLong(h,GWL_EXSTYLE);
+   SetWindowLong(h,GWL_EXSTYLE,style|WS_EX_TRANSPARENT|WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE);
+  }catch{}
+ }
+ Window star;
+ static Grid StarIcon(bool pulse){
+  var host=new Grid{Width=52,Height=52,IsHitTestVisible=false};
+  var glow=new Ellipse{Fill=new RadialGradientBrush(Color.FromArgb(245,255,224,106),Color.FromArgb(0,255,174,62))};
+  host.Children.Add(glow);
+  if(pulse)glow.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(.56,1,TimeSpan.FromSeconds(1.6)){
+   AutoReverse=true,RepeatBehavior=RepeatBehavior.Forever,EasingFunction=new SineEase{EasingMode=EasingMode.EaseInOut}});
+  string[] pixels={
+   "......#......",
+   ".....#w#.....",
+   ".....#y#.....",
+   "....#wyg#....",
+   ".###wwyyg###.",
+   "#wwwwyyggggg#",
+   ".#yyygggggo#.",
+   "..#ygggggo#..",
+   "...#ggggo#...",
+   "..#ygggggo#..",
+   "..#gg###go#..",
+   "..#o#...#o#..",
+   "..##.....##.."
+  };
+  var art=new Canvas{Width=26,Height=26,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+  RenderOptions.SetEdgeMode(art,EdgeMode.Aliased);
+  for(int y=0;y<pixels.Length;y++)for(int x=0;x<pixels[y].Length;x++){
+   char p=pixels[y][x];if(p=='.')continue;
+   var r=new Rectangle{Width=2,Height=2,Fill=C(p=='#'?Ink:p=='w'?"#FFFDE7":p=='y'?"#FFF394":p=='g'?Gold:"#EE9142")};
+   Canvas.SetLeft(r,2*x);Canvas.SetTop(r,2*y);art.Children.Add(r);
+  }
+  host.Children.Add(art);
+  return host;
+ }
+ void TrackStar(Window cat){
+  cat.IsVisibleChanged+=delegate{RefreshStar();};
+  cat.LocationChanged+=delegate{if(a.starLit&&cat==MeowTarget())RefreshStar();};
+  cat.SizeChanged+=delegate{if(a.starLit&&cat==MeowTarget())RefreshStar();};
+ }
+ void RefreshStar(){
+  if(exiting)return;
+  var target=MeowTarget();
+  if(!a.starLit||target==null||!target.IsVisible){
+   if(star!=null&&star.IsVisible){star.Hide();star.Content=null;}
+   return;
+  }
+  if(star==null){
+   star=Glass(52,52,a.onTop);star.ShowActivated=false;
+   if(forestTest)star.Opacity=0;
+   star.SourceInitialized+=delegate{ClickThrough(star);};
+  }
+  if(star.Topmost!=a.onTop)star.Topmost=a.onTop;
+  double x=target.Left+target.Width/2;
+  if(meowMoon!=null&&meowMoon.IsVisible)x+=x+78<=Bounds().Right?52:-52;
+  Place(star,x-star.Width/2,target.Top-34);
+  if(!star.IsVisible){
+   star.Content=StarIcon(!forestTest&&SystemParameters.ClientAreaAnimation);
+   star.Show();
+  }
+ }
  Window MeowTarget(){
   if(friendWindow!=null&&friendWindow.IsVisible)return friendWindow;
   return mini;
@@ -86,10 +151,11 @@ public partial class Cat {
   Place(meowMoon,target.Left+target.Width/2-meowMoon.Width/2,target.Top-meowMoon.Height+Math.Min(12,target.Height*.14));
  }
  void ShowMeowMoon(){
-  if(forestTest||exiting)return;
+  if(exiting)return;
   if(meowMoon==null){
    meowMoon=Glass(108,94,true);meowMoon.ShowActivated=false;meowMoon.Title="Miso • Meow";meowMoon.ShowInTaskbar=false;meowMoon.WindowStartupLocation=WindowStartupLocation.Manual;
-   var host=new Grid{Width=108,Height=94};
+   meowMoon.IsVisibleChanged+=delegate{RefreshStar();};
+   var host=new Grid{Width=108,Height=94,Opacity=forestTest?0:1};
    var icon=MoonIcon(4);icon.HorizontalAlignment=HorizontalAlignment.Center;icon.VerticalAlignment=VerticalAlignment.Bottom;icon.Margin=new Thickness(0,0,0,8);
    host.Children.Add(icon);
    meowBob=new TranslateTransform();
@@ -105,11 +171,7 @@ public partial class Cat {
   PlaceMeowMoon();
   meowMoonUntil=Engine.Now()+4600;
   meowMoon.Show();
-  try{
-   var h=new WindowInteropHelper(meowMoon).Handle;
-   int style=GetWindowLong(h,GWL_EXSTYLE);
-   SetWindowLong(h,GWL_EXSTYLE,style|WS_EX_TRANSPARENT|WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE);
-  }catch{}
+  ClickThrough(meowMoon);
   if(SystemParameters.ClientAreaAnimation){
    var fade=new DoubleAnimationUsingKeyFrames();
    fade.KeyFrames.Add(new LinearDoubleKeyFrame(0,KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(0))));

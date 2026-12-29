@@ -44,7 +44,8 @@ public class State: Pocket {
  public bool night=true;
  public string shortcut="";
  public long meowAt=0;
- public string meowSeen="";
+ public string meowSeen="",starId="";
+ public bool starLit;
  public double left=-1,top=-1;
 }
 public static class Store{

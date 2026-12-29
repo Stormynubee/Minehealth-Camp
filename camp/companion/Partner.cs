@@ -8,7 +8,7 @@ using CampForest;
 namespace Miso {
 public partial class Cat {
  public class Mailbox {
-  public string room="",error="",meowId="";
+  public string room="",error="",meowId="",incomingId;
   public bool paired,online,quiet,accepted;
   public int pending,meowCoat;
   public long meowAt,meowTime;
@@ -126,12 +126,29 @@ public partial class Cat {
   }else Tell(result.error!=""?result.error:"Check the room before sending.");
   UpdatePost();PollMail();
  }
+ // The ID and its unread bit stay on this PC. The room handle changes on
+ // every Camp restart, so it cannot serve as a read marker.
+ void SetStar(string id,bool lit){
+  if(a.starId==id&&a.starLit==lit)return;
+  a.starId=id;a.starLit=lit;
+  RefreshStar();
+  if(!forestTest)Save();
+ }
+ void ApplyStarPeek(Mailbox box,int session){
+  // Ignore an in-flight result if Moonrise opened and closed during the call.
+  if(session!=chatSession||ChatVisible||!String.IsNullOrEmpty(box.error))return;
+  if(!box.paired){SetStar("",false);return;}
+  // Older Camp versions omit this field. Keep any outstanding star.
+  if(!String.IsNullOrEmpty(box.incomingId)&&box.incomingId!=a.starId)SetStar(box.incomingId,true);
+ }
  async void PollPeek(){
   if(forestTest||exiting||peeking)return;
+  int session=chatSession;
   peeking=true;
   try{
    var box=await MailCall("peek");
    if(exiting)return;
+   ApplyStarPeek(box,session);
    if(box.meowAt>a.meowAt){a.meowAt=box.meowAt;Save();UpdateMeowUi();}
    if(box.paired&&!String.IsNullOrEmpty(box.meowId)&&box.meowId!=a.meowSeen){
     a.meowSeen=box.meowId;Save();

@@ -20,6 +20,8 @@ Emotes include a preset ID, coat number and Morse caption inside the encrypted n
 
 Moonrise messages, replies and photos use a separate history inside the encrypted room. Each message body is encrypted in the local queue and cache using AES-GCM with a room-derived key. The client migrates existing 3.7.24 chat items on successful sync. Update all linked devices. Old builds and offline copies may still show previous messages until updated. Ordinary Morse notes remain readable in Room.
 
+The visible star can signal an unread message to anyone looking at the desktop. Camp passes the latest incoming message ID to Miso in the background without opening the message body. Miso keeps that random ID and an unread flag in local settings. Opening Moonrise clears the flag on this PC without sending a read receipt.
+
 The shortcut is a convenience for screen privacy. Anyone with the shortcut can open the window on an unlocked, paired PC. Local software running as the user and devices holding the room secret are inside the trust boundary. The keyboard shortcut matcher tracks prefix length in memory and does not log keystrokes. Focused applications can still receive those keys. Custom shortcuts are protected with Windows DPAPI for the current account. The dismiss shortcut clears the local view and draft. It cannot recall sent or queued content, clear another application's input or prevent screenshots.
 
 Keep the Windows room owner profile, phone code and personal sync code private. Send a partner only the temporary DUO invite. Revoke a linked phone if you lose access to it.

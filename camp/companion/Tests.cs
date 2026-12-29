@@ -108,6 +108,45 @@ public partial class Cat {
    gate.newShortcut.Password==""&&gate.replyId==""&&gate.messages.Children.Count==0&&gate.chatRoom=="","dismiss clears private state");
   gate.exiting=true;gate.chat.Close();
  }
+ static void CheckStar(){
+  var first=new Cat(true);
+  var peek=new Mailbox{paired=true,incomingId="fixture-1"};
+  first.ApplyStarPeek(peek,0);
+  Require(first.a.starLit&&!Store.Portable(first.a).Contains("fixture-1"),"star is local");
+  var c=new Cat(true);
+  c.a=Store.Json().Deserialize<State>(Store.Json().Serialize(first.a));
+  c.e=new Engine(c.a);
+  c.MakeMini(true);c.mini.Opacity=0;c.mini.Show();
+  Require(c.star.IsVisible&&!c.star.ShowActivated&&!c.star.ShowInTaskbar,"restore star on restart");
+  var handle=new System.Windows.Interop.WindowInteropHelper(c.star).Handle;
+  int mask=WS_EX_TRANSPARENT|WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE;
+  Require((GetWindowLong(handle,GWL_EXSTYLE)&mask)==mask,"star is click through");
+  c.ApplyStarPeek(new Mailbox{error="offline"},0);
+  c.ApplyStarPeek(new Mailbox{paired=true},0);
+  c.Page(1);c.ResetPartner();
+  Require(c.star.IsVisible,"offline, old client and AI preserve star");
+  c.mini.Hide();Require(!c.star.IsVisible&&c.a.starLit,"no floating star while away");
+  c.mini.Show();Require(c.star.IsVisible,"star returns with cat");
+  c.EnsureChat();c.chat.ShowActivated=false;c.chat.Opacity=0;c.ShowChat();
+  Require(!c.star.IsVisible&&!c.a.starLit,"opening clears star immediately");
+  c.HideChat();c.ApplyStarPeek(peek,c.chatSession);
+  Require(!c.star.IsVisible,"quick open and close stays read");
+  peek.incomingId="fixture-2";
+  c.ApplyStarPeek(peek,c.chatSession);Require(c.star.IsVisible,"next message lights star");
+  c.ShowChat();
+  c.ApplyChat(new Mailbox{paired=true,room="fixture",incomingId="fixture-3",chats=new[]{new ChatLine{id="fixture-3",text="hi"}}});
+  c.HideChat();c.ApplyStarPeek(peek,c.chatSession-1);
+  peek.incomingId="fixture-3";c.ApplyStarPeek(peek,c.chatSession);
+  Require(!c.star.IsVisible&&c.a.starId==peek.incomingId,"visible chat and late polls stay read");
+  c.ApplyStarPeek(new Mailbox{paired=false},c.chatSession);
+  Require(c.a.starId==""&&!c.a.starLit,"forget disconnected room");
+  c.exiting=true;c.chat.Close();c.star.Close();c.mini.Close();
+  var scene=new Canvas{Background=C("#282642")};
+  var icon=StarIcon(false);Canvas.SetLeft(icon,74);Canvas.SetTop(icon,10);scene.Children.Add(icon);
+  var pip=new Player{Width=152,Height=120,pet=new Kitten(),coat=2,second=true};
+  Canvas.SetLeft(pip,24);Canvas.SetTop(pip,44);scene.Children.Add(pip);
+  Draw(scene,200,180,"pip-star");
+ }
  static void CheckStride(){
   // A planted paw offsets the same distance that the body travels.
   Require(Math.Abs(Player.Plant(.12)-Player.Plant(.38)-.26)<1e-8,"planted foot");
@@ -250,12 +289,23 @@ public partial class Cat {
    .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
   choose("Invite Pip");c.Advance();
   Require(c.playing&&c.friendWindow.IsVisible&&c.lead.Visibility==Visibility.Visible,"spawn Pip");
+  c.SetStar("fixture",true);
+  Require(c.star.IsVisible&&Math.Abs(c.star.Left+26-c.friendWindow.Left-c.friendWindow.Width/2)<2,"star follows Pip");
   c.friendWindow.Top=c.Bounds().Top;c.Drop(c.friendWindow,true);
+  Require(Math.Abs(c.star.Top-c.Bounds().Top)<2,"star stays on screen");
+  double centered=c.star.Left;
+  c.ShowMeowMoon();
+  Require(c.star.IsVisible&&Math.Abs(c.star.Left-centered)>40,"star moves aside for moon");
+  c.meowTrack.Stop();c.meowMoon.Hide();
+  Require(c.star.IsVisible&&Math.Abs(c.star.Left-centered)<2,"star outlasts moon");
+  c.meowMoon.Close();
   Require(c.yard.pal.y==c.Floor,"drop Pip");
   choose("Throw yarn");c.Advance();Require(c.toy.IsVisible,"show yarn");
   choose("Butterfly");c.Advance();
   Require(c.toy.IsVisible&&c.toyArt.Source!=c.yarn,"butterfly replaces yarn");
-  c.StopPlay();c.e.Begin("focus",25);
+  c.StopPlay();Require(c.star.IsVisible,"star survives play pause");
+  c.SetStar("fixture",false);c.star.Close();
+  c.e.Begin("focus",25);
   long deadline=c.a.end;
   c.panel=Glass(432,708,true);c.panel.Opacity=0;c.panel.ShowActivated=false;c.panel.Show();c.page=2;
   c.CheckPlay();c.Advance();
@@ -282,7 +332,7 @@ public partial class Cat {
  }
  public static int Tests(){
    try{
-    CheckPlayground();CheckChatRecovery();
+    CheckPlayground();CheckChatRecovery();CheckStar();
     var cat=new Cat(true);var a=cat.a;var e=cat.e;
     int n=0;
     Require(Engine.Days.Length==22&&Engine.All.Length==128&&Engine.All.Count(b=>b.optional)==15,"source calendar");
@@ -350,7 +400,7 @@ public partial class Cat {
     pet.SetMailbox(new Mailbox());
     Require(!pet.post.IsEnabled,"disconnected");
     pet.ResetPartner();Require(pet.roomHandle=="","folded");
-    File.AppendAllText("qa/result.txt","\nPassed full photo request, emotes, cooldown, shortcuts, distinct AI and room views, offline, focus and transport checks.");
+    File.AppendAllText("qa/result.txt","\nPassed persistent star, full photo request, emotes, cooldown, shortcuts, distinct AI and room views, offline, focus and transport checks.");
     cat=new Cat(true);
     for(int i=0;i<5;i++){
       var v=cat.Page(i);Draw(v,432,708,"page"+i);cat.Refresh();Draw(v,432,708,"page"+i);

@@ -231,6 +231,7 @@ public partial class Cat {
    chat.Dispatcher.BeginInvoke(new Action(HideChat));
  }
  void FocusChatWindow(){
+  if(forestTest)return;
   try{
    if(!ChatVisible)return;
    var h=new WindowInteropHelper(chat).Handle;
@@ -253,6 +254,7 @@ public partial class Cat {
   if(chat.Content==null)chat.Content=BuildChatRoot();
   chatError="Loading…";RebuildChat(true);
   chat.Show();chat.Topmost=true;
+  SetStar(a.starId,false);
   FocusChatWindow();
   if(Application.Current!=null)Application.Current.Dispatcher.BeginInvoke(new Action(FocusChatWindow),DispatcherPriority.Input);
   PollChat();
@@ -715,6 +717,7 @@ public partial class Cat {
    bool follow=changed||chatScroll==null||chatScroll.ScrollableHeight-chatScroll.VerticalOffset<48;
    chatListKey=key;chats=list;RebuildChat(follow);
   }else UpdateChatControls();
+  if(ChatVisible&&room!=""&&!String.IsNullOrEmpty(box.incomingId))SetStar(box.incomingId,false);
  }
  async Task<bool> SendChatValue(string text,string image){
   if(chatSending||chatRoom==""||!ChatVisible)return false;

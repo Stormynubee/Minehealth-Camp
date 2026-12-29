@@ -157,7 +157,7 @@ public partial class Cat {
     Gap(12),T("Extra apps · process names separated by commas",13,Ink,true),Gap(5),extra,Gap(12),
     T("Personal Pomodoro",18,Ink,true),Gap(7),Row(Stack(T("Focus minutes",13,Muted),Gap(4),work),Stack(T("Rest minutes",13,Muted),Gap(4),rest)),Gap(11),
     T("Optional study preferences  •  Shared with plan",13,Ink,true),Gap(5),prefs,Gap(8),Btn("Save apps, timer & preferences",write,Ink,White),Gap(15),
-    T("Desktop",18,Ink,true),start,Check("Keep cat on top",a.onTop,x=>{a.onTop=x;mini.Topmost=x;Save();}),
+    T("Desktop",18,Ink,true),start,Check("Keep cat on top",a.onTop,x=>{a.onTop=x;mini.Topmost=x;RefreshStar();Save();}),
     Check("Chime when a timer ends",!a.quiet,x=>{a.quiet=!x;Save();}),
     Gap(13),T("Command Code",18,Ink,true),Gap(3),
     Check("Use V4 Flash instead of V4.1 Flash",a.useV4,x=>{a.useV4=x;aiLinkState="";Save();}),

@@ -299,12 +299,15 @@ with sync_playwright() as pl:
  wait(b,"JSON.parse(localStorage.getItem('camp.together.1')).data.messages.some(m=>m.emote==='meow' && m.coat===2)")
  mk=pet(b,'peek')
  assert mk['meowId'] and mk['meowCoat']==2
+ assert mk['incomingId']==pet(a,'peek')['incomingId']==''
+ assert 'incomingId' not in pet(b,'status') and 'incomingId' not in inbox
  assert pet(a,'status')['meowAt']>0
  before=pet(b,'notes',rb)['notes']
  assert pet(a,'thread-send',rb,'wrong room').get('error')
  offline.add(a)
  assert pet(a,'thread-send',ra,'Hello partner 📚')['accepted']
  assert pet(a,'thread')['chats'][-1]['pending']
+ assert pet(a,'peek')['incomingId']==''
  assert 'Hello partner' not in a.evaluate("JSON.stringify(localStorage)")
  assert not pet(a,'status')['pending']
  offline.clear()
@@ -315,7 +318,12 @@ with sync_playwright() as pl:
  flush(a)
  sync(b)
  wait(b,"JSON.parse(localStorage.getItem('camp.together.1')).data.thread?.length===2")
+ peek=pet(b,'peek')
+ assert set(peek)==set('paired online quiet room pending meowAt incomingId meowId meowTime meowCoat'.split())
+ assert 'Hello partner' not in str(peek) and testimg not in str(peek)
  cl=pet(b,'thread')
+ assert peek['incomingId']==cl['incomingId']==cl['chats'][-1]['id']
+ assert pet(a,'peek')['incomingId']==''
  assert len(cl['chats'])==2 and cl['chats'][0]['text']=='Hello partner 📚' and not cl['chats'][0]['mine'] and cl['chats'][1]['image'].startswith('data:image/png')
  assert pet(b,'notes',rb)['notes']==before
  assert 'Hello partner' not in b.evaluate("JSON.stringify(localStorage)") and testimg not in b.evaluate("JSON.stringify(localStorage)")
@@ -330,6 +338,9 @@ with sync_playwright() as pl:
  wait(a,"JSON.parse(localStorage.getItem('camp.together.1')).data.thread?.length===3")
  assert pet(a,'peek')['meowCoat']==3
  response=pet(a,'thread')['chats'][-1]
+ assert pet(a,'peek')['incomingId']==response['id']
+ assert pet(b,'peek')['incomingId']==peek['incomingId']
+ print('PASS private incoming IDs for photos and replies, independent of own sends, notes and meows',flush=True)
  assert response['text']=='reply 🐈' and response['replyTo']==cl['chats'][0]['id']
  assert pet(b,'notes',rb)['notes']==before
  # Simulate a 3.7.24 cache plus a queued message on an offline, linked PC.
@@ -348,6 +359,7 @@ with sync_playwright() as pl:
  assert pet(old,'notes',handle)['notes']==before and not pet(old,'reveal',handle,legacy['id']).get('plain')
  assert 'Older text' not in old.locator('body').inner_text() and 'Queued legacy' not in old.locator('body').inner_text()
  assert len(pet(old,'thread')['chats'])==5
+ assert pet(old,'peek')['incomingId']==peek['incomingId']
  offline.clear()
  sync(old)
  flush(old)

@@ -285,6 +285,10 @@ async function petMail(r){
  const paired=!!state.paired
  const quiet=!!(view.focus?.end>Date.now())
  const info={paired,online:view.online,quiet,room:paired?petHandle:'',pending:view.pending,meowAt:meowAt()}
+ // Compare the committed incoming ID only. A background peek must never
+ // open message bodies, or count a local send, note or meow as new mail.
+ if(paired&&(r.op==='peek'||r.op==='thread'||r.op==='chat-list'))
+  info.incomingId=thread(state.data).filter(m=>m.by!==state.side).at(-1)?.id||''
  if(r.op==='thread'||r.op==='chat-list'){
   const pending=new Set(state.queue.filter(isChat).map(op=>op.value.id))
   const list=paired?thread(state.queue.reduce(apply,state.data)):[]

@@ -1,5 +1,11 @@
 # Camp release history
 
+## Boss Trail 3.7.26 | Pip’s star
+
+- Incoming Moonrise texts, replies, emoji and photos light a small pixel star over Pip on Windows. It follows Miso when Pip is away. Opening Moonrise clears it on that PC.
+- The star survives restarts and quiet periods. The meow moon can appear alongside it. No preview, name, count or sound accompanies the star.
+- Camp and Miso update together on Windows. Web build 14 also reaches Android, which stays on native 3.7.19.
+
 ## Boss Trail 3.7.25 | Moonrise and Room privacy
 
 - The code opens a separate partner conversation. Camp keeps private texts, emoji, replies and images out of Morse notes, message badges and ordinary emote history. Existing 3.7.24 chat items move to the encrypted thread at sync. Update all devices.
