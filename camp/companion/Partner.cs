@@ -8,8 +8,8 @@ using CampForest;
 namespace Miso {
 public partial class Cat {
  public class Mailbox {
-  public string room="",error="",meowId="",incomingId;
-  public bool paired,online,quiet,accepted,unchanged,typing;
+  public string room="",error="",meowId="",incomingId,sentId;
+  public bool paired,online,quiet,accepted,unchanged,typing,retrying;
   public string tag="";
   public int pending,meowCoat;
   public long meowAt,meowTime;
@@ -146,8 +146,8 @@ public partial class Cat {
   }else Tell(result.error!=""?result.error:"Check the room before sending.");
   UpdatePost();PollMail();
  }
- // The ID and its unread bit stay on this PC. The room handle changes on
- // every Camp restart, so it cannot serve as a read marker.
+ // The ID and its unread bit stay on this PC. The latest incoming message
+ // ID, rather than a connection or room ID, determines the unread state.
  void SetStar(string id,bool lit){
   if(a.starId==id&&a.starLit==lit)return;
   a.starId=id;a.starLit=lit;
@@ -195,7 +195,7 @@ public partial class Cat {
   try{
    string reply=await RoomRequest(request);
    return Store.Json().Deserialize<Mailbox>(reply)??new Mailbox{error="Check your Minehealth version."};
-  }catch{return new Mailbox{error="Reconnecting to Room… Check Minehealth if this continues."};}
+  }catch{return new Mailbox{retrying=true,error="Reconnecting to Room…"};}
   finally{channel.Release();}
  }
  void SetMailbox(Mailbox box){

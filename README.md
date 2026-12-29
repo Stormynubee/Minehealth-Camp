@@ -12,7 +12,7 @@
   <a href="docs/camp/BUILD.md"><img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-92ccff?style=flat-square&amp;labelColor=20243d"></a>
   <a href="docs/camp/BUILD.md#android"><img alt="Android 8+" src="https://img.shields.io/badge/Android-8%2B-b0ee78?style=flat-square&amp;labelColor=20243d"></a>
   <a href="docs/camp/SYNC.md"><img alt="Storage local first" src="https://img.shields.io/badge/Storage-local%20first-fbd389?style=flat-square&amp;labelColor=20243d"></a>
-  <a href="CHANGELOG.md"><img alt="Boss Trail 3.7.28" src="https://img.shields.io/badge/Boss_Trail-3.7.28-cdb4ff?style=flat-square&amp;labelColor=20243d"></a>
+  <a href="CHANGELOG.md"><img alt="Boss Trail 3.7.29" src="https://img.shields.io/badge/Boss_Trail-3.7.29-cdb4ff?style=flat-square&amp;labelColor=20243d"></a>
 </p>
 <p align="center">
   <b><a href="https://github.com/Stormynubee/Minehealth-Camp/archive/refs/heads/main.zip">Download source</a> · <a href="#download-minehealth-camp">Install Camp</a> · <a href="docs/camp/BUILD.md">Native builds</a> · <a href="docs/camp/SYNC.md">Pair devices</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="CONTRIBUTING.md">Contribute</a></b>
@@ -20,15 +20,15 @@
 
 ## Download Minehealth Camp
 
-### Boss Trail 3.7.28
+### Boss Trail 3.7.29
 
 **[Windows x64 with Miso](https://github.com/Stormynubee/Minehealth-Camp/releases/latest/download/Minehealth-Boss-Trail-Windows-x64.zip)** · **[Android APK](https://github.com/Stormynubee/Minehealth-Camp/releases/latest/download/Minehealth-Boss-Trail.apk)** · [Release notes and checksums](https://github.com/Stormynubee/Minehealth-Camp/releases/latest)
 
-On Windows, extract the ZIP and run **Minehealth-Boss-Trail.exe**. The optional desktop companion keeps the filename **Miso-3.7.0.exe** for existing shortcuts. Both apps check for signed updates at launch and every 15 minutes while running, including in the tray. From 3.7.17 onward, both apps restart themselves to apply a verified update when idle. If you are upgrading from an earlier version, quit each app from the tray and reopen it once after the download. Windows may show a publisher warning because the executables lack Authenticode signatures.
+On Windows, extract the ZIP and run **Minehealth-Boss-Trail.exe**. The optional desktop companion keeps the filename **Miso-3.7.0.exe** for existing shortcuts. Starting with 3.7.29, either running app checks both installed Windows apps at launch and every five minutes, including in the tray. Each verifies its own signed build and restarts when safe. A closed app picks up a staged update on its next launch. From 3.7.17 onward, both apps restart themselves to apply a verified update when idle. If you are upgrading from an earlier version, quit each app from the tray and reopen it once after the download. Windows may show a publisher warning because the executables lack Authenticode signatures.
 
-The Android app remains at 3.7.19 and receives web build 16 automatically. It keeps the Windows conversation out of Room notes. Boss Trail 3.7.19 for Android 8+ checks for signed updates every 15 minutes while in the foreground and catches up when you return. Tap the gear and look at **App updates** for a manual check, installation or a fresh download. From 3.7.17 onward, automatic downloads install when Camp is idle in the foreground. Android may require approval or a tap to return to Camp. Older versions need one last installation through **App updates** or a fresh launch. Internet sync is optional. Updates work without PC pairing.
+Boss Trail 3.7.29 for Android 8+ includes web build 17 and checks for signed updates every five minutes while in the foreground and catches up when you return. Tap the gear and look at **App updates** for a manual check, installation or a fresh download. From 3.7.17 onward, automatic downloads install when Camp is idle in the foreground. Android may require approval or a tap to return to Camp. Older versions need one last installation through **App updates** or a fresh launch. Internet sync is optional. Updates work without PC pairing.
 
-Camp waits for 30 seconds of inactivity and pauses updates during active timers, open questions and unfinished edits. Complete or clear drafts and return to Camp to let it update. Miso waits for a break in play and a quiet focus panel or a hidden panel.
+Camp waits for 30 seconds of inactivity and pauses updates during active timers, open questions and unfinished edits. Complete or clear drafts and return to Camp to let it update. Miso waits for drafts, sends, active focus sessions and focused chats. Automatic pet movement no longer delays its restart. An inactive chat with no draft can close for the update. Use the shortcut to reopen it. A restart button appears in Moonrise when an update is ready.
 
 Keep your previous app installed. If Android offers **Install** instead of **Update**, save an encrypted backup in the old edition first, then import it in Boss Trail under **Backups**. Verify your data before switching.
 
@@ -66,7 +66,7 @@ On Android, open **Boards → Limits** for instructions on setting YouTube’s o
 
 ### Connect to your partner from Windows or Android
 
-Use Boss Trail web build 16. Open **Room** with the blue gem. Both Windows users can use the same [Windows ZIP](https://github.com/Stormynubee/Minehealth-Camp/releases/latest/download/Minehealth-Boss-Trail-Windows-x64.zip). Extract it, run **Minehealth-Boss-Trail.exe** and check for updates.
+Use Boss Trail web build 17. Open **Room** with the blue gem. Both Windows users can use the same [Windows ZIP](https://github.com/Stormynubee/Minehealth-Camp/releases/latest/download/Minehealth-Boss-Trail-Windows-x64.zip). Extract it, run **Minehealth-Boss-Trail.exe** and check for updates.
 
 1. **On your host PC or phone**, select **Create invite → Copy invite**. Send the DUO code privately. For first-time Android setup, use your private HOST code or scan the QR under **Room → Set up Android host** on the original PC. Confirm **Enable hosting**.
 2. **On your partner’s PC**, copy the invite and select **Room → Paste & join** within 15 minutes. If clipboard access is unavailable, paste the code in the box and press Enter.
@@ -155,6 +155,10 @@ Start with one quest. Camp shows the current study block, time remaining, water 
 <p align="center"><img src="docs/camp/miso-menu.png" width="303" alt="Miso’s desktop menu with butterfly, yarn, play fight and shortcuts for study and shared rooms"></p>
 
 Right-click either cat to open the menu. The portrait matches the cat you clicked. The line below the name shows the timer or roaming status.
+
+**Moonrise on Android** uses the existing Room link. On the settings gear, enter `cookie` in **Quick access** and tap the arrow. If you only set up Device sync, link the phone once under **Room → My phone** on the host PC. The gold star on the gear clears when you open the conversation. The bell in Moonrise opts into a silent Android star with no message preview. Android can delay alerts while the app is suspended and cannot deliver them through a stopped app.
+
+**After closing Moonrise** on either platform, the next normal opening shows only new activity on that device. Type 🍪🍪 together in an empty message box to reveal retained history until you exit. On Android you can also enter 🍪🍪 directly in Quick access. Back, the close arrow, Escape and the apostrophe dismiss the phone view. Minimizing on Windows keeps your draft. Closing clears the view and draft while the encrypted room retains messages. Use a device lock for access control.
 
 **Moonrise on Windows** opens with your typing shortcut while Miso is running. Pair in Camp’s Room once. After that, Miso can sync messages, photos, reactions, stars and meows while Camp is fully closed. If Camp has a password, unlock it and enable **Allow Miso to access Room** under Room → Stickers to allow access after exit. Changing the password resets this permission. Type with the desktop focused. An active text field in another app can receive the same characters. The key icon inside Moonrise replaces the default shortcut on this PC. Choose a unique sequence and keep it somewhere safe. The default is in the source history. The shortcut controls the window and does not replace locking your Windows account.
 

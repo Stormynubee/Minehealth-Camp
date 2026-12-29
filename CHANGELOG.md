@@ -1,5 +1,12 @@
 # Camp release history
 
+## Boss Trail 3.7.29 | Android Moonrise, desktop updates and Room recovery
+
+- Camp and Miso check both installed Windows apps together. Either can stage both updates. Each restarts when safe and a closed app uses the update on launch. This release checks every five minutes on Windows and in the foreground on Android. A failed download retries after a minute.
+- Automatic pet movement no longer postpones a ready update. Moonrise offers a restart button and waits while you have an unsent draft, an attachment or a send in progress. Empty background chats stay closed after restart.
+- Camp retries opening its local Room connection if an old request still holds it. Miso keeps drafts through brief interruptions and resumes sending after confirming the same pairing. Web build 17 keeps the local room handle across handoffs.
+- Android 3.7.29 adds Quick access on the settings gear, a star for unread messages and optional silent Android alerts without a preview. Linked phones can type, reply, react, share photos and small GIFs and send meows. Both platforms hide previously viewed messages on dismissal and support temporary history reveal.
+
 ## Boss Trail 3.7.28 | Cat loops and live typing
 
 - Device sync verifies personal codes before saving. If an older code was rejected, **Show pairing QR** can restore a verified code from the original PC after confirmation. Android receives web build 16 on native 3.7.19.

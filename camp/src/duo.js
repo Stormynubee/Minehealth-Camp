@@ -78,8 +78,9 @@ function apply(base,op){
 function refresh(){
  const data=state.queue.reduce(apply,state.data)
  const messages=data.messages.filter(isNote)
+ const incoming=phone&&state.paired?thread(state.data).filter(m=>m.by!==state.side).at(-1)?.id:''
  const unread=messages.filter(m=>m.emote&&m.by!==state.side&&!state.seen.includes(m.id))
- view={messages,tasks:data.tasks,focus:data.focus,side:state.side,paired:state.paired,expires:state.expires,code:state.paired?'':state.secret,
+ view={messages,star:incoming&&incoming!==localStorage.getItem(key+'.read')?incoming:'',tasks:data.tasks,focus:data.focus,side:state.side,paired:state.paired,expires:state.expires,code:state.paired?'':state.secret,
   unread:unread.length,latest:unread.at(-1)?.id,pending:state.queue.filter(op=>!privateOp(op)).length,muted:state.muted,watch:state.watch,
   pendingEmotes:state.queue.filter(op=>op.kind==='message'&&op.value.emote).map(op=>op.value.id),
   mobile:state.mobile,hostReady:!!phoneAuth,configured:!!cloud.url,login:!!state.auth,...info}
@@ -89,14 +90,15 @@ refresh()
 let live,tag='',decoded=new Map(),lastThread=0
 function resetLive(){
  live?.close()
- live=win&&state.paired&&state.secret&&cloud.url?roomLive(cloud,state,digest,schedule):null
+ live=(win||phone)&&state.paired&&state.secret&&cloud.url?roomLive(cloud,state,digest,schedule):null
  decoded.clear()
  tag=uid()
 }
 function save(next){
- localStorage.setItem(key,JSON.stringify(next))
  const switched=state.auth!==next.auth||state.secret!==next.secret||state.paired!==next.paired
- if(switched)petHandle=uid()
+ if(win&&switched&&next.paired)next={...next,petHandle:uid()}
+ localStorage.setItem(key,JSON.stringify(next))
+ if(switched)petHandle=next.paired&&next.petHandle||uid()
  if(next.data!==state.data||next.queue!==state.queue)tag=uid()
  state=next
  if(switched)resetLive()
@@ -325,6 +327,7 @@ async function petMail(r){
   const pending=new Set(state.queue.filter(op=>isChat(op)||op.kind==='reaction').map(op=>op.value.id))
   lastThread=Date.now()
   Object.assign(info,{tag,typing:!!live?.typing,pending:pending.size})
+  if(phone)info.chime=state.data.chimes?.[state.side==='host'?'guest':'host']
   if(paired&&r.room===petHandle&&r.value===tag)return {...info,unchanged:true}
   const data=state.queue.reduce(apply,state.data)
   const list=paired?thread(data):[]
@@ -342,7 +345,7 @@ async function petMail(r){
   const notice=data.opened?.[other]
   if(paired&&notice){
    const index=chats.findIndex(m=>m.time>notice.time)
-   chats.splice(index<0?chats.length:index,0,{id:notice.id,system:true,time:notice.time,text:'Moonrise opened on the other PC'})
+   chats.splice(index<0?chats.length:index,0,{id:notice.id,system:true,time:notice.time,text:notice.phone?'Moonrise opened on the other phone':'Moonrise opened on the other PC'})
   }
   if(info.room!==petHandle&&paired)return {error:'Room changed.'}
   if(info.tag===tag)decoded=cache
@@ -358,7 +361,7 @@ async function petMail(r){
  if(r.op==='status')return info
  if(r.room!==petHandle)return {...info,error:'Room changed. Check your teammate before sending.'}
  if(r.op==='dismiss'){
-  decoded.clear()
+  decoded.clear();tag=uid()
   return {...info,accepted:true}
  }
  if(r.op==='typing'){
@@ -368,6 +371,7 @@ async function petMail(r){
  if(r.op==='opened'||r.op==='reaction'){
   if(state.queue.length>=80)return {...info,error:'Reconnect before sending more.'}
   const value={by:state.side,time:Date.now(),id:uid()}
+  if(r.op==='opened'&&phone)value.phone=true
   if(r.op==='reaction'){
    const m=thread(state.queue.reduce(apply,state.data)).find(m=>m.id===r.replyTo)
    if(!m||!reactionSet.includes(r.value))return {...info,error:'Reaction unavailable.'}
@@ -398,7 +402,7 @@ async function petMail(r){
    save({...state,queue:[...state.queue,{kind:sound?'chime':'chat',value}]})
    if(sound)localStorage.setItem(meowKey,String(value.time))
    schedule()
-   return {...info,accepted:true,meowAt:meowAt()}
+   return {...info,accepted:true,sentId:value.id,meowAt:meowAt()}
   }catch(e){return {...info,error:e.message}}
  }
  if(quiet)return info
@@ -421,6 +425,18 @@ async function petMail(r){
  if(r.op==='seen'&&r.value&&r.value===view.latest)markSeen()
  return info
 }
+// The phone uses the same sealed queue and room checks as the desktop client.
+// Device sync credentials never grant access to this interface.
+export async function phoneChat(op,request={}){
+ if(!phone||!state.paired||!petHandle)throw Error('Link this phone in Room first.')
+ const result=await petMail({op,room:petHandle,...request})
+ if(result.error)throw Error(result.error)
+ if(op==='thread'&&result.incomingId&&result.incomingId===view.star&&!document.hidden&&document.querySelector('dialog.moonPhone[open]')){
+  localStorage.setItem(key+'.read',result.incomingId)
+  refresh()
+ }
+ return result
+}
 async function petRequest(e){
  if(e.type!=='pet-mail')return
  let reply
@@ -430,7 +446,13 @@ async function petRequest(e){
 }
 
 export function startDuo(){
- if(win&&!petHandle){petHandle=uid();resetLive();onNative(petRequest)}
+ if((win||phone)&&!petHandle){
+  // Keep a local, random handle across Camp ↔ Miso handoffs. A new pairing
+  // always gets a different one. This value never enters the room envelope.
+  petHandle=state.paired&&state.petHandle||uid()
+  if(state.paired&&!state.petHandle)save({...state,petHandle})
+  resetLive();if(win)onNative(petRequest)
+ }
  syncRoom()
  setInterval(()=>{
   // Also drop plaintext after a companion crash or handoff with no dismiss event.

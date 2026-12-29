@@ -22,6 +22,7 @@ with sync_playwright() as pl:
   def serve(route):
    req=route.request
    if req.url.startswith(url):
+    if req.url in (url+'emoji.txt',url+'emoji.png'):return route.fulfill(path=Path('companion/res')/req.url.split('/')[-1])
     if req.url==url+'worker.html':return route.fulfill(content_type='text/html',body='<meta charset="utf-8"><script src="roomWorker.js"></script>')
     if req.url in (url+'app.js',url+'roomWorker.js'):
      js=(folder/req.url.split('/')[-1]).read_text(encoding='utf8')
@@ -120,7 +121,7 @@ with sync_playwright() as pl:
    }}"""%('' if guest else seed))
   if phone:
    p.set_viewport_size({'width':390,'height':844})
-   p.add_init_script("window.CampAndroid={post:()=>{}}")
+   p.add_init_script("window.phoneEvents=[]; window.CampAndroid={roomFeatures:()=>true,post:m=>phoneEvents.push(JSON.parse(m))}")
    p.add_init_script(path=Path(__file__).with_name('camera.js'))
   p.goto(url);p.get_by_text('Continue with current settings',exact=True).click()
   p.locator('.pageCamp').wait_for()
@@ -456,6 +457,65 @@ with sync_playwright() as pl:
  click(a,'Close phone link')
  click(mobile,'Link this phone')
  mobile.get_by_text('Pack books').wait_for()
+ mobile.locator('.settings .moonStar').wait_for()
+ mobile.locator('.settings').click()
+ def enter(code):
+  mobile.get_by_label('Quick access',exact=True).fill(code)
+  click(mobile,'Open quick access')
+ dialog=mobile.locator('dialog.moonPhone[open]')
+ entry=mobile.get_by_label('Message',exact=True)
+ enter('wrong')
+ assert not dialog.count()
+ enter('cookie')
+ dialog.get_by_text('Hello partner 📚',exact=True).first.wait_for()
+ mobile.locator('.settings .moonStar').wait_for(state='detached')
+ click(mobile,'Star notifications')
+ assert mobile.evaluate("phoneEvents.some(e=>e.cmd==='room-alerts'&&e.enabled)")
+ dialog.get_by_text('reply 🐈',exact=False).first.click()
+ click(mobile,'Reply')
+ entry.fill('Mobile reply')
+ click(mobile,'Send message')
+ dialog.get_by_text('Mobile reply',exact=False).wait_for()
+ for w in [320,390]:
+  mobile.set_viewport_size({'width':w,'height':740})
+  assert dialog.evaluate("p=>[p,p.querySelector('form'),p.querySelector('section')].every(el=>el.scrollWidth<=el.clientWidth+1)")
+ dialog.locator('.moonQuick .moonGlyph').first.wait_for()
+ click(mobile,'Emoji')
+ assert dialog.locator('.moonFaces button').count()>=420
+ click(mobile,'Emoji')
+ wait(mobile,"(()=>{const p=document.querySelector('.moonLog');return p.scrollHeight-p.scrollTop-p.clientHeight<3})()")
+ mobile.screenshot(path='../Moonrise-phone.png')
+ flush(mobile)
+ sync(b)
+ wait(b,"JSON.parse(localStorage.getItem('camp.together.1')).data.thread.length===7")
+ assert pet(b,'thread')['chats'][-1]['text']=='Mobile reply'
+ entry.press("'")
+ dialog.wait_for(state='detached')
+ assert 'Mobile reply' not in mobile.evaluate('JSON.stringify(localStorage)')
+ assert not mobile.locator('.settings .moonStar').count()
+ assert pet(b,'thread-send',rb,'New on phone')['accepted']
+ flush(b)
+ sync(mobile)
+ mobile.locator('.settings .moonStar').wait_for()
+ assert mobile.evaluate("phoneEvents.some(e=>e.cmd==='room-star'&&e.lit)")
+ enter('cookie')
+ dialog.get_by_text('New on phone').wait_for()
+ assert 'Mobile reply' not in dialog.inner_text()
+ entry.fill('🍪🍪')
+ dialog.get_by_text('Mobile reply',exact=False).wait_for()
+ assert not entry.input_value()
+ mobile.evaluate("campEvent({type:'chat-close'})")
+ dialog.wait_for(state='detached')
+ enter('cookie')
+ dialog.get_by_text('Nothing new').wait_for()
+ entry.press('Escape')
+ enter('🍪🍪')
+ dialog.get_by_text('Mobile reply',exact=False).wait_for()
+ click(mobile,'Close Moonrise')
+ dialog.wait_for(state='detached')
+ flush(mobile)
+ mobile.locator('.duoLink').click()
+ print('PASS linked phone conversation, two-way replies, stars, exit, hidden history and temporary reveal',flush=True)
  add(mobile,'Mobile exercise')
  flush(mobile)
  sync(b)
@@ -538,10 +598,11 @@ with sync_playwright() as pl:
  a.goto(url+'worker.html')
  wait(a,"window.workerStatus===''")
  standalone=pet(a,'status')['room']
- assert standalone and pet(a,'thread-send',standalone,'Standalone test')['accepted']
+ assert standalone==ra
+ assert pet(a,'thread-send',standalone,'Standalone test')['accepted']
  flush(a)
  sync(b)
- wait(b,"JSON.parse(localStorage.getItem('camp.together.1')).data.thread.length===7")
+ wait(b,"JSON.parse(localStorage.getItem('camp.together.1')).data.thread.length===9")
  assert pet(b,'thread')['chats'][-1]['text']=='Standalone test'
  assert pet(b,'opened',rb)['accepted']
  flush(b)
@@ -550,6 +611,7 @@ with sync_playwright() as pl:
  assert pet(a,'thread')['chats'][-1]['system']
  a.goto(url+'#Together')
  a.locator('.sharedList').wait_for()
+ assert pet(a,'status')['room']==standalone
  assert pet(a,'thread')['chats'][-2]['text']=='Standalone test'
  print('PASS standalone room, notices, reactions and return to Camp',flush=True)
  click(a,'Disconnect')

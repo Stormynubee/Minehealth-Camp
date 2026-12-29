@@ -74,19 +74,23 @@ class Camp:Form {
  // Marshal pipe requests onto the WebView thread. A late response is never
  // used for the next request, and signed-out views cannot access the room.
  string mailTicket;
+ readonly Stopwatch roomStartup=Stopwatch.StartNew();
  TaskCompletionSource<string> mailReply;
  async Task<string> Mail(string request){
   const string unavailable="{\"error\":\"Unlock Minehealth and enter camp first.\"}";
   string ticket=Guid.NewGuid().ToString("N");
   var result=new TaskCompletionSource<string>();
   BeginInvoke(new Action(()=>{
-   if(IsDisposed||result.Task.IsCompleted||petModel==""){result.TrySetResult(unavailable);return;}
+   if(IsDisposed||result.Task.IsCompleted||petModel==""){
+    result.TrySetResult(roomStartup.ElapsedMilliseconds<8000?"{\"retrying\":true,\"error\":\"Starting Room…\"}":unavailable);
+    return;
+   }
    mailTicket=ticket;mailReply=result;
    try{Emit(new{type="pet-mail",ticket=ticket,request=request});}
    catch{result.TrySetResult(unavailable);}
   }));
   await Task.WhenAny(result.Task,Task.Delay(3400)).ConfigureAwait(false);
-  result.TrySetResult("{\"error\":\"No response. Check notes before trying again.\"}");
+  result.TrySetResult("{\"retrying\":true,\"error\":\"Room is reconnecting. Check delivery before resending.\"}");
   return await result.Task.ConfigureAwait(false);
  }
  void ForestTick(){
@@ -184,6 +188,7 @@ class Camp:Form {
  var drift=guard.Poll();
  if(drift!=""){bool delivered=Bus.Notify("local");Emit(new{type="drift",text=drift,delivered=delivered});if(!delivered)Bloom("Your tree is waiting","Take a breath and come back to your focus session.");}
  if(++ticks%5==0){
+ PartnerPipe.Start(Mail);
  if(!Visible||WindowState==FormWindowState.Minimized)Emit(new{type="duo-poll"});
  if(ticks%15==0&&(signal!=""||until!="0"))Signal();
  }
@@ -206,7 +211,7 @@ class Camp:Form {
  var w=view.CoreWebView2;
  w.Settings.AreBrowserAcceleratorKeysEnabled=false;w.Settings.AreDevToolsEnabled=false;w.Settings.AreDefaultContextMenusEnabled=false;w.Settings.AreHostObjectsAllowed=false;
  w.SetVirtualHostNameToFolderMapping("camp.minehealth.invalid",Path.Combine(Boot.Dir,"web"),CoreWebView2HostResourceAccessKind.Deny);
- w.NavigationStarting+=(o,a)=>{if(!Boot.Test){petModel="";Bus.Clear(Bus.Frame);}if(!a.Uri.StartsWith("https://camp.minehealth.invalid/index.html",StringComparison.Ordinal))a.Cancel=true;};
+ w.NavigationStarting+=(o,a)=>{if(!Boot.Test){roomStartup.Restart();petModel="";Bus.Clear(Bus.Frame);}if(!a.Uri.StartsWith("https://camp.minehealth.invalid/index.html",StringComparison.Ordinal))a.Cancel=true;};
  w.NewWindowRequested+=(o,a)=>a.Handled=true;
  w.PermissionRequested+=(o,a)=>a.State=CoreWebView2PermissionState.Deny;
  w.WebMessageReceived+=Receive;
@@ -306,7 +311,7 @@ string text=await w.ExecuteScriptAsync("document.body.innerText");File.WriteAllT
  switch((string)m["cmd"]){
 #if CAMP_UPDATES
  case "native-apply":
-  if(!Boot.Test&&!exit&&!generating&&Enabled&&NativeUpdate.Apply(Convert.ToInt32(m["target"]),!Visible||WindowState==FormWindowState.Minimized)){
+  if(!Boot.Test&&!exit&&!generating&&Enabled&&(mailReply==null||mailReply.Task.IsCompleted)&&NativeUpdate.Apply(Convert.ToInt32(m["target"]),!Visible||WindowState==FormWindowState.Minimized)){
    exit=true;
    BeginInvoke(new Action(Close));
   }

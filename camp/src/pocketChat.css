@@ -1,0 +1,46 @@
+.pocketAccess>form{display:flex;align-items:center;gap:8px;margin:0 0 12px}
+.pocketAccess>form>input{flex:1;min-width:0}
+.pocketAccess>form>button{display:grid;place-items:center;width:48px;min-height:44px}
+.bar .settings .moonStar{position:absolute;left:-4px;top:1px;width:16px;height:16px;filter:drop-shadow(0 0 4px #ffd158)}
+.moonStar::after,.moonEmpty i{display:block;content:"";width:100%;height:100%;background:#ffe57f;clip-path:polygon(40% 0,60% 0,60% 25%,75% 25%,75% 40%,100% 40%,100% 60%,75% 60%,75% 75%,60% 75%,60% 100%,40% 100%,40% 75%,25% 75%,25% 60%,0 60%,0 40%,25% 40%,25% 25%,40% 25%)}
+dialog.moonPhone[open]{color-scheme:dark;position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;margin:auto;padding:0;width:min(100%,580px);max-width:100%;height:100%;height:100dvh;max-height:100%;border:0;border-radius:0;background:#191c2a;color:#fff5eb;font:15px/1.45 system-ui,sans-serif;text-align:left}
+.moonPhone::backdrop{background:#0a0c1aec}
+.moonPhone header,.moonPhone form,.moonPreview,.moonQuick,.moonReact{display:flex;align-items:center;gap:3px}
+.moonPhone header{position:static;flex:none;padding:12px 10px;background:linear-gradient(90deg,#29243ff5,#28223b50),url('/panorama.png') 75% 60% /cover;gap:9px;box-shadow:none}
+.moonPhone header div{flex:1}
+.moonPhone header strong{font-size:19px}
+.moonPhone small{font:12px/1.55 system-ui,sans-serif;display:block;color:#c5bfd7}
+.moonPhone header small{color:#b2efd7}
+.moonPhone button{font:inherit;color:inherit;min-width:0;min-height:0;width:auto;margin:0;border:0;padding:0;background:none;box-shadow:none;border-radius:12px;display:grid;place-items:center;flex:none;width:39px;height:41px;transform:none}
+.moonPhone button:active,.moonPhone button[aria-pressed=true]{background:#315459}
+.moonPhone button:disabled{opacity:.5}
+.moonPhone header button{background:#191c2a99}
+.moonPhone .moonLog{display:flex;flex-direction:column;flex:1;gap:10px;min-height:0;overflow:auto;padding:18px 14px;overscroll-behavior:contain}
+.moonEmpty{margin:auto;color:#aaa6c5;display:grid;justify-items:center;gap:12px}
+.moonEmpty i{width:23px;height:23px}
+.moonLog article{max-width:91%;align-self:flex-start;min-width:0;display:flex;flex-direction:column;align-items:start;gap:3px}
+.moonLog article.out{align-self:flex-end;align-items:end}
+.moonLog .moonBubble{display:block;width:auto;height:auto;padding:10px 14px;max-width:100%;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;background:#303449;border:1px solid #444860;border-radius:16px 16px 16px 4px}
+.moonLog .out .moonBubble{border-color:#37625f;background:#24534f;border-radius:16px 16px 4px 16px}
+.moonPhone .moonSystem{text-align:center;color:#b6accd}
+.moonBubble img{display:block;max-width:100%;max-height:40vh;border-radius:10px;object-fit:contain}
+.moonBubble small{border-left:2px solid #b4eddb;padding-left:8px;margin-bottom:6px}
+.moonReact,.moonQuick,.moonFaces{font-size:19px}
+.moonReact{flex-wrap:wrap;border-radius:12px;background:#2b3045;gap:0}
+.moonReact button{width:35px}
+.moonPhone footer{position:static;flex:none;padding:0 12px max(12px,env(safe-area-inset-bottom));background:#191c2a}
+.moonPhone .moonQuick{gap:0;margin-bottom:4px}
+.moonQuick button:first-child{font-size:13px;width:70px;height:32px;background:#30354b;color:#b2efd7;font-weight:700}
+.moonPhone form{padding:4px;border-radius:19px;border:1px solid #555974;background:#292d40}
+.moonPhone form:focus-within{border-color:#a7e4cb}
+.moonPhone form button:last-child{background:#a7e4cb;color:#192a30}
+.moonPhone form textarea{box-shadow:none;flex:1;min-width:0;min-height:40px;max-height:92px;field-sizing:content;resize:none;font:16px/1.4 system-ui,sans-serif;color:inherit;border:none;background:none;padding:8px 0;outline:none}
+.moonPhone form input[hidden]{display:none}
+.moonFaces{display:grid;grid-template-columns:repeat(auto-fit,minmax(39px,1fr));max-height:23vh;overflow:auto;background:#292d40;border-radius:16px;padding:6px}
+.moonPreview{justify-content:space-between;background:#30354b;padding:5px 10px;border-radius:10px}
+.moonPreview span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.moonPreview img{height:52px;border-radius:6px}
+@media(max-height:410px){.moonPhone header{padding:4px 8px}.moonPhone .moonQuick{display:none}.moonPhone footer{padding:4px 9px}.moonPhone .moonLog{padding:7px 12px}}
+.moonPhone .moonGlyph{display:inline-block;vertical-align:-.23em;line-height:1.25em;width:1.25em;height:1.25em;color:transparent;text-shadow:none;overflow:hidden;background:url('/emoji.png') no-repeat;background-size:1200% 3500%}
+.moonPhone .moonLog article,.moonPhone .moonSystem{flex:none}
+.moonPhone .moonBubble img{min-width:28px;min-height:28px}

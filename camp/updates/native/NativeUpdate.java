@@ -83,7 +83,7 @@ public final class NativeUpdate extends BroadcastReceiver {
         phase="checking";
         new Thread(() -> {
             try { check(activity,installCached,manual); }
-            catch (Exception ex) { schedule(300000); phase="error"; android.util.Log.w("Minehealth","Native update unavailable",ex); }
+            catch (Exception ex) { schedule(60000); phase="error"; android.util.Log.w("Minehealth","Native update unavailable",ex); }
             finally { busy.set(false); }
         },"Camp update").start();
     }

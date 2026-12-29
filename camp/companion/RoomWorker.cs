@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Reflection;
+using CampForest;
 using System.Runtime.InteropServices;
 using System.Windows.Interop;
 using Microsoft.Web.WebView2.Core;
@@ -84,7 +85,7 @@ internal sealed class RoomWorker:IDisposable {
  public void Dispose(){
   disposed=true;
   ready.TrySetResult("Reconnecting…");
-  if(response!=null)response.TrySetResult("{\"error\":\"Reconnecting…\"}");
+  if(response!=null)response.TrySetResult("{\"retrying\":true,\"error\":\"Reconnecting…\"}");
   if(controller!=null)controller.Close();
  }
 }
@@ -111,6 +112,17 @@ public partial class Cat {
   else if(counts%5==0)worker.Poll();
  }
  async Task<string> RoomRequest(string request){
+  // Opening the handles is safe to retry. A timeout after writing is ambiguous,
+  // so leave retries of actual sends to the user.
+  for(int attempt=0;;attempt++){
+   try{return await RouteMail(request);}
+   catch(WaitHandleCannotBeOpenedException){if(attempt>=3)throw;}
+   catch(FileNotFoundException){if(attempt>=3)throw;}
+   await Task.Delay(150*(attempt+1));
+   if(exiting)throw new OperationCanceledException();
+  }
+ }
+ async Task<string> RouteMail(string request){
   if(worker!=null&&(worker.Failed||CampRunning()))StopWorker();
   if(worker==null&&!CampRunning()){
    var lease=new Mutex(false,@"Local\MinehealthRoomOwner");
@@ -131,7 +143,7 @@ public partial class Cat {
    }
   }
   if(worker!=null)return await worker.Call(request);
-  return await Task.Run(()=>CampForest.PartnerPipe.Call(CampForest.PartnerPipe.Name,request));
+  return await Task.Run(()=>PartnerPipe.Call(PartnerPipe.Name,request));
  }
 }
 }

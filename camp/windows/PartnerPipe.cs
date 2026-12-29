@@ -30,27 +30,51 @@ public static class PartnerPipe {
   return Encoding.UTF8.GetString(ProtectedData.Unprotect(data,null,DataProtectionScope.CurrentUser));
  }
  public static Task Listen(string name,Func<string,Task<string>> handle,bool once){
+  // Acquire synchronously for callers that issue their first request immediately.
   var area=MemoryMappedFile.CreateNew(name,Split+Limit+4);
-  var ready=new EventWaitHandle(false,EventResetMode.AutoReset,name+".reply");
-  var ask=new EventWaitHandle(false,EventResetMode.AutoReset,name+".ask");
-  return Task.Run(async delegate{
-   using(area)using(ask)using(ready)using(var view=area.CreateViewAccessor()){
-    do{
-     ask.WaitOne();
-     try{
-      string input=Take(view,0,Split-4);
-      if(input.Length<=32)throw new InvalidDataException();
-      var result=await handle(input.Substring(32)).ConfigureAwait(false);
-      Write(view,Split,Limit,input.Substring(0,32)+result);
-      ready.Set();
-     }catch(Exception){if(once)throw;}
-    }while(!once);
-   }
-  });
+  EventWaitHandle ready=null,ask=null;
+  try{
+   ready=new EventWaitHandle(false,EventResetMode.AutoReset,name+".reply");
+   ask=new EventWaitHandle(false,EventResetMode.AutoReset,name+".ask");
+   return Task.Run(async delegate{
+    using(area)using(ask)using(ready)using(var view=area.CreateViewAccessor()){
+     do{
+      ask.WaitOne();
+      try{
+       string input=Take(view,0,Split-4);
+       if(input.Length<=32)throw new InvalidDataException();
+       var result=await handle(input.Substring(32)).ConfigureAwait(false);
+       Write(view,Split,Limit,input.Substring(0,32)+result);
+       ready.Set();
+      }catch(Exception){if(once)throw;}
+     }while(!once);
+    }
+   });
+  }catch{
+   if(ask!=null)ask.Dispose();
+   if(ready!=null)ready.Dispose();
+   area.Dispose();
+   throw;
+  }
  }
+ // An in-flight call can hold the old mapping open after Camp exits. Never
+ // take over an existing mailbox. Wait for its last handle to close and retry.
+ public static async Task Serve(string name,Func<string,Task<string>> handle,bool once){
+  int delay=150;
+  for(;;){
+   try{
+    await Listen(name,handle,once).ConfigureAwait(false);
+    if(once)return;
+   }catch(IOException){}
+   catch(UnauthorizedAccessException){}
+   catch(WaitHandleCannotBeOpenedException){}
+   await Task.Delay(delay).ConfigureAwait(false);
+   delay=Math.Min(delay*2,3000);
+  }
+ }
+ static Task serving;
  public static void Start(Func<string,Task<string>> handle){
-  try{Listen(Name,handle,false);}
-  catch(IOException){}catch(UnauthorizedAccessException){}
+  if(serving==null||serving.IsCompleted)serving=Serve(Name,handle,false);
  }
  public static string Call(string name,string request){
   using(var ask=EventWaitHandle.OpenExisting(name+".ask"))

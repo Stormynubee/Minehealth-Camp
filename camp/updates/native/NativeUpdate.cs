@@ -9,12 +9,14 @@ using System.Diagnostics;
 internal static class NativeUpdate {
     const string Channel = "@CHANNEL@";
     const int Current = @VERSION@;
-    internal const int CheckIntervalMs = 15 * 60 * 1000;
+    internal const int CheckIntervalMs = 5 * 60 * 1000;
     const string Base = "https://raw.githubusercontent.com/Stormynubee/Minehealth-Camp/camp-updates/native-";
     static readonly string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "MinehealthCamp", "native", Channel);
     static readonly string Manifest = Path.Combine(Root, "current.txt");
-    static Timer poll;
+    static Timer poll,watch;
+    static long observed;
+    static readonly string PairLock=@"Local\Minehealth.Desktop.Update."+System.Security.Principal.WindowsIdentity.GetCurrent().User.Value;
     static int busy;
     internal static volatile int Pending;
     internal static volatile bool Available;
@@ -32,11 +34,12 @@ internal static class NativeUpdate {
         using (var sha = SHA256.Create())
             return BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "").ToLowerInvariant();
     }
-    static int Verify(string[] fields) {
+    static int Verify(string[] fields) { return VerifyFor(Channel,fields); }
+    static int VerifyFor(string channel,string[] fields) {
         int version;
         if (fields.Length != 4 || !int.TryParse(fields[0], out version) || version <= 0 ||
             fields[1].Length != 64 || fields[2].Length != 64) throw new InvalidDataException();
-        var message = Encoding.UTF8.GetBytes("camp-native-1\n"+Channel+"\n"+fields[0]+"\n"+fields[1]+"\n"+fields[2]);
+        var message = Encoding.UTF8.GetBytes("camp-native-1\n"+channel+"\n"+fields[0]+"\n"+fields[1]+"\n"+fields[2]);
         using (var rsa = new RSACryptoServiceProvider(new CspParameters(24))) {
             rsa.PersistKeyInCsp = false;
             rsa.FromXmlString("@XML@");
@@ -44,11 +47,12 @@ internal static class NativeUpdate {
         }
         return version;
     }
-    static byte[] Fetch(string suffix, int limit) {
+    static byte[] Fetch(string suffix,int limit) { return FetchFor(Channel,suffix,limit); }
+    static byte[] FetchFor(string channel,string suffix,int limit) {
         if (ServicePointManager.SecurityProtocol != 0) ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
-        var request = (HttpWebRequest)WebRequest.Create(Base+Channel+suffix);
+        var request = (HttpWebRequest)WebRequest.Create(Base+channel+suffix);
         request.AllowAutoRedirect = false;
-        request.Timeout = request.ReadWriteTimeout = 90000;
+        request.Timeout = request.ReadWriteTimeout = limit<=4096 ? 15000 : 90000;
         using (var response = (HttpWebResponse)request.GetResponse())
         using (var input = response.GetResponseStream())
         using (var output = new MemoryStream()) {
@@ -63,7 +67,10 @@ internal static class NativeUpdate {
         }
     }
     static byte[] Decode(string[] fields, byte[] payload) {
-        Verify(fields);
+        return DecodeFor(Channel,fields,payload);
+    }
+    static byte[] DecodeFor(string channel,string[] fields,byte[] payload) {
+        VerifyFor(channel,fields);
         if (Hash(new MemoryStream(payload)) != fields[1]) throw new InvalidDataException();
         using (var aes = Aes.Create()) {
             var iv = new byte[16];
@@ -87,29 +94,72 @@ internal static class NativeUpdate {
     internal static void Manual() {
         ThreadPool.QueueUserWorkItem(Check, true);
     }
-    static void Check(object manual) {
-        if (Interlocked.Exchange(ref busy,1)!=0) return;
+    // Each channel still authenticates its own manifest. Either running host
+    // can prepare both packages, but only the owner decides when to restart.
+    static int LocalVersion(string channel,string dir) {
+        string file=Path.Combine(dir,"current.txt");
+        if (!File.Exists(file)) return 0;
         try {
-            Report("checking");
-            string suffix = object.Equals(manual,true) ? ".txt?check="+DateTime.UtcNow.Ticks : ".txt";
-            string[] fields = Encoding.UTF8.GetString(Fetch(suffix,2048)).Split('\n');
-            int version = Verify(fields);
-            if (version <= Current) { Report("current"); return; }
-            if (File.Exists(Manifest)) {
-                try {
-                var old = File.ReadAllLines(Manifest);
-                if (Verify(old)>version) { Report("error"); return; }
-                if (Verify(old)==version && File.Exists(Target(version)))
-                    using (var f = File.OpenRead(Target(version))) if (Hash(f)==old[2]) { Report("ready",version); return; }
-                } catch (Exception ex) { Trace.WriteLine(ex.Message); }
-            }
-            Report("downloading",version);
-            byte[] data = Decode(fields,Fetch(".bin?v="+fields[1],64*1024*1024));
-            Save(Target(version),data);
-            Save(Manifest,Encoding.UTF8.GetBytes(string.Join("\n",fields)));
-            Report("ready",version);
-        } catch (Exception ex) { Report("error"); Trace.WriteLine(ex.Message); }
+            var fields=File.ReadAllLines(file);
+            int version=VerifyFor(channel,fields);
+            string exe=Path.Combine(dir,channel+"-"+version+".exe");
+            using (var input=File.OpenRead(exe)) return Hash(input)==fields[2]?version:0;
+        } catch (Exception ex) { Trace.WriteLine(ex.Message);return 0; }
+    }
+    static void Stage(string channel,bool fresh) {
+        bool own=channel==Channel;
+        string dir=own?Root:Path.Combine(Path.GetDirectoryName(Root),channel);
+        if (!own&&!Directory.Exists(dir)) return;
+        string suffix=fresh?".txt?check="+DateTime.UtcNow.Ticks:".txt";
+        var fields=Encoding.UTF8.GetString(FetchFor(channel,suffix,2048)).Split('\n');
+        int version=VerifyFor(channel,fields);
+        if (own&&version<=Current) return;
+        if (version<=LocalVersion(channel,dir)) return;
+        if (own) Report("downloading",version);
+        var data=DecodeFor(channel,fields,FetchFor(channel,".bin?v="+fields[1],64*1024*1024));
+        Directory.CreateDirectory(dir);
+        Save(Path.Combine(dir,channel+"-"+version+".exe"),data);
+        Save(Path.Combine(dir,"current.txt"),Encoding.UTF8.GetBytes(string.Join("\n",fields)));
+    }
+    static void RefreshLocal(bool failed) {
+        long stamp=File.GetLastWriteTimeUtc(Manifest).Ticks;
+        int version=LocalVersion(Channel,Root);
+        if (version>Current) Report("ready",version);
+        else Report(failed?"error":"current");
+        observed=stamp;
+    }
+    static void NoticeInstall(object unused) {
+        if (Interlocked.CompareExchange(ref busy,1,0)!=0) return;
+        try {
+            if (File.GetLastWriteTimeUtc(Manifest).Ticks!=observed) RefreshLocal(false);
+        } catch (Exception ex) { Trace.WriteLine(ex.Message); }
         finally { Interlocked.Exchange(ref busy,0); }
+    }
+    static void Check(object manual) {
+        if (Interlocked.CompareExchange(ref busy,1,0)!=0) return;
+        bool failed=false;
+        try {
+            if (Pending==0) Report("checking");
+            using(var gate=new Mutex(false,PairLock)) {
+                bool owns;
+                try { owns=gate.WaitOne(0); } catch(AbandonedMutexException) { owns=true; }
+                if (owns) {
+                    try {
+                        foreach(string channel in new[]{Channel,Channel=="windows"?"miso":"windows"}) {
+                            try { Stage(channel,object.Equals(manual,true)); }
+                            catch(Exception ex) { failed=true;Trace.WriteLine(ex.Message); }
+                        }
+                    } finally { gate.ReleaseMutex(); }
+                }
+            }
+        } catch(Exception ex) { failed=true;Trace.WriteLine(ex.Message); }
+        finally {
+            // A failed network check must never discard a verified pending update.
+            try { RefreshLocal(failed); }
+            catch(Exception ex) { failed=true;Trace.WriteLine(ex.Message); }
+            if (failed&&poll!=null) poll.Change(60000,CheckIntervalMs);
+            Interlocked.Exchange(ref busy,0);
+        }
     }
     // The child waits before taking the single-instance mutex and opening the
     // WebView profile. A cold launch still works through the original shortcut.
@@ -158,7 +208,9 @@ internal static class NativeUpdate {
             Directory.CreateDirectory(Root);
             if (Launch(0,signIn?"--signin":"")) return true;
         } catch (Exception ex) { Trace.WriteLine(ex.Message); }
+        watch = new Timer(NoticeInstall,null,500,3000);
         poll = new Timer(Check,null,1500,CheckIntervalMs);
+        GC.KeepAlive(watch);
         return false;
     }
 }

@@ -1,0 +1,251 @@
+import React,{useEffect,useRef,useState,useSyncExternalStore} from 'react'
+import {ArrowRight,ChevronLeft,ImagePlus,Smile,Send,Reply,X,Bell,BellOff} from 'lucide-react'
+import {phoneChat,useDuo,syncRoom} from './duo'
+import {onNative,send,status as deviceStatus,watchSync} from './bridge'
+import './pocketChat.css'
+
+// Earlier Android shells receive the web update before native assets arrive.
+const native=!!window.CampAndroid?.roomFeatures?.()
+let atlas
+async function loadFaces(){
+ if(!native)return null
+ const r=await fetch('./emoji.txt')
+ if(!r.ok)return null
+ return new Map((await r.text()).trim().split(/\r?\n/).map(row=>row.split('\t')))
+}
+const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null
+function rich(text,faces){
+ if(!text||!faces||!segmenter)return text
+ const parts=[]
+ let start=0
+ for(const {segment,index} of segmenter.segment(text)){
+  const cell=faces.get(segment)
+  if(cell===undefined)continue
+  if(index>start)parts.push(text.slice(start,index))
+  parts.push(<span className="moonGlyph" key={index} style={{backgroundPosition:(cell%12/11*100)+'% '+(Math.floor(cell/12)/34*100)+'%'}}>{segment}</span>)
+  start=index+segment.length
+ }
+ parts.push(text.slice(start))
+ return parts
+}
+const hiddenKey='camp.pocket.hidden'
+const alertsKey='camp.pocket.alerts'
+const reactions=['❤️','😹','😭','🙀','🐾','✨']
+const emoji='😹 😻 😿 😼 😽 🙀 😸 😾 🐱 🐈‍⬛ 🐈 🐾 💀 😭 🫠 🫡 🤡 🥀 💅 🗿 🫶 🫰 🥹 😮‍💨 🫣 🥺 🫂 🥲 🤍 🩷 💜 ❤️ 🌙 ⭐ ✨ 💫 🔥 👀 💯 🫵 🤝 🙏 🤨 😭 🥳 😌 😴 💤 🧶 🎧 🍓 🍪 🍜 🧋 🌷 🦦 🐧 🐻 🐸 🐥 🐰 🦊 🦋 🌸 🎀 🪐 🪩 🎮 🎯 👾 🚀'.split(' ')
+const time=ms=>new Date(ms).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
+function prior(){
+ try{return new Set(JSON.parse(localStorage.getItem(hiddenKey)||'[]'))}catch{return new Set()}
+}
+async function photo(file){
+ if(file.type==='image/gif'){
+  if(file.size>149982)throw Error('Choose a GIF under 146 KB.')
+  return new Promise((resolve,reject)=>{
+   const reader=new FileReader()
+   reader.onload=()=>resolve(reader.result)
+   reader.onerror=()=>reject(Error('Could not read this GIF.'))
+   reader.readAsDataURL(file)
+  })
+ }
+ if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>25*1024*1024)throw Error('Choose a JPG, PNG, WebP or small GIF.')
+ const image=await createImageBitmap(file)
+ try{
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')
+  for(const limit of [800,640,480,320]){
+   const scale=Math.min(1,limit/Math.max(image.width,image.height))
+   canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale))
+   ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height)
+   ctx.drawImage(image,0,0,canvas.width,canvas.height)
+   const result=canvas.toDataURL('image/jpeg',.8)
+   if(result.length<=190000)return result
+  }
+  throw Error('Choose a smaller image.')
+ }finally{image.close()}
+}
+
+export default function PocketChat(){
+ const {configured,paired}=useDuo()
+ const [code,setCode]=useState(''),[mode,open]=useState(''),[help,setHelp]=useState(false)
+ useEffect(()=>{if(!paired)open('')},[paired])
+ if(!configured)return null
+ function go(e){
+  e.preventDefault()
+  const entry=code.trim()
+  setCode('')
+  if(!['cookie','🍪','🍪🍪'].includes(entry)){setHelp(false);return}
+  if(!paired){setHelp(true);return}
+  setHelp(false);open(entry==='🍪🍪'?'history':'new')
+ }
+ return <div className="pocketAccess">
+  <form onSubmit={go}>
+   <input type="password" name="quick-entry" maxLength={16} aria-label="Quick access" placeholder="Quick access" autoComplete="off"
+    autoCapitalize="none" spellCheck={false} value={code} onChange={e=>setCode(e.target.value)}/>
+   <button type="submit" aria-label="Open quick access"><ArrowRight size={20}/></button>
+  </form>
+  {help&&!paired&&<p>On your PC choose Room → My phone → Create phone code. On this phone, <a href="#Together">open Room</a> and scan the Room QR.</p>}
+  {mode&&paired&&<Conversation history={mode==='history'} close={()=>open('')}/>}
+ </div>
+}
+
+function Conversation({history,close}){
+ const dialog=useRef(),log=useRef(),input=useRef(),picker=useRef(),picking=useRef(false)
+ const session=useRef({tag:'',room:'',ids:null,writing:0,closed:false,hidden:prior(),show:history})
+ const [items,list]=useState([]),[text,edit]=useState(''),[image,attach]=useState(''),[status,setStatus]=useState('Connecting…')
+ const [busy,setBusy]=useState(false),[board,toggle]=useState(false),[selected,select]=useState(''),[reply,quote]=useState(null)
+ const [error,tell]=useState(''),[alerts,notify]=useState(()=>localStorage.getItem(alertsKey)==='1')
+ const [cool,setCool]=useState(0),[faces,setFaces]=useState(null)
+ const permissions=useSyncExternalStore(watchSync,deviceStatus)
+ const s=session.current
+ function typing(active){
+  if(!s.room||s.closed||(!active&&!s.writing)||(active&&Date.now()-s.writing<1600))return
+  s.writing=active?Date.now():0
+  phoneChat('typing',{room:s.room,value:active?'1':'0'}).catch(()=>{})
+ }
+ function change(value){
+  if(value==='🍪🍪'){
+   s.show=true;s.tag='';edit('');typing(false);toggle(false);return
+  }
+  if(value.length<=2000){edit(value);typing(!!value.trim())}
+ }
+ useEffect(()=>{
+  const el=dialog.current
+  el.showModal()
+  if(!atlas)atlas=loadFaces().catch(()=>null)
+  atlas.then(map=>{if(!s.closed)setFaces(map)})
+  send('room-view',{open:true})
+  let reading=false,notified=false
+  const pane=log.current
+  let height=pane.clientHeight
+  const resize=new ResizeObserver(()=>{
+   // Compare against the old height so a keyboard or emoji tray opening
+   // does not look like the reader deliberately scrolled up.
+   if(pane.scrollHeight-pane.scrollTop-height<90)pane.scrollTop=pane.scrollHeight
+   height=pane.clientHeight
+  })
+  resize.observe(pane)
+  async function read(){
+   if(s.closed||reading||document.hidden)return
+   reading=true
+   try{
+    const box=await phoneChat('thread',{value:s.tag})
+    if(s.closed)return
+    if(!box.paired||s.room&&box.room!==s.room){close();return}
+    s.room=box.room
+    if(box.chime&&localStorage.getItem('camp.pocket.heard')!==box.chime.id){
+     localStorage.setItem('camp.pocket.heard',box.chime.id)
+     if(Math.abs(Date.now()-box.chime.time)<300000)send('room-meow')
+    }
+    if(!notified){
+     notified=true
+     phoneChat('opened',{room:s.room}).catch(()=>{})
+    }
+    setCool(Math.max(0,Math.ceil((box.meowAt+600000-Date.now())/1000)))
+    setStatus(!box.online?'Offline · sends queue':box.typing?'Typing…':box.pending?'Syncing…':'Up to date')
+    if(!box.unchanged){
+     s.tag=box.tag
+     s.ids=box.chats.map(m=>m.id)
+     const follow=log.current.scrollHeight-log.current.scrollTop-log.current.clientHeight<90
+     list(box.chats.filter(m=>s.show||!s.hidden.has(m.id)))
+     if(follow)requestAnimationFrame(()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight})
+    }
+   }catch{if(!s.closed)setStatus('Reconnecting…')}
+   finally{reading=false}
+  }
+  const off=onNative(e=>{if(e.type==='chat-close'&&!picking.current)close()})
+  const hide=()=>{if(!document.hidden)picking.current=false;else if(!picking.current)close()}
+  const key=e=>{if(e.key==="'"||e.key==='Escape'){e.preventDefault();close()}}
+  document.addEventListener('visibilitychange',hide)
+  document.addEventListener('keydown',key,true)
+  window.addEventListener('pagehide',close)
+  syncRoom();read()
+  const timer=setInterval(read,500)
+  return ()=>{
+   clearInterval(timer);resize.disconnect();off();typing(false);s.closed=true
+   document.removeEventListener('visibilitychange',hide)
+   document.removeEventListener('keydown',key,true)
+   window.removeEventListener('pagehide',close)
+   if(s.ids)try{localStorage.setItem(hiddenKey,JSON.stringify(s.ids))}catch{}
+   if(s.room)phoneChat('dismiss',{room:s.room}).catch(()=>{})
+   send('room-view',{open:false})
+   el.close()
+  }
+ },[])
+ async function action(op,value='',replyTo='',media=''){
+  if(busy||!s.room||s.closed)return
+  setBusy(true);tell('')
+  try{
+   const result=await phoneChat(op,{room:s.room,value,replyTo,image:media,coat:0})
+   if(!result.accepted)throw Error('Check the Room link.')
+   if(op==='thread-send'){
+    if(result.sentId){
+     if(s.closed){
+      const ids=prior();ids.add(result.sentId)
+      localStorage.setItem(hiddenKey,JSON.stringify([...ids].slice(-122)))
+     }else if(!s.ids?.includes(result.sentId))s.ids=[...(s.ids||[]),result.sentId]
+    }
+    edit('');attach('');quote(null);typing(false)
+   }
+   if(op==='chime')setCool(600)
+   select('');toggle(false)
+   if(log.current)log.current.scrollTop=log.current.scrollHeight
+  }catch(e){tell(e.message)}
+  finally{setBusy(false)}
+ }
+ async function fileChosen(e){
+  picking.current=false
+  const file=e.target.files?.[0]
+  e.target.value=''
+  if(!file)return
+  tell('');setBusy(true)
+  try{attach(await photo(file))}catch(e){tell(e.message)}finally{setBusy(false)}
+ }
+ function setAlerts(){
+  localStorage.setItem(alertsKey,alerts?'0':'1')
+  send('room-alerts',{enabled:!alerts})
+  notify(!alerts)
+ }
+ return <dialog ref={dialog} className="moonPhone" aria-label="Moonrise" onCancel={e=>{e.preventDefault();close()}}>
+  <header>
+   <button onClick={close} aria-label="Close Moonrise"><ChevronLeft/></button>
+   <div><strong>Moonrise</strong><small role="status">{status}</small></div>
+   {native&&<button onClick={setAlerts} aria-label="Star notifications" aria-pressed={alerts}>{alerts?<Bell/>:<BellOff/>}</button>}
+  </header>
+  <section className="moonLog" ref={log} aria-label="Conversation">
+   {!items.length&&<div className="moonEmpty"><i/>Nothing new</div>}
+   {items.map(m=>{
+    if(m.system)return <small key={m.id} className="moonSystem">{m.text} · {time(m.time)}</small>
+    const original=items.find(x=>x.id===m.replyTo)
+    return <article key={m.id} className={m.mine?'out':''}>
+     <button className="moonBubble" onClick={()=>select(selected===m.id?'':m.id)} aria-expanded={selected===m.id}>
+      {original&&<small>↳ {rich(original.text.slice(0,65),faces)||'Image'}</small>}
+      {m.image&&<img src={m.image} alt="Attachment" onLoad={()=>{if(log.current&&m===items.at(-1))log.current.scrollTop=log.current.scrollHeight}}/>}
+      {rich(m.text,faces)}
+     </button>
+     <small>{rich(m.mineReaction,faces)}{rich(m.otherReaction,faces)} {time(m.time)}{m.mine?(m.pending?' · Queued':'  ✓'):''}</small>
+     {selected===m.id&&<div className="moonReact">
+      {reactions.map(g=><button key={g} disabled={busy} onClick={()=>action('reaction',g,m.id)}>{rich(g,faces)}</button>)}
+      <button aria-label="Reply" onClick={()=>{quote(m);select('');input.current.focus()}}><Reply size={18}/></button>
+     </div>}
+    </article>
+   })}
+  </section>
+  <footer>
+   {native&&alerts&&!permissions.notify&&<small role="status">Allow notifications in Android settings for star alerts.</small>}
+   {error&&<small role="alert">{error}</small>}
+   {reply&&<div className="moonPreview"><span>↳ {reply.text||'Image'}</span><button aria-label="Cancel reply" onClick={()=>quote(null)}><X/></button></div>}
+   {image&&<div className="moonPreview"><img src={image} alt="Preview"/><button aria-label="Remove image" onClick={()=>attach('')}><X/></button></div>}
+   {board&&<div className="moonFaces">{[...new Set([...emoji,...(faces?.keys()||[])])].map((g,i)=><button key={i} onClick={()=>change(text+g)}>{rich(g,faces)}</button>)}</div>}
+   <div className="moonQuick">
+    <button disabled={busy||!!cool} onClick={()=>action('chime')}>{cool?Math.floor(cool/60)+':'+String(cool%60).padStart(2,'0'):'Meow'}</button>
+    {['❤️','🌙','🐾','😹','✨'].map(g=><button key={g} disabled={busy} onClick={()=>change(text+g)}>{rich(g,faces)}</button>)}
+   </div>
+   <form onSubmit={e=>{e.preventDefault();if(text.trim()||image)action('thread-send',text,reply?.id,image)}}>
+    <input type="file" hidden ref={picker} accept="image/*" onCancel={()=>{picking.current=false}} onChange={fileChosen}/>
+    <button type="button" aria-label="Photo or GIF" disabled={busy} onClick={()=>{picking.current=true;picker.current.click()}}><ImagePlus size={21}/></button>
+    <button type="button" aria-label="Emoji" disabled={busy} aria-pressed={board} onClick={()=>toggle(!board)}><Smile size={21}/></button>
+    <textarea rows={1} maxLength={2000} ref={input} autoComplete="off" spellCheck={false} value={text} disabled={busy} placeholder="Write a message…" aria-label="Message"
+     onChange={e=>{if(e.target.value.endsWith("'"))close();else change(e.target.value)}} onBlur={()=>typing(false)}/>
+    <button disabled={busy||(!text.trim()&&!image)} aria-label="Send message"><Send size={19}/></button>
+   </form>
+  </footer>
+ </dialog>
+}

@@ -111,9 +111,44 @@ public final class Camp extends Activity{
     catch(Exception ex){event("feedback","Could not save backup");}
   }).start();}
  }
- public void onBackPressed(){if(web.canGoBack())web.goBack();else moveTaskToBack(true);}
+ private boolean roomView;
+ private static final int STAR=30729;
+ public void onBackPressed(){
+  if(roomView){event("chat-close","");return;}
+  if(web.canGoBack())web.goBack();else moveTaskToBack(true);
+ }
+ protected void onStop(){
+  if(roomView&&choose==null)event("chat-close","");
+  super.onStop();
+ }
+ void roomStar(boolean lit){
+  NotificationManager manager=getSystemService(NotificationManager.class);
+  if(!lit){manager.cancel(STAR);return;}
+  if(hasWindowFocus()||!getPreferences(MODE_PRIVATE).getBoolean("stars",false)||!manager.areNotificationsEnabled())return;
+  if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)return;
+  manager.createNotificationChannel(new NotificationChannel("stars","Camp stars",NotificationManager.IMPORTANCE_LOW));
+  PendingIntent launch=PendingIntent.getActivity(this,STAR,new Intent(this,Camp.class).setAction("daily"),
+    PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+  manager.notify(STAR,new Notification.Builder(this,"stars")
+    .setSmallIcon(android.R.drawable.btn_star_big_on).setContentTitle("Minehealth").setContentText("✦")
+    .setContentIntent(launch).setAutoCancel(true).setOnlyAlertOnce(true)
+    .setVisibility(Notification.VISIBILITY_SECRET).build());
+ }
  public void onDestroy(){finishCamera(false);stopService(new Intent(this,Grove.class));if(current.get()==this)current.clear();WebView w=web;web=null;if(w!=null)w.destroy();super.onDestroy();}
+ void playMeow(){
+  if(!roomView||!hasWindowFocus())return;
+  android.media.MediaPlayer player=new android.media.MediaPlayer();
+  try(android.content.res.AssetFileDescriptor file=getAssets().openFd("meow1.wav")){
+   player.setDataSource(file.getFileDescriptor(),file.getStartOffset(),file.getLength());
+   player.setVolume(.65f,.65f);
+   player.setOnCompletionListener(p->p.release());
+   player.setOnErrorListener((p,what,extra)->{p.release();return true;});
+   player.setOnPreparedListener(p->{if(roomView&&hasWindowFocus())p.start();else p.release();});
+   player.prepareAsync();
+  }catch(Exception ignored){player.release();}
+ }
  class Bridge{
+  @JavascriptInterface public boolean roomFeatures(){return true;}
   @JavascriptInterface public void post(String raw){
    try{JSONObject m=new JSONObject(raw);String cmd=m.getString("cmd");
     if("sync".equals(cmd)){new Thread(()->pair(m)).start();return;}
@@ -155,6 +190,20 @@ public final class Camp extends Activity{
   if(!Grove.allowed(this)||!getSystemService(NotificationManager.class).areNotificationsEnabled()){event("guard-stopped",m.optString("session"));break;}
   try{startForegroundService(guard.putExtra("joint",m.optBoolean("joint")).putExtra("until",until).putExtra("session",m.optString("session")).putExtra("browsers",m.optBoolean("browsers")).putExtra("extra",m.optString("extra")));}catch(Exception ignored){event("guard-stopped",m.optString("session"));event("feedback","Open Together to enable reminders.");}
   break;
+ case "room-meow":playMeow();break;
+ case "room-view":
+  roomView=m.optBoolean("open");
+  if(roomView)getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+  else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+  break;
+ case "room-alerts":
+  boolean enabled=m.optBoolean("enabled");
+  getPreferences(MODE_PRIVATE).edit().putBoolean("stars",enabled).apply();
+  if(!enabled)roomStar(false);
+  else if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)
+   requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},2);
+  break;
+ case "room-star":roomStar(m.optBoolean("lit"));break;
  case "alarms":Bell.update(this,m.getJSONArray("list"));break;
  case "status":permissions();break;
  case "notify":if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)

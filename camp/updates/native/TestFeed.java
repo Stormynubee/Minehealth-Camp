@@ -5,8 +5,8 @@ import java.security.SignatureException;
 
 public final class TestFeed {
     public static void main(String[] args) throws Exception {
-        if (NativeFeed.CHECK_INTERVAL_MS != java.util.concurrent.TimeUnit.MINUTES.toMillis(15))
-            throw new AssertionError("Expected a 15-minute update interval");
+        if (NativeFeed.CHECK_INTERVAL_MS != java.util.concurrent.TimeUnit.MINUTES.toMillis(5))
+            throw new AssertionError("Expected a 5-minute update interval");
         String[] fields=Files.readAllLines(Paths.get("feed/native-android.txt")).toArray(new String[0]);
         byte[] data=Files.readAllBytes(Paths.get("feed/native-android.bin"));
         byte[] installed=Files.readAllBytes(Paths.get("mobile/artifacts/Minehealth-Community-3.7.3.apk"));

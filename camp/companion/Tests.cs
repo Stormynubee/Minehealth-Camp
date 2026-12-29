@@ -127,6 +127,13 @@ public partial class Cat {
   Require(gate.chatStatus.Text=="Typing…"&&gate.chats.Count==1,"typing without reloading history");
   gate.ApplyChat(new Mailbox{paired=true,online=true,room="fixture",tag="unchanged",unchanged=true});
   Require(gate.chatStatus.Text=="Up to date","typing stopped");
+  gate.question.Text="draft";
+  gate.ApplyChat(new Mailbox{retrying=true});
+  Require(gate.UpdateBlocked()&&gate.chatStatus.Text=="Reconnecting…"&&gate.question.Text=="draft"&&!gate.sendButton.IsEnabled,"preserve drafts during handoff");
+  gate.ApplyChat(new Mailbox{paired=true,online=true,room="fixture",chats=gate.chats.ToArray()});
+  Require(gate.question.Text=="draft"&&gate.sendButton.IsEnabled,"resume the same room");
+  gate.question.Clear();
+  Require(!gate.UpdateBlocked(),"empty chat can update");
   gate.question.Text="draft";gate.SetReply(gate.chats[0]);gate.ToggleNight();
   Require(gate.question.Text=="draft"&&gate.replyId=="1"&&!gate.a.night,"theme keeps draft");
   gate.ShowReactions((StackPanel)gate.messages.Children[1],gate.chats[0],HorizontalAlignment.Left);
@@ -143,6 +150,15 @@ public partial class Cat {
   gate.HideChat();
   Require(!gate.ChatVisible&&gate.chats.Count==0&&gate.question.Text==""&&!gate.question.CanUndo&&
    gate.newShortcut.Password==""&&gate.replyId==""&&gate.messages.Children.Count==0&&gate.chatRoom=="","dismiss clears private state");
+  Require(gate.a.hiddenChat.Contains("1"),"exit remembers only message IDs");
+  gate.ShowChat();
+  var hidden=new Mailbox{room="fixture",paired=true,online=true,chats=new[]{new ChatLine{id="1",text="prior"},new ChatLine{id="2",text="new"}}};
+  gate.ApplyChat(hidden);
+  Require(gate.chats.Count==1&&gate.chats[0].text=="new","normal opening hides previous history");
+  gate.question.Text="🍪🍪";gate.ApplyChat(hidden);
+  Require(gate.question.Text==""&&gate.chats.Count==2,"cookie pair reveals history without sending");
+  gate.HideChat();
+  Require(!gate.showHistory&&gate.chats.Count==0,"relock after exit");
   gate.exiting=true;gate.chat.Close();
  }
  static void CheckStar(){
@@ -450,6 +466,21 @@ public partial class Cat {
     if(serverTest.IsFaulted)throw serverTest.Exception;
     string received=CampForest.PartnerPipe.Call(pipeName,imageRequest);
     serverTest.GetAwaiter().GetResult();Require(received=="HI "+new string('.',24000),"mail reply");
+    // Simulate an old client still holding the mapping during a Camp restart.
+    var stale=System.IO.MemoryMappedFiles.MemoryMappedFile.CreateNew(pipeName,4096);
+    int handled=0;
+    var recovered=CampForest.PartnerPipe.Serve(pipeName,s=>{
+     handled++;return System.Threading.Tasks.Task.FromResult("resumed");
+    },true);
+    System.Threading.Thread.Sleep(225);
+    Require(!recovered.IsCompleted,"wait for old mailbox");
+    stale.Dispose();
+    for(int i=0;i<40;i++){
+     System.Threading.EventWaitHandle signal;
+     if(System.Threading.EventWaitHandle.TryOpenExisting(pipeName+".ask",out signal)){signal.Dispose();break;}
+     System.Threading.Thread.Sleep(75);
+    }
+    Require(CampForest.PartnerPipe.Call(pipeName,"read")=="resumed"&&recovered.Wait(3000)&&handled==1,"restart listener without replay");
     var pet=new Cat(true);
     var sheet=pet.Page(6);
     Require(!pet.post.IsEnabled&&pet.options.Length==16,"local preview");

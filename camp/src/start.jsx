@@ -23,7 +23,8 @@ import Item from './Items'
 import {theme} from './Scene'
 import {ChevronRight,ArrowLeft} from 'lucide-react'
 import {batch,init,useData,get,profile,day,put} from './store'
-import {onNative,startBridge,send} from './bridge'
+import {onNative,startBridge,send,phone} from './bridge'
+import {useDuo} from './duo'
 import {Home,Schedule,Health,Alarms} from './components/Camp'
 import {TimerDriver} from './components/Pomodoro'
 import {Connect,Vault,Companion} from './Tools'
@@ -42,6 +43,10 @@ class Boundary extends React.Component{
  state={bad:false};static getDerivedStateFromError(){return {bad:true}}
  render(){return this.state.bad?<div className="panel">This view could not load. Your other tools are available. <a href="#Camp">Back to camp</a></div>:this.props.children}}
 function SettingsLink(){
+ const {star}=useDuo()
+ useEffect(()=>{
+  if(phone)send('room-star',{lit:!!star})
+ },[star])
  const [ready,setReady]=useState(false)
  useEffect(()=>{
   const service=window.campUpdates
@@ -61,7 +66,7 @@ function SettingsLink(){
   return ()=>{stop?.();off()}
  },[])
  return <a href="#Sync" className="settings" title={ready?'App update available':'Sync and backups'} aria-label="Sync and backups">
-  <Settings size={21}/>{ready&&<span className="updateMark" aria-label="Update available">↑</span>}</a>
+  <Settings size={21}/>{phone&&star&&<i className="moonStar" aria-label="New activity"/>}{ready&&<span className="updateMark" aria-label="Update available">↑</span>}</a>
 }
 function Main(){
  useEffect(()=>{window.campReady?.();return autoUpdate(window.campUpdates)},[])

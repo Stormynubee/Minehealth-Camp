@@ -96,6 +96,14 @@ Together connects an Android host to an invited Windows PC, or two Windows PCs w
 4. Open **Room** on the host and create an invite. Send the DUO code privately. The other person has 15 minutes to join. Each person chooses whether to share distraction alerts during a focus round. **Stop partner alerts** leaves local reminders on.
 5. To link your own phone, open **Room → My phone** on the host. Enter the one-time phone code in Room on Android within ten minutes. Unlinking the phone leaves the two PCs connected.
 
+### Moonrise on a linked phone
+
+After linking in Room, open **Settings → Quick access**, type `cookie` and tap the arrow. Personal Device sync alone cannot grant access. Use the bell to turn on a silent star notification and allow notifications in Android settings. The gear star stays until you open Moonrise on that phone. Delivery can pause while Android suspends the app. Open Camp to catch up. A recent private meow can play while Moonrise is open.
+
+Press Back, the close arrow, Escape or the apostrophe to clear the view and the unsent draft. To view retained messages again, enter 🍪🍪 in Quick access or in the empty composer. The pair of cookies is consumed locally. An ordinary reopening shows messages received since the last dismissal. These controls do not delete the encrypted room history. Both opening methods share an opening notice with the other side.
+
+### Hosting from Android
+
 For direct hosting, on the provisioned Windows PC choose **Room → Set up Android host**. On Android enter this private HOST code under **Room → Enable hosting** within 24 hours. A new code invalidates any unused code. Activating it replaces the previous Android host. Android keeps a separate device credential on the phone, outside personal sync and backups.
 
 Now you can leave the original PC off and select **Room → Create invite** on Android. Give the DUO code only to the invited PC. The existing PHONE code is for linking to a two-PC session. Only one device can host the room at a time. To use your other device without closing the room, leave the original host in place and link the other device.

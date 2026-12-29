@@ -171,19 +171,33 @@ public partial class Cat {
  }
 #if CAMP_UPDATES
  int idleBeats;
- void ApplyWhenIdle(){
+ Button chatUpdate;
+ void ApplyPetUpdate(bool manual){
    bool visible=panel!=null&&panel.IsVisible;
-   if(exiting||forestTest||aiBusy||menuOpen||clicked||mini.IsMouseOver||aiDraft!=""||partnerDraft!=""||pendingImage!=""
-      ||minimized||(chat!=null&&(chat.IsVisible||chat.IsMouseOver))
-      ||(visible&&(page!=0||panel.IsMouseOver||!panel.IsEnabled||Keyboard.FocusedElement is TextBox))
-      ||(bubble!=null&&bubble.IsVisible)||Current().end>e.time||e.partnerUntil>e.time
-      ||(playing&&(yard.game==Game.Chase||yard.game==Game.Catch||yard.Watching||yard.game==Game.Spar||yard.cat.huff+yard.pal.huff+yard.cat.pat+yard.pal.pat>0))){
+   int version=NativeUpdate.Pending;
+   bool blocked=UpdateBlocked();
+   if(chatUpdate!=null){
+    chatUpdate.Visibility=version>0?Visibility.Visible:Visibility.Collapsed;
+    chatUpdate.IsEnabled=!blocked;
+    chatUpdate.Content=blocked?"Update ready · waiting for a safe pause":"↑   Update ready · restart Miso now";
+    chatUpdate.ToolTip="The chat will close. Use your shortcut to open it again.";
+   }
+   // Autonomous motion and resting the cursor on a pet are not user input.
+   // Allow an empty background chat to retire without reopening it on screen.
+   if(forestTest||version==0||blocked||(!manual&&ChatVisible&&chat.IsActive&&!reconnecting)){
     idleBeats=0;return;
    }
-   int version=NativeUpdate.Pending;
-   if(++idleBeats>=15&&version!=0&&Store.Save(a)&&NativeUpdate.Apply(version,!visible))Quit();
+   if(!manual&&++idleBeats<15)return;
+   if(Store.Save(a)&&NativeUpdate.Apply(version,!visible))Quit();
  }
 #endif
+ bool UpdateBlocked(){
+   return exiting||aiBusy||posting||chatSending||menuOpen||clicked||pickingImage||
+     aiDraft!=""||partnerDraft!=""||pendingImage!=""||replyId!=""||
+     (shortcutSheet!=null&&shortcutSheet.IsVisible)||
+     (panel!=null&&panel.IsVisible&&(page!=0||!panel.IsEnabled||Keyboard.FocusedElement is TextBox))||
+     Current().end>e.time||e.partnerUntil>e.time;
+ }
  void Beat(){
    RoomBeat();CampCheck();ReadForest();
    if(counts%2==0)PollMail();
@@ -205,7 +219,7 @@ public partial class Cat {
   ForestBeat();
   Refresh();CheckPlay();counts++;
 #if CAMP_UPDATES
-   MarkUpdate(NativeUpdate.Available);ApplyWhenIdle();
+   MarkUpdate(NativeUpdate.Available);ApplyPetUpdate(false);
 #endif
  }
  public void Start(bool signin){
@@ -223,7 +237,7 @@ public partial class Cat {
    else Say("Good to see you. I'm "+a.name+". "+(e.OnDuty?"I’ll watch for detours.":"I’ll be here when you study."));
  }
  void Quit(){
-   exiting=true;StopWorker();if(secretHook!=null){secretHook.Dispose();secretHook=null;}
+   exiting=true;RememberHistory();StopWorker();if(secretHook!=null){secretHook.Dispose();secretHook=null;}
    if(chat!=null)chat.Close();if(meowMoon!=null)meowMoon.Close();if(star!=null)star.Close();
    StopPlay();if(!forestTest)CampForest.Bus.Clear(CampForest.Bus.Ready);Save();if(tick!=null)tick.Stop();if(anim!=null)anim.Stop();
    if(tray!=null){tray.Visible=false;tray.Dispose();}if(icon!=null)icon.Dispose();

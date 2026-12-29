@@ -123,11 +123,11 @@
     ready(error)
     if (error) return
     const resume = () => {
-      if (!document.hidden && Date.now()-lastCheck >= 15*60*1000) check()
+      if (!document.hidden && Date.now()-lastCheck >= 5*60*1000) check()
     }
     document.addEventListener('visibilitychange',resume)
     window.addEventListener('online',check)
-    setInterval(resume,15*60*1000)
+    setInterval(resume,5*60*1000)
     check()
   }
   const script = document.createElement('script')

@@ -41,6 +41,8 @@ if (mode==='prepare') {
   edit(pc+'/windows/build.ps1',['/target:winexe','/define:CAMP_UPDATES /target:winexe'],['windows\\App.cs','windows\\NativeUpdate.cs windows\\App.cs'])
   edit(pc+'/companion/Desktop.cs',['bool single;','if(NativeUpdate.Start(args.Contains("--signin")))return 0;\n  bool single;'])
   edit(pc+'/companion/build.ps1',["'/t:winexe'","'/define:CAMP_UPDATES','/t:winexe'"],[' Engine.cs UI.cs',' NativeUpdate.cs Engine.cs UI.cs'])
+  for (const name of ['emoji.png','emoji.txt','emoji-LICENSE.txt','meow1.wav','meow-LICENSE.txt'])
+    copy('camp/companion/res/'+name,mobile+'/web/'+name)
   const dir=mobile+'/android'
   for (const file of ['NativeFeed.java','NativeUpdate.java']) template(dir,file,'android')
   edit(dir+'/AndroidManifest.xml',['org.minehealth.community','org.minehealth.bosstrail'],['30703',number],

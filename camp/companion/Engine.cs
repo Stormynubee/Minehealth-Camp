@@ -46,6 +46,7 @@ public class State: Pocket {
  public long meowAt=0;
  public string meowSeen="",starId="";
  public bool starLit;
+ public string[] hiddenChat=new string[0];
  public double left=-1,top=-1;
 }
 public static class Store{

@@ -35,7 +35,8 @@ public partial class Cat {
  List<ChatLine> chats=new List<ChatLine>();
  string threadTag="";
  long typingAt;
- bool otherTyping;
+ bool otherTyping,reconnecting,showHistory;
+ string[] loadedIds;
  string chatRoom="",partnerDraft="",pendingImage="",chatListKey="",chatError="";
  bool chatPaired,chatOnline,chatFetching,chatSending;
  int chatPending,chatSession;
@@ -329,7 +330,7 @@ public partial class Cat {
  [DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr owner);
  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h,uint msg,IntPtr w,IntPtr l);
  void ClearThread(){
-  threadTag="";otherTyping=false;typingAt=0;
+  loadedIds=null;showHistory=false;reconnecting=false;threadTag="";otherTyping=false;typingAt=0;
   chats.Clear();chatListKey="";chatRoom="";chatPaired=false;
   pendingImage=partnerDraft="";emojiCategory="All";SetReply(null);
   if(question!=null){question.Clear();question.IsUndoEnabled=false;question.IsUndoEnabled=true;}
@@ -341,9 +342,14 @@ public partial class Cat {
   if(chatNotice!=null){chatNotice.Text="";chatNotice.Visibility=Visibility.Collapsed;}
   CloseShortcut();HideLightbox();HideEmojiSheet();UpdatePreview();
  }
+ void RememberHistory(){
+  if(loadedIds==null)return;
+  a.hiddenChat=loadedIds;
+  if(!forestTest)Save();
+ }
  void HideChat(){
   if(!ChatVisible&&!minimized)return;
-  SetTyping(false);
+  RememberHistory();SetTyping(false);
   if(!forestTest&&chatRoom!="")DismissThread(chatRoom);
   minimized=notifyOpen=false;
   chatSession++;
@@ -486,6 +492,12 @@ public partial class Cat {
   body.Children.Add(lightbox);
   shortcutSheet=ShortcutPanel();body.Children.Add(shortcutSheet);
   var composer=new StackPanel{Margin=new Thickness(16,6,16,16)};
+#if CAMP_UPDATES
+  chatUpdate=Btn("Update ready",delegate{ApplyPetUpdate(true);},ChatMine,ChatInk,30,12);
+  chatUpdate.Visibility=Visibility.Collapsed;
+  chatUpdate.Margin=new Thickness(0,0,0,6);
+  composer.Children.Add(chatUpdate);
+#endif
   chatNotice=T("",12,ChatAccent,true,true);chatNotice.Visibility=Visibility.Collapsed;composer.Children.Add(chatNotice);
   quickRow=new StackPanel{Margin=new Thickness(0,4,0,8)};
   var strip=new DockPanel();
@@ -550,7 +562,11 @@ public partial class Cat {
   question.FontSize=14.5*zoom;question.MaxLength=2000;
   question.ToolTip="Enter sends • Shift + Enter adds a line • Try :sob: :catjam: :skull:";
   System.Windows.Automation.AutomationProperties.SetName(question,"Message");
-  question.TextChanged+=delegate{partnerDraft=question.Text;SetTyping(!String.IsNullOrWhiteSpace(partnerDraft));if(chatHint!=null)chatHint.Visibility=question.Text.Length==0?Visibility.Visible:Visibility.Collapsed;UpdateChatControls();};
+  question.TextChanged+=delegate{
+   if(question.Text=="🍪🍪"){
+    showHistory=true;threadTag="";question.Clear();PollChat();return;
+   }
+   partnerDraft=question.Text;SetTyping(!String.IsNullOrWhiteSpace(partnerDraft));if(chatHint!=null)chatHint.Visibility=question.Text.Length==0?Visibility.Visible:Visibility.Collapsed;UpdateChatControls();};
   question.GotFocus+=delegate{if(inputBorder!=null){inputBorder.BorderBrush=C(ChatAccent);inputBorder.BorderThickness=new Thickness(1.6);}};
   question.LostFocus+=delegate{SetTyping(false);if(inputBorder!=null){inputBorder.BorderBrush=C(ChatEdge);inputBorder.BorderThickness=new Thickness(1.4);}};
   question.PreviewKeyDown+=delegate(object obj,KeyEventArgs ev){if(ev.Key==Key.Enter&&Keyboard.Modifiers==ModifierKeys.None){ev.Handled=true;SendPartner();}};
@@ -695,7 +711,7 @@ public partial class Cat {
   AddEmojiRuns(replyText,m==null?"":"↩   "+Snippet(m),15);
  }
  async void ReactTo(ChatLine m,string glyph){
-  if(chatSending||!ChatVisible||chatRoom=="")return;
+  if(reconnecting||chatSending||!ChatVisible||chatRoom=="")return;
   int session=chatSession;
   chatSending=true;UpdateChatControls();
   try{
@@ -827,7 +843,7 @@ public partial class Cat {
  }
  async void DismissThread(string room){await MailCall("dismiss","","",room);}
  async void SetTyping(bool typing){
-  if(forestTest||chatRoom==""||!ChatVisible)return;
+  if(forestTest||reconnecting||chatRoom==""||!ChatVisible)return;
   long now=Engine.Now();
   if(typing?now-typingAt<1600:typingAt==0)return;
   typingAt=typing?now:0;
@@ -835,7 +851,7 @@ public partial class Cat {
  }
  void RefreshChatStatus(){
   if(chatStatus!=null){
-   chatStatus.Text=chatError=="Loading…"?"Connecting…":chatError!=""?"Check Room":!chatPaired?"Setup needed":!chatOnline?"Offline":otherTyping?"Typing…":chatPending>0?"Syncing…":"Up to date";
+   chatStatus.Text=reconnecting?"Reconnecting…":chatError=="Loading…"?"Connecting…":chatError!=""?"Check Room":!chatPaired?"Setup needed":!chatOnline?"Offline":otherTyping?"Typing…":chatPending>0?"Syncing…":"Up to date";
    chatDot.Fill=C(chatPaired&&chatOnline&&chatError==""?Mint:Gold);
   }
   if(chatNotice!=null&&e.time>chatNoticeTo&&chatNotice.Visibility==Visibility.Visible)chatNotice.Visibility=Visibility.Collapsed;
@@ -924,7 +940,7 @@ public partial class Cat {
    var box=await MailCall("thread",threadTag,"",chatRoom);
    if(session==chatSession&&ChatVisible&&!exiting){
     ApplyChat(box);
-    if(notifyOpen&&chatRoom!=""){
+    if(!reconnecting&&notifyOpen&&chatRoom!=""){
      notifyOpen=false;
      var notice=await MailCall("opened","","",chatRoom);
      if(session==chatSession&&ChatVisible&&!notice.accepted)ChatTell("Opening notice unavailable. Check the room and app version.");
@@ -933,6 +949,17 @@ public partial class Cat {
   }finally{chatFetching=false;}
  }
  void ApplyChat(Mailbox box){
+  if(box.retrying){
+   if(reconnecting)return;
+   // During a process handoff, keep the draft, disable sends
+   // and let the next read confirm the room before enabling them again.
+   reconnecting=true;otherTyping=chatOnline=false;
+   threadTag="";chatError="Reconnecting to Room…";
+   if(chatRoom=="")RebuildChat(false);else UpdateChatControls();
+   return;
+  }
+  reconnecting=false;
+  if(box.unchanged&&threadTag=="")return; // A reveal request invalidated the read in flight.
   if(box.unchanged&&box.room==chatRoom&&box.tag==threadTag&&threadTag!=""&&String.IsNullOrEmpty(box.error)){
    otherTyping=box.typing;chatOnline=box.online;chatPending=box.pending;
    if(box.meowAt>a.meowAt){a.meowAt=box.meowAt;if(!forestTest)Save();}
@@ -947,6 +974,10 @@ public partial class Cat {
   chatPaired=box.paired;chatOnline=box.online;chatPending=box.pending;chatRoom=room;
   if(box.meowAt>a.meowAt){a.meowAt=box.meowAt;if(!forestTest)Save();}
   var list=String.IsNullOrEmpty(room)?new List<ChatLine>():box.chats.ToList();
+  if(room!=""){
+   loadedIds=list.Select(m=>m.id).ToArray();
+   if(!showHistory&&a.hiddenChat!=null)list.RemoveAll(m=>a.hiddenChat.Contains(m.id));
+  }
   string key=String.Join("|",list.Select(m=>m.id+(m.pending?"*":"")+m.mineReaction+"/"+m.otherReaction));
   if(changed||key!=chatListKey){
    bool follow=changed||chatScroll==null||chatScroll.ScrollableHeight-chatScroll.VerticalOffset<48;
@@ -955,7 +986,7 @@ public partial class Cat {
   if(ChatVisible&&room!=""&&!String.IsNullOrEmpty(box.incomingId))SetStar(box.incomingId,false);
  }
  async Task<bool> SendChatValue(string text,string image){
-  if(chatSending||chatRoom==""||!ChatVisible)return false;
+  if(reconnecting||chatSending||chatRoom==""||!ChatVisible)return false;
   text=(text??"").Trim();image=image??"";
   if(text==""&&image=="")return false;
   if(text.Length>2000){ChatTell("Keep messages under 2000 characters.");return false;}
@@ -964,6 +995,10 @@ public partial class Cat {
   try{
    string reply=replyId;
    var result=await MailCall("thread-send",text,image,chatRoom,reply);
+   if(result.accepted&&!String.IsNullOrEmpty(result.sentId)){
+    if(session==chatSession&&ChatVisible)loadedIds=(loadedIds??new string[0]).Union(new[]{result.sentId}).ToArray();
+    else {a.hiddenChat=(a.hiddenChat??new string[0]).Union(new[]{result.sentId}).ToArray();if(!forestTest)Save();}
+   }
    if(session!=chatSession||!ChatVisible)return false;
    if(!result.accepted){ChatTell(result.error!=""?result.error:"Couldn’t send. Check your room.");return false;}
    if(searchRow.Visibility==Visibility.Visible)ToggleSearch();
@@ -973,7 +1008,7 @@ public partial class Cat {
   }finally{chatSending=false;UpdateChatControls();PollChat();}
  }
  async void SendPartner(){
-  if(chatSending)return;
+  if(chatSending||question.Text=="🍪🍪")return;
   string raw=question.Text,img=pendingImage;
   SetTyping(false);
   if(await SendChatValue(ExpandAliases(raw),img)){
@@ -985,7 +1020,7 @@ public partial class Cat {
  }
  async void SendReaction(string emoji){await SendChatValue(emoji,"");}
  async void ChatSendMeow(){
-  if(chatSending||MeowLeft()>0||chatRoom==""||!ChatVisible)return;
+  if(reconnecting||chatSending||MeowLeft()>0||chatRoom==""||!ChatVisible)return;
   int session=chatSession;
   chatSending=true;UpdateChatControls();
   try{
