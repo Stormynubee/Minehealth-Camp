@@ -9,6 +9,7 @@ db=dict(rev=0,body='',paired=False,expires=None)
 auth={'host':owner}
 offline=set()
 conflict=[True]
+loseJoin=[True]
 errors=[]
 with sync_playwright() as pl:
  br=pl.chromium.launch(executable_path=os.environ.get('CHROME'))
@@ -39,17 +40,24 @@ with sync_playwright() as pl:
    op=r['op']
    key=r['authkey']
    if req.url.endswith('camp_pocket'):
-    base=dict(rev=db['rev'],paired=True,linked=bool(auth.get('mobile')),expires=(datetime.now(timezone.utc)+timedelta(minutes=10)).isoformat())
-    if op=='issue' and key==owner:
+    base=dict(rev=db['rev'],paired=True,linked=bool(auth.get('mobile')),expires=auth.get("until"))
+    if op=='issue' and key in (owner,auth.get('android')):
      assert r['payload'].startswith('MH2.')
-     auth.update(pt=r['ticket'],box=r['payload'])
+     base['expires']=(datetime.now(timezone.utc)+timedelta(minutes=10)).isoformat()
+     auth.update(pt=r['ticket'],box=r['payload'],until=base['expires'])
      return reply(**base)
-    if op=='status' and key==owner:return reply(**base)
+    if op=='status' and key in (owner,auth.get('android')):return reply(**base)
+    if op=='claim_pc' and key==owner and auth.get('pt')==r['ticket']:
+     auth['pc_digest']=r['payload']
+     return reply(**base,box=auth['box'],body=db['body'])
+    if hashlib.sha256(key.encode()).hexdigest()==auth.get('pc_digest'):auth['mobile']=key
     if op=='claim' and auth.get('pt')==r['ticket']:
      auth['mobile']=key
      return reply(**base,box=auth['box'],body=db['body'])
     if op=='revoke' and key in [owner,auth.get('mobile')]:
      auth.pop('mobile',None)
+     auth.pop('pc_digest',None)
+     auth.pop('until',None)
      return reply(**base)
     if key!=auth.get('mobile'):return reply(error='denied')
     if op=='ack':return reply(**base)
@@ -68,6 +76,11 @@ with sync_playwright() as pl:
     auth['guest']=key
     del auth['ticket']
     db.update(paired=True,expires=None)
+    if loseJoin[0]:
+     db['rev']+=1
+     loseJoin[0]=False
+     return route.abort()
+   elif op=='join' and key==auth.get('guest'):return reply(**db)
    elif key not in (owner,auth.get('guest'),auth.get('mobile'),auth.get('android')):return reply(error='denied')
    elif op=='write':
     if conflict[0]:
@@ -92,12 +105,22 @@ with sync_playwright() as pl:
    }}"""%('' if guest else seed))
   if phone:
    p.set_viewport_size({'width':390,'height':844})
-   p.add_init_script('window.CampAndroid={post:()=>{}}')
+   p.add_init_script("""window.CampAndroid={post:()=>{}}
+    window.camera=document.createElement('canvas');camera.width=camera.height=480
+    window.drawCode=async src=>{const i=new Image();i.src=src;await i.decode();const ctx=camera.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,480,480);ctx.drawImage(i,100,100,280,280)}
+    navigator.mediaDevices.getUserMedia=async ()=>{window.stream=camera.captureStream(15);setTimeout(()=>camera.getContext('2d').fillRect(0,0,480,480),100);return stream}""")
   p.goto(url);p.get_by_text('Continue with current settings',exact=True).click()
   p.locator('.pageCamp').wait_for()
   p.locator('#gate').wait_for(state='detached')
   p.evaluate('document.fonts.ready')
   return p
+ def scan(p,pc):
+  img=pc.locator('canvas[aria-label="Private room QR"]').evaluate("e=>e.toDataURL()")
+  click(p,'Scan room QR')
+  p.get_by_text('Center the square',exact=False).wait_for()
+  p.evaluate('src=>drawCode(src)',img)
+  p.locator('.roomCamera').wait_for(state='detached')
+  assert p.evaluate("stream.getTracks()[0].readyState==='ended'")
  def click(p,label):p.get_by_role('button',name=label,exact=True).first.click()
  def wait(p,expr):
   for _ in range(100):
@@ -144,15 +167,18 @@ with sync_playwright() as pl:
  click(a,'Create invite')
  code=a.locator('.invite').inner_text()
  assert len(code)==43
+ a.evaluate('''Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text}}})''')
+ click(a,'Copy invite')
+ assert a.evaluate('window.copied')==code
  b=page(True)
  b.locator('.duoLink').click()
  b.get_by_label('Team invitation').wait_for()
  assert not b.get_by_text('Create invite').count()
  for invalid in ['PHONE-'+code[4:],code[4:],'DUO-1234']:
   b.get_by_label('Team invitation').fill(invalid)
-  assert b.get_by_role('button',name='Join room').is_disabled()
- b.get_by_label('Team invitation').fill(code)
- click(b,'Join room')
+  assert not b.get_by_role('button',name='Join room').count()
+ b.evaluate('''v=>Object.defineProperty(navigator,'clipboard',{value:{readText:async()=>v}})''',code)
+ click(b,'Paste & join')
  b.locator('.sharedList').wait_for()
  sync(a)
  a.locator('.sharedList').wait_for()
@@ -275,13 +301,14 @@ with sync_playwright() as pl:
  b.get_by_text('Read the next section').wait_for()
  click(a,'My phone')
  click(a,'Create phone code')
+ a.locator('dialog summary').click()
  mobilecode=a.locator('dialog .invite').inner_text()
- click(a,'Close phone link')
  mobile=page(phone=True)
  mobile.locator('.duoLink').click()
- mobile.get_by_label('Phone invitation').fill(code)
- assert mobile.get_by_role('button',name='Link this phone').is_disabled()
- mobile.get_by_label('Phone invitation').fill(mobilecode)
+ mobile.get_by_label('Phone setup or link code').fill(code)
+ assert mobile.get_by_role('button',name='Enable hosting').is_disabled()
+ scan(mobile,a)
+ click(a,'Close phone link')
  click(mobile,'Link this phone')
  mobile.get_by_text('Pack books').wait_for()
  add(mobile,'Mobile exercise')
@@ -297,7 +324,7 @@ with sync_playwright() as pl:
  assert not b.locator('.stampArrival').count() and not b.evaluate('signals.at(-1).signal')
  click(b,'Toggle Miso alerts')
  click(mobile,'Unlink phone')
- mobile.get_by_label('Phone invitation').wait_for()
+ mobile.get_by_label('Phone setup or link code').wait_for()
  mobile.close()
  sync(a)
  a.get_by_text('Mobile exercise').wait_for()
@@ -369,21 +396,22 @@ with sync_playwright() as pl:
  assert not db['body'] and not errors,errors
  print('Offline queue, joint focus, local consent, disconnect passed')
  click(a,'Set up Android host')
+ a.locator('.hostSetup summary').click()
  setup=a.locator('.hostSetup .invite').inner_text()
  assert setup.startswith('HOST-')
- a.close()
  host=page(phone=True)
  host.locator('.duoLink').click()
- field=host.get_by_label('Host setup code')
+ field=host.get_by_label('Phone setup or link code')
  field.fill(mobilecode)
- assert host.get_by_role('button',name='Enable hosting').is_disabled()
- field.fill(setup)
+ assert host.get_by_role('button',name='Link this phone').is_enabled()
+ scan(host,a)
+ a.close()
  click(host,'Enable hosting')
  host.get_by_text('Create invite',exact=True).wait_for()
  assert setup not in host.evaluate('JSON.stringify(localStorage)')
  other=page(phone=True)
  other.locator('.duoLink').click()
- other.get_by_label('Host setup code').fill(setup)
+ other.get_by_label('Phone setup or link code').fill(setup)
  click(other,'Enable hosting')
  other.get_by_text('Invalid or expired HOST code.',exact=False).wait_for()
  other.close()
@@ -396,12 +424,16 @@ with sync_playwright() as pl:
  host.reload()
  host.locator('.duoLink').click()
  assert host.locator('.invite').inner_text()==direct
+ host.evaluate('''{const start=Date.now();Date.now=()=>start+16*60000}''')
+ host.get_by_text('Invite expired',exact=True).wait_for()
+ host.reload()
+ host.locator('.duoLink').click()
  click(host,'Cancel invite')
  click(host,'Create invite')
  fresh=host.locator('.invite').inner_text()
  assert fresh!=direct
  b.get_by_label('Team invitation').fill(setup)
- assert b.get_by_role('button',name='Join room').is_disabled()
+ assert not b.get_by_role('button',name='Join room').count()
  b.get_by_label('Team invitation').fill(fresh)
  click(b,'Join room')
  b.locator('.sharedList').wait_for()
@@ -418,6 +450,28 @@ with sync_playwright() as pl:
  host.reload()
  host.locator('.duoLink').click()
  host.get_by_text('New study block',exact=True).wait_for()
+ pc=page()
+ pc.locator('.duoLink').click()
+ click(pc,'Join my phone’s room')
+ click(host,'My PC')
+ scan(host,pc)
+ click(host,'Allow my PC')
+ host.get_by_text('Tap Finish linking',exact=False).wait_for()
+ click(pc,'Finish linking')
+ pc.get_by_text('New study block',exact=True).wait_for()
+ click(host,'Close PC link')
+ pc.reload()
+ pc.locator('.duoLink').click()
+ pc.get_by_text('New study block',exact=True).wait_for()
+ add(pc,'Linked PC exercise')
+ flush(pc)
+ sync(b)
+ b.get_by_text('Linked PC exercise',exact=True).wait_for()
+ click(pc,'Unlink PC')
+ pc.get_by_text('Create invite',exact=True).wait_for()
+ sync(b)
+ b.get_by_text('Linked PC exercise',exact=True).wait_for()
+ print('PASS linked PC from Android, restart, task and safe unlink')
  click(b,'Disconnect')
  sync(host)
  host.get_by_text('Create invite',exact=True).wait_for()

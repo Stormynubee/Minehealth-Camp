@@ -77,7 +77,7 @@ function Display({secret,close}){
  <p>Keep this code private. Anyone who scans it can access your synced records.</p>
  </>
 }
-function Scanner({found}){
+export function Scanner({found,accept}){
  const ref=useRef()
  const [message,set]=useState('Allow camera access to scan your PC screen.')
  useEffect(()=>{
@@ -100,6 +100,10 @@ function Scanner({found}){
      ctx.drawImage(v,(v.videoWidth-size)/2,(v.videoHeight-size)/2,size,size,0,0,n,n)
      const qr=jsQR(ctx.getImageData(0,0,n,n).data,n,n,{inversionAttempts:'dontInvert'})
      if(!qr)return
+     if(accept){
+      if(!accept(qr.data)){set('Use the QR from Room on your own PC.');return}
+      stop();found(qr.data);return
+     }
      const format=[prefix,legacy].find(start=>qr.data.startsWith(start))
      const key=format&&qr.data.slice(format.length)
      if(!valid(key)){set('Use the pairing QR shown by Minehealth on your PC.');return}

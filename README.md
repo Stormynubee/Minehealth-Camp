@@ -58,19 +58,20 @@ On Windows you can optionally draft a new written question. Configure your own k
 
 On Android, open **Boards → Limits** for instructions on setting YouTube’s own Shorts reminder. It can be dismissed. Forest can still nudge you during focus sessions if you grant usage access. On Windows, see the [optional browser extension guide](Shorts-Guard/README.md).
 
-### Invite a PC directly from Android
+### Connect to your partner from Windows or Android
 
-Boss Trail web build 6 adds Android hosting. Tap the gem **Room** on Android. Enter your private one-time **HOST** code and tap **Enable hosting**. For a new code, choose **Room → Set up Android host** on the provisioned PC before starting a room. The code expires after 24 hours. Keep it private.
+Use Boss Trail web build 7. Open **Room** with the blue gem. Both Windows users can use the same [Windows ZIP](https://github.com/Stormynubee/Minehealth-Camp/releases/download/windows-v3.7.12/Minehealth-Boss-Trail-Windows-x64.zip). Extract it, run **Minehealth-Boss-Trail.exe** and apply the web update.
 
-Tap **Create invite** on your phone. Share only the **DUO** code with your partner. They have 15 minutes to paste it into **Room → Join room** on Windows. Your PC can stay off. One room can be active at a time. **Disconnect** clears the shared room for both people.
+1. **On your host PC or phone**, select **Create invite → Copy invite**. Send the DUO code privately. For first-time Android setup, use your private HOST code or scan the QR under **Room → Set up Android host** on the original PC. Confirm **Enable hosting**.
+2. **On your partner’s PC**, copy the invite and select **Room → Paste & join** within 15 minutes. If clipboard access is unavailable, paste the code in the box and press Enter.
+3. **On the shared desk**, add a task. Have your partner check it off or send a note. Both devices remember the connection after restarting.
 
-### Connect two PCs in a shared room
+#### Use both of your devices with one invite
 
-1. Both people can use the same [Boss Trail Windows ZIP](https://github.com/Stormynubee/Minehealth-Camp/releases/download/windows-v3.7.12/Minehealth-Boss-Trail-Windows-x64.zip). Extract it and run **Minehealth-Boss-Trail.exe**. One PC needs a provisioned host profile. The other PC can join by invitation. The Community downloads above do not include the room service.
-2. Keep both Camp apps open. On the host PC, click **Room → Create invite**. Send only the **DUO** code privately. The other person enters it under **Join room** within 15 minutes.
-3. Add a shared task. Have the other person check it off and send a note back. Open **Notes** to decode it. Morse is readable and is no substitute for encryption.
-4. Choose **Invite to focus** and wait for acceptance. To use the pet, open Miso alongside Camp and right-click it for notes and emotes.
-5. **My phone** creates a separate ten-minute PHONE code for your own phone. Never send someone your personal sync or PHONE code.
+- **Started on your PC?** Choose **My phone → Create phone code**. In Room on Android, scan the QR and tap **Link this phone**. If hosting is already enabled, expand **Already connected on your PC?** first.
+- **Started on your phone?** On your own PC, choose **Room → Join my phone’s room**. On Android, open **My PC**, scan the QR and select **Allow my PC**. On the PC click **Finish linking**.
+
+Your partner stays connected. **Unlink** removes only the extra device. **Disconnect** clears the shared room for both people. Only share DUO invites. Keep all device codes, QR images and personal sync credentials private.
 
 <details>
 <summary><b>Watch the four dashboard icons in action</b></summary>

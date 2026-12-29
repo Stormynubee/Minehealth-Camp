@@ -1,0 +1,33 @@
+.pageTogether .roomEntry{border-color:#53778b;min-width:0;background:linear-gradient(145deg,#20364b,#172237 68%)}
+.roomEntry .roomDevice,.privateRoom small,.roomWait,.roomEntry .privacyLine{display:flex;align-items:center;gap:8px}
+.roomEntry .roomDevice{color:#91ebd5;letter-spacing:.1em;text-transform:uppercase;margin-bottom:16px;font-weight:700}
+.roomEntry .primary,.roomField button,.roomDialog .primary{display:flex;gap:9px;align-items:center;justify-content:center;width:100%;min-height:46px}
+.roomEntry .row,.pageTogether .roomStatus,.roomDialog .row{flex-wrap:wrap}
+.roomEntry .row{justify-content:space-between}
+.roomField input{width:100%;min-width:0;font:16px monospace}
+.roomEntry .hostSetup{display:grid;gap:12px;border-top:1px solid #455873;padding-top:16px}
+.hostSetup button{display:flex;align-items:center;justify-content:center;gap:6px}
+.roomWait{justify-content:space-between;font-size:14px}
+.roomWait b{font:700 18px monospace;color:#ffdc93}
+.roomTime{display:block;margin-top:10px;width:100%;height:6px;accent-color:#7cdeca}
+.roomEntry .invite,.roomDialog .invite{white-space:normal;word-break:normal;line-height:1.65;user-select:all}
+.roomEntry .roomError,.roomDialog .roomError,.roomField small{color:#ffceaa}
+.roomCamera,.privateRoom{display:grid;justify-items:center;gap:12px;text-align:center;min-width:0}
+.roomCamera video,.privateRoom canvas{display:block;max-width:100%;height:auto!important;aspect-ratio:1;object-fit:cover;border-radius:8px}
+.roomCamera video{width:min(100%,290px)}
+.privateRoom details{min-width:0;width:100%}
+.privateRoom summary,.roomExtra summary{cursor:pointer;color:#aee1ff;padding:8px 0}
+.roomExtra{margin-top:14px}
+.duoGuide .privacyLine{border-top:1px solid #43526e;padding-top:14px;text-align:left}
+.duoGuide .privacyLine svg{display:inline;vertical-align:-2px;margin-right:5px}
+.pageTogether dialog.roomDialog{max-height:90dvh;overflow:auto}
+@media(max-width:640px){
+ .pageTogether .duoCover:not(.paired){min-height:146px}
+ .pageTogether .duoCover:not(.paired) p{display:none}
+ .pageTogether .roomEntry button{min-height:42px}
+ .pageTogether .roomEntry .invite{font-size:16px}
+ .pageTogether .roomStatus span{flex:1 1 90px}
+}
+@media(min-width:370px) and (max-width:640px){
+ .skybar .bar .duoLink span{display:inline;font-size:12px}
+}

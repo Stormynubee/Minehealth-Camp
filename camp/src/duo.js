@@ -13,12 +13,12 @@ const listeners=new Set()
 const emit=()=>listeners.forEach(f=>f())
 let state=blank()
 try{state=JSON.parse(localStorage.getItem(key))||blank()}catch{}
-if(!!(state.mobile||state.direct)!==phone&&state.auth)state=blank()
+if(!!(state.mobile&&!state.linkedPC||state.direct)!==phone&&state.auth)state=blank()
 const hostKey=key+'.android'
 let phoneAuth=phone?localStorage.getItem(hostKey):null
 let active=false,timer,info={text:state.auth?'Connecting…':'',online:false}
 let view
-const errorText={busy:'Another device has an active invitation or room. Finish there first.',denied:'Invite unavailable. Check the code or ask for a fresh invitation.',paired:'A teammate is already connected.',size:'Room is full. Clear old messages before sending more.',conflict:'Room changed. Refresh and try again.',unpaired:'The room is no longer paired.'}
+const errorText={busy:'Another device has an active invitation or room. Finish there first.',denied:'Invite unavailable. Check the code or ask for a fresh invitation.',paired:'You already have a room. Link your other device from that room instead.',size:'Room is full. Clear old messages before sending more.',conflict:'Room changed. Refresh and try again.',unpaired:'The room is no longer paired.'}
 function apply(base,op){
  const d={...base}
  const x=op.value
@@ -111,14 +111,14 @@ export async function issueHostCode(){
 }
 export async function activateHost(raw){
  const code=raw.trim().toLowerCase()
- if(!phone||state.auth||active||!cloud.url||cloud.guestOnly||!/^host-(?:[a-f0-9]{4}-?){7}[a-f0-9]{4}$/.test(code))
+ if(!phone||state.auth||active||!cloud.url||cloud.guestOnly||!validRoomCode(code,'HOST'))
   throw Error('Enter a private HOST code on Android.')
  active=true
  try{
   // Save the device credential before claiming so a lost response can be retried.
   const auth=localStorage.getItem(hostKey+'.pending')||await digest('camp-android:'+uid())
   localStorage.setItem(hostKey+'.pending',auth)
-  await rpc('activate',{auth},{ticket:await digest('camp-setup:'+code.slice(5).replaceAll('-',''))})
+  await rpc('activate',{auth},{ticket:await digest('camp-setup:'+roomSecret(code))})
   localStorage.setItem(hostKey,auth)
   phoneAuth=auth
   localStorage.removeItem(hostKey+'.pending')
@@ -156,8 +156,8 @@ export async function connect(code,create=false){
  active=true
  try{
   if(!cloud.url||(create&&cloud.guestOnly)||(phone&&(!create||!phoneAuth)))throw Error('host')
-  if(!create&&!/^duo-/i.test(code.trim()))throw Error('denied')
-  const secret=create?uid():code.trim().toLowerCase().replace(/^duo-/,'').replace(/[\s-]/g,'')
+  if(!create&&!validRoomCode(code,'DUO'))throw Error('denied')
+  const secret=create?uid():roomSecret(code)
   if(!/^[a-f0-9]{32}$/.test(secret))throw Error('denied')
   const auth=create?(phone?phoneAuth:await digest('camp-duo-owner:'+await getOwner())):await digest('camp-duo-device:'+uid())
   const session={...blank(),secret,auth,direct:phone,side:create?'host':'guest'}
@@ -165,7 +165,14 @@ export async function connect(code,create=false){
   const retry=JSON.parse(localStorage.getItem(key+'.retry')||'null')
   if(!create&&retry?.secret===secret)session.auth=retry.auth
   if(!create)localStorage.setItem(key+'.retry',JSON.stringify({secret,auth:session.auth}))
-  const res=await rpc(create?'invite':'join',session,{ticket:await digest('camp-duo-ticket:'+secret)})
+  const ticket=await digest('camp-duo-ticket:'+secret)
+  let res
+  try{res=await rpc(create?'invite':'join',session,{ticket})}
+  catch(e){
+   // A lost join response may mean this device already claimed the invitation.
+   if(create||errorText[e.message]||!navigator.onLine)throw e
+   res=await rpc('join',session,{ticket})
+  }
   if(res.body)session.data=await readData(res.body,secret)
   save({...session,rev:res.rev,paired:res.paired,expires:res.expires})
   localStorage.removeItem(key+'.retry')
@@ -180,7 +187,11 @@ export async function connect(code,create=false){
  }finally{active=false}
 }
 export async function disconnect(){
- if(active)throw Error('Sync in progress. Try again in a moment.')
+ // Never let a delayed cancel close a room that was joined in the meantime.
+ const {auth,paired}=state
+ if(syncing)await syncing
+ if(!state.auth)return
+ if(active||auth!==state.auth||paired!==state.paired)throw Error('Room changed. Check the connection and try again.')
  active=true
  try{
   await rpc(state.mobile?'revoke':'close',state,{expected:state.rev})
@@ -201,8 +212,13 @@ export function change(kind,value){
  save({...state,queue:[...state.queue,{kind,value}]})
  schedule()
 }
-export async function syncRoom(){
- if(!state.auth||active)return
+let syncing
+export function syncRoom(){
+ if(!state.auth||active)return syncing
+ syncing=exchangeRoom().finally(()=>{syncing=null})
+ return syncing
+}
+async function exchangeRoom(){
  active=true
  try{
   const r=await rpc('read',state,{expected:state.rev})
@@ -281,28 +297,37 @@ export function startDuo(){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRoom()})
 }
 
-// The one-time PHONE code wraps the room key. It never grants access to Camp sync.
-export async function phoneLink(op){
- if(!win||state.side!=='host'||!state.paired)throw Error('Open the host PC first.')
- const secret=op==='issue'?uid():''
+// Only the initiating device may wrap the room key for its companion.
+export async function phoneLink(op,pcCode){
+ if(state.mobile||state.side!=='host'||!state.paired)throw Error('Open the device that started the room.')
+ if(phone&&op==='issue'&&!validRoomCode(pcCode,'DESK'))throw Error('Use the QR on your own PC.')
+ const secret=op==='issue'?(phone?roomSecret(pcCode):uid()):''
  try{
-  const extra=secret?{ticket:await digest('pocket:'+secret),payload:await seal({room:state.secret},secret)}:{}
+  const extra=secret?{ticket:await digest((phone?'desk:':'pocket:')+secret),payload:await seal({room:state.secret},secret)}:{}
   const r=await rpc(op,{mobile:true,auth:state.auth},extra)
-  return {linked:r.linked,expires:r.expires,code:secret?'PHONE-'+secret.match(/.{4}/g).join('-'):''}
- }catch(e){throw Error(e.message==='paired'?'Unlink the previous phone first.':explain(e))}
+  return {linked:r.linked,expires:r.expires,code:secret&&!phone?'PHONE-'+secret.match(/.{4}/g).join('-'):''}
+ }catch(e){throw Error(e.message==='paired'?'Unlink the previous device first.':explain(e))}
+}
+export function validRoomCode(value,kind){
+ return typeof value==='string'&&value.trim().toUpperCase().startsWith(kind+'-')&&/^[a-f0-9]{32}$/.test(roomSecret(value))
+}
+function roomSecret(value){
+ return value.trim().toLowerCase().slice(value.trim().indexOf('-')+1).replace(/[\s-]/g,'')
 }
 export async function claimPhone(raw){
- if(!phone||!cloud.url||active||state.paired)throw Error('Cannot link right now.')
- if(!/^phone-/i.test(raw.trim()))throw Error('Use the PHONE code from Together on your PC.')
- const secret=raw.trim().toLowerCase().replace(/^phone-/,'').replace(/[\s-]/g,'')
- if(!/^[0-9a-f]{32}$/.test(secret))throw Error('Use the PHONE code from Together on your PC.')
+ const pc=win&&!phone
+ if((!pc&&!phone)||!cloud.url||active||state.auth)throw Error('Cannot link right now.')
+ if(!validRoomCode(raw,pc?'DESK':'PHONE'))throw Error('Use a private device code from Room.')
+ const secret=roomSecret(raw)
  active=true
  try{
   const retry=JSON.parse(localStorage.getItem(key+'.retry')||'null')
   const auth=retry?.secret===secret?retry.auth:await digest('pocket-device:'+uid())
-  const s={...blank(),side:'host',auth,mobile:true}
+  const s={...blank(),side:'host',auth,mobile:true,linkedPC:pc}
   localStorage.setItem(key+'.retry',JSON.stringify({secret,auth}))
-  const r=await rpc('claim',s,{ticket:await digest('pocket:'+secret)})
+  const r=pc?await rpc('claim_pc',{mobile:true,auth:await digest('camp-duo-owner:'+await getOwner())},
+    {ticket:await digest('desk:'+secret),payload:await digest(auth)}):
+   await rpc('claim',s,{ticket:await digest('pocket:'+secret)})
   const {room}=await openBox(r.box,secret)
   if(!/^[a-f0-9]{32}$/.test(room))throw Error('invalid')
   const data=r.body?await readData(r.body,room):empty()
@@ -311,7 +336,7 @@ export async function claimPhone(raw){
   status('Connected',true)
   schedule()
  }catch(e){
-  if(e.message==='denied'){localStorage.removeItem(key+'.retry');throw Error('Code expired or already used. Request a new phone link on your PC.')}
+  if(e.message==='denied'){if(!pc)localStorage.removeItem(key+'.retry');throw Error(pc?'On your phone, scan this code in My PC and confirm before finishing here.':'Code expired or already used. Request a new phone link on your PC.')}
   throw Error(explain(e))
  }finally{active=false}
 }
