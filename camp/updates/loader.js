@@ -92,7 +92,7 @@
         release = newer
       }
       await cache(release)
-      status({pending:release.revision,message:'Ready on next launch'})
+      status({pending:release.revision,message:'Downloaded · waiting for a quiet moment'})
     } catch {
       status({message:'Update unavailable. Camp will retry automatically.'})
     } finally { status({busy:false}) }

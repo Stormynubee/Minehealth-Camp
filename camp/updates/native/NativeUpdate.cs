@@ -15,11 +15,15 @@ internal static class NativeUpdate {
     static readonly string Manifest = Path.Combine(Root, "current.txt");
     static Timer poll;
     static int busy;
+    internal static volatile int Pending;
+    internal static bool Resuming { get; private set; }
+    internal static bool InTray { get; private set; }
     static volatile object snapshot = new { current=Current, manual=true, phase="idle" };
     internal static object Status() { return snapshot; }
     static void Report(string phase,int target=0) {
         long timestamp = (DateTime.UtcNow.Ticks-621355968000000000L)/10000;
-        snapshot = new { current=Current, manual=true, phase, target, @checked=timestamp };
+        Pending = phase=="ready" ? target : 0;
+        snapshot = new { current=Current, manual=true, auto=true, phase, target, @checked=timestamp };
     }
     static string Hash(Stream input) {
         using (var sha = SHA256.Create())
@@ -104,24 +108,52 @@ internal static class NativeUpdate {
         } catch (Exception ex) { Report("error"); Trace.WriteLine(ex.Message); }
         finally { Interlocked.Exchange(ref busy,0); }
     }
-    // The original shortcut remains usable. Validate the selected executable on every launch.
+    // The child waits before taking the single-instance mutex and opening the
+    // WebView profile. A cold launch still works through the original shortcut.
+    static bool Launch(int expected,string arguments) {
+        if (!File.Exists(Manifest)) return false;
+        var fields=File.ReadAllLines(Manifest);
+        int version=Verify(fields);
+        if (version<=Current || (expected!=0 && expected!=version)) return false;
+        string path=Target(version);
+        using (var file=File.OpenRead(path)) {
+            if (Hash(file)!=fields[2]) throw new InvalidDataException();
+            using (var child=Process.Start(new ProcessStartInfo(path,arguments) {
+                UseShellExecute=false,WorkingDirectory=Root
+            })) return child!=null;
+        }
+    }
+    internal static bool Apply(int target,bool background) {
+        if (target<=Current || target!=Pending || Interlocked.Exchange(ref busy,1)!=0) return false;
+        try {
+            string mode=background ? (Channel=="miso"?"--signin ":"--tray ") : "";
+            if (Launch(target,mode+"--after-update "+Process.GetCurrentProcess().Id)) {
+                Report("installing",target);
+                return true;
+            }
+        } catch (Exception ex) { Trace.WriteLine(ex.Message); }
+        Report("error",target);
+        Interlocked.Exchange(ref busy,0);
+        poll.Change(300000,3600000);
+        return false;
+    }
+    static bool WaitForPrevious(string[] args) {
+        int i=Array.IndexOf(args,"--after-update"),id;
+        if (i<0) return true;
+        if (i+1>=args.Length || !int.TryParse(args[i+1],out id) || id<=0) return false;
+        Resuming=true;
+        InTray=Array.IndexOf(args,"--tray")>=0;
+        try {
+            using (var parent=Process.GetProcessById(id)) return parent.WaitForExit(30000);
+        } catch (ArgumentException) { return true; } // Already exited.
+        catch (InvalidOperationException) { return true; }
+        catch (Exception e) { Trace.WriteLine(e.Message); return false; }
+    }
     internal static bool Start(bool signIn) {
+        if (!WaitForPrevious(Environment.GetCommandLineArgs())) return true;
         try {
             Directory.CreateDirectory(Root);
-            if (File.Exists(Manifest)) {
-                var fields = File.ReadAllLines(Manifest);
-                int version = Verify(fields);
-                if (version>Current) {
-                    string path = Target(version);
-                    using (var f = File.OpenRead(path)) {
-                        if (Hash(f)==fields[2]) {
-                            using (var child = Process.Start(new ProcessStartInfo(path,signIn?"--signin":"") {
-                                UseShellExecute=false,WorkingDirectory=Root
-                            })) return child!=null;
-                        }
-                    }
-                }
-            }
+            if (Launch(0,signIn?"--signin":"")) return true;
         } catch (Exception ex) { Trace.WriteLine(ex.Message); }
         poll = new Timer(Check,null,1500,60*60*1000);
         return false;

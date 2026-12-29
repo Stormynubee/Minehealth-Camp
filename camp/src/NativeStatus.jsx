@@ -32,7 +32,7 @@ export default function NativeStatus(){
   }
  },[])
  if(!phone&&!win)return null
- const {current,phase,target,checked,allowed,manual}=info||{}
+ const {current,phase,target,checked,allowed,manual,auto}=info||{}
  const canInstall=['ready','permission','postponed'].includes(phase)
  const busy=['checking','downloading','installing','confirm','installed'].includes(phase)
  const release=target?' '+version(target):''
@@ -41,12 +41,12 @@ export default function NativeStatus(){
   checking:'Checking for native updates…',
   current:'Up to date',
   downloading:'Downloading'+release+'…',
-  ready:'Downloaded'+release+'. '+(phone?(manual?'Install now or reopen Camp after fully closing it.':'Fully close and reopen Camp to install.'):'Exit Camp from the system tray and reopen it.'),
+  ready:'Downloaded'+release+'. '+(auto?'Applies automatically when you’re idle.':phone?(manual?'Install now or reopen Camp after fully closing it.':'Fully close and reopen Camp to install.'):'Exit Camp from the system tray and reopen it.'),
   permission:'Update ready. Allow Minehealth to install updates in Android settings.',
   installing:'Installing'+release+'…',
   confirm:'Waiting for Android confirmation',
-  postponed:'Installation postponed. Camp will retry later.',
-  installed:'Installed. Reopen Camp to use the new version.',
+  postponed:'Installation postponed. Tap Install to try again.',
+  installed:'Installed. Android may ask you to open Camp.',
   error:'Could not check or verify the update. Camp will retry automatically.'
  }[phase]
  return <section aria-label="Native updates">

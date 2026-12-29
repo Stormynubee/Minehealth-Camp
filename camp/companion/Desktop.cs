@@ -181,6 +181,20 @@ public partial class Cat {
     else{mini.Hide();if(bubble!=null)bubble.Hide();}
    }catch(IOException){}catch(UnauthorizedAccessException){}
  }
+#if CAMP_UPDATES
+ int idleBeats;
+ void ApplyWhenIdle(){
+   bool visible=panel!=null&&panel.IsVisible;
+   if(exiting||forestTest||busy||menuOpen||clicked||mini.IsMouseOver||draft!=""||noteDraft!=""
+      ||(visible&&(page!=0||panel.IsMouseOver||!panel.IsEnabled||Keyboard.FocusedElement is TextBox))
+      ||(bubble!=null&&bubble.IsVisible)||Current().end>e.time||e.partnerUntil>e.time
+      ||(playing&&(yard.game==Game.Chase||yard.game==Game.Spar||yard.cat.huff+yard.pal.huff+yard.cat.pat+yard.pal.pat>0))){
+    idleBeats=0;return;
+   }
+   int version=NativeUpdate.Pending;
+   if(++idleBeats>=15&&version!=0&&Store.Save(a)&&NativeUpdate.Apply(version,!visible))Quit();
+ }
+#endif
  void Beat(){
    CampCheck();ReadForest();
    if(counts%2==0)PollMail();
@@ -200,6 +214,9 @@ public partial class Cat {
   if(end&&planting&&a.mode=="break")Petal("grown");
   ForestBeat();
   Refresh();CheckPlay();counts++;
+#if CAMP_UPDATES
+  ApplyWhenIdle();
+#endif
  }
  public void Start(bool signin){
    first=!a.onboarded;
@@ -209,6 +226,9 @@ public partial class Cat {
    anim.Tick+=delegate{frame=(frame+1)%12;Animate();};anim.Start();
    tick=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};tick.Tick+=delegate{Beat();};tick.Start();
    if(!signin){Open(0);if(first)Tell(Startup.Enabled?"Click the name tag to tuck the room away.":"Sign-in launch is optional in Settings.");}
+#if CAMP_UPDATES
+   else if(NativeUpdate.Resuming)CheckPlay();
+#endif
    else Say("Good to see you. I'm "+a.name+". "+(e.OnDuty?"I’ll watch for detours.":"I’ll be here when you study."));
  }
  void Quit(){

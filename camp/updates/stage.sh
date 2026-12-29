@@ -17,4 +17,5 @@ done
 node camp/updates/release.cjs pack "$stage" "$revision"
 python3 -B camp/tests/updates.py "$stage"
 python3 -B camp/tests/native_status.py "$stage"
+python3 -B camp/tests/auto_update.py "$stage"
 python3 camp/updates/release_source.py "$stage"

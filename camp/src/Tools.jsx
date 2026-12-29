@@ -16,8 +16,8 @@ function Updates({service}){
  const {revision,message,pending,busy}=useSyncExternalStore(service.subscribe,service.snapshot)
  return <Card name="App updates" icon={Cloud}>
  <p role="status">Web build {revision} · {message}</p>
- <p>Updates download automatically while Camp is open. Your session continues until you reopen Camp.</p>
- {pending?<button onClick={()=>{if(confirm('Reopen Camp now? Finish any unsaved edits first.'))location.reload()}}>Restart to apply build {pending}</button>
+ <p>Updates download automatically. Camp refreshes after 30 seconds of inactivity. Finish edits and leave the question screen to let it update.</p>
+ {pending?<button onClick={()=>{if(confirm('Reopen Camp now? Finish any unsaved edits first.'))location.reload()}}>Apply now · build {pending}</button>
  :<button disabled={busy} onClick={service.check}>Check for web updates</button>}
  <NativeStatus/>
  </Card>

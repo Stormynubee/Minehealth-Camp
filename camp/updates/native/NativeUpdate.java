@@ -18,7 +18,9 @@ public final class NativeUpdate extends BroadcastReceiver {
     private static volatile long nextCheck;
     private static Intent confirmation;
     private static boolean waitingPermission;
-    private static volatile boolean downloaded;
+    private static volatile boolean downloaded,automatic;
+    private static final String RESUME="camp-update-resume";
+    private static final int UPDATED=30717;
 
     private static volatile int session = -1;
     private static final Handler ui = new Handler(Looper.getMainLooper());
@@ -27,7 +29,7 @@ public final class NativeUpdate extends BroadcastReceiver {
     private static volatile long checked;
     private static volatile int targetVersion;
     static String status(Camp activity) throws org.json.JSONException {
-        return new org.json.JSONObject().put("current",NativeFeed.CURRENT).put("manual",true).put("phase",phase)
+        return new org.json.JSONObject().put("current",NativeFeed.CURRENT).put("manual",true).put("auto",automatic).put("phase",phase)
             .put("checked",checked).put("target",targetVersion)
             .put("allowed",activity.getPackageManager().canRequestPackageInstalls()).toString();
     }
@@ -44,6 +46,7 @@ public final class NativeUpdate extends BroadcastReceiver {
     }
 
     static void resume(Camp activity) {
+        activity.getSystemService(NotificationManager.class).cancel(UPDATED);
         if (confirmation!=null) {
             Intent intent=confirmation;
             confirmation=null;
@@ -56,7 +59,12 @@ public final class NativeUpdate extends BroadcastReceiver {
             return;
         }
         if (downloaded || SystemClock.elapsedRealtime()<nextCheck) return;
-        start(activity,true,false);
+        start(activity,false,false);
+    }
+
+    static void apply(Camp activity,int target) {
+        if (automatic && "ready".equals(phase) && target==targetVersion && activity.hasWindowFocus())
+            start(activity,true,false);
     }
 
     static void manual(Camp activity,boolean install) {
@@ -69,6 +77,7 @@ public final class NativeUpdate extends BroadcastReceiver {
         if (session!=-1 || !busy.compareAndSet(false,true)) return;
         schedule(3600000);
         downloaded=false;
+        automatic=false;
         targetVersion=0;
         checked=System.currentTimeMillis();
         phase="checking";
@@ -99,12 +108,13 @@ public final class NativeUpdate extends BroadcastReceiver {
             byte[] apk=NativeFeed.decode(fields,NativeFeed.fetch(".bin?v="+fields[1],32*1024*1024));
             Files.write(file.toPath(),apk);
             Files.write(meta.toPath(),manifest);
-            // Defer installation to a fresh process so a download cannot interrupt a fight.
+            // Give the app time to finish active sessions and flush its writes.
+            automatic=!manual;
             downloaded=true;
             phase="ready";
             ui.post(() -> {
                 if (activity.hasWindowFocus())
-                    Toast.makeText(activity,"Camp update downloaded. It will install on the next fresh launch.",Toast.LENGTH_LONG).show();
+                    Toast.makeText(activity,manual?"Update ready in App updates.":"Update ready. Camp will install it when idle.",Toast.LENGTH_LONG).show();
             });
             return;
         }
@@ -116,7 +126,7 @@ public final class NativeUpdate extends BroadcastReceiver {
             || info.versionCode<=here.versionCode || here.signatures==null || !Arrays.equals(here.signatures,info.signatures)) {
             file.delete(); meta.delete(); phase="error"; return;
         }
-        if (!installCached) { downloaded=true; phase="ready"; return; }
+        if (!installCached) { automatic=!manual; downloaded=true; phase="ready"; return; }
         if (!activity.hasWindowFocus()) { phase="ready"; nextCheck=0; return; }
         if (!pm.canRequestPackageInstalls()) {
             downloaded=true;
@@ -151,15 +161,50 @@ public final class NativeUpdate extends BroadcastReceiver {
             }
             Intent result=new Intent(activity,NativeUpdate.class).setAction("org.minehealth.bosstrail.UPDATE");
             int flags=PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT>=31 ? PendingIntent.FLAG_MUTABLE : 0);
+            if (!activity.hasWindowFocus() || Camp.current.get()!=activity) {
+                installer.abandonSession(id);
+                automatic=!manual; downloaded=true; phase="ready";
+                return;
+            }
+            // A system replacement kills this process. Only resume a recent
+            // foreground installation of the precise version we requested.
+            if (!activity.getSharedPreferences(RESUME,0).edit().putInt("version",targetVersion)
+                    .putLong("time",System.currentTimeMillis()).commit()) throw new IOException();
             session=id;
             target.commit(PendingIntent.getBroadcast(activity,id,result,flags).getIntentSender());
         } catch (Exception e) {
             session=-1;
+            activity.getSharedPreferences(RESUME,0).edit().clear().apply();
             installer.abandonSession(id);
             throw e;
         }
     }
+    private static void replaced(Context context) {
+        SharedPreferences state=context.getSharedPreferences(RESUME,0);
+        long age=System.currentTimeMillis()-state.getLong("time",0);
+        int version=state.getInt("version",0);
+        state.edit().clear().apply();
+        if (version!=NativeFeed.CURRENT || age<0 || age>120000) return;
+        Camp current=Camp.current.get();
+        if (current!=null && current.hasWindowFocus()) return;
+        Intent open=new Intent(context,Camp.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        // Some Android versions silently decline background activity starts.
+        // The notification is removed as soon as Camp regains focus.
+        NotificationManager nm=context.getSystemService(NotificationManager.class);
+        if (nm.areNotificationsEnabled()) {
+            String channel="camp-updates";
+            nm.createNotificationChannel(new NotificationChannel(channel,"App updates",NotificationManager.IMPORTANCE_LOW));
+            PendingIntent tap=PendingIntent.getActivity(context,0,open,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+            nm.notify(UPDATED,new Notification.Builder(context,channel)
+                .setSmallIcon(context.getApplicationInfo().icon).setContentTitle("Minehealth updated")
+                .setContentText("Tap to return to Camp").setContentIntent(tap).setAutoCancel(true).build());
+        }
+        try { context.startActivity(open); }
+        catch (RuntimeException e) { android.util.Log.i("Minehealth","Android requires a tap to reopen Camp"); }
+    }
     public void onReceive(Context context,Intent result) {
+        if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(result.getAction())) { replaced(context); return; }
+        if (!"org.minehealth.bosstrail.UPDATE".equals(result.getAction())) return;
         int status=result.getIntExtra(PackageInstaller.EXTRA_STATUS,PackageInstaller.STATUS_FAILURE);
         if (status==PackageInstaller.STATUS_PENDING_USER_ACTION) {
             phase="confirm";
@@ -171,7 +216,9 @@ public final class NativeUpdate extends BroadcastReceiver {
         session=-1;
         downloaded=status!=PackageInstaller.STATUS_SUCCESS;
         phase=status==PackageInstaller.STATUS_SUCCESS?"installed":"postponed";
-        if (status!=PackageInstaller.STATUS_SUCCESS)
+        if (status!=PackageInstaller.STATUS_SUCCESS) {
+            context.getSharedPreferences(RESUME,0).edit().clear().apply();
             Toast.makeText(context,"Camp update postponed. Your current version is still installed.",Toast.LENGTH_LONG).show();
+        }
     }
 }

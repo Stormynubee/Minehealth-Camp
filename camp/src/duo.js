@@ -64,6 +64,7 @@ function save(next){
 }
 function status(text,online=false){info={text,online};refresh()}
 const observe=f=>{listeners.add(f);return()=>listeners.delete(f)}
+export const jointEnd=()=>view.focus?.end||0
 export const useDuo=()=>useSyncExternalStore(observe,()=>view)
 export function preference(values){save({...state,...values})}
 export function markSeen(){

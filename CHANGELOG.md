@@ -1,5 +1,12 @@
 # Camp release history
 
+## Boss Trail 3.7.17 | Automatic installation
+
+- Web build 9 refreshes after 30 idle seconds on Windows and Android. It waits for edits, focus sessions and open questions, then finishes pending local writes.
+- Windows Camp and Miso verify the downloaded executable again and start it automatically. The replacement waits for the previous process to close. Background apps stay in the background.
+- Android starts installation of automatic downloads while idle in the foreground. Android controls confirmation and reopening. When notifications are allowed, a tap can return you to Camp if Android blocks reopening.
+- Earlier versions still need one final manual restart or installation to enable this behavior.
+
 ## Miso 3.7.16 | Desktop cats
 
 - Slow the normal stroll by about 10%. Miso and Pip ease into a walk, plant each paw in turn and leave room for each other at the screen edge.

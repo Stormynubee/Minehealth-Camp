@@ -38,17 +38,18 @@ if (mode==='prepare') {
   template(pc+'/companion','NativeUpdate.cs','miso')
   edit(pc+'/windows/App.cs',['Test=args.Contains("--check");','Test=args.Contains("--check");\n if(!Test && NativeUpdate.Start(false))return 0;'])
   edit(pc+'/windows/App.cs',['case "internet-code":','case "native-check":NativeUpdate.Manual();break;\n case "native-status":Emit(new{type="native-status",status=NativeUpdate.Status()});break;\n case "internet-code":'])
-  edit(pc+'/windows/build.ps1',['windows\\App.cs','windows\\NativeUpdate.cs windows\\App.cs'])
+  edit(pc+'/windows/build.ps1',['/target:winexe','/define:CAMP_UPDATES /target:winexe'],['windows\\App.cs','windows\\NativeUpdate.cs windows\\App.cs'])
   edit(pc+'/companion/Desktop.cs',['bool single;','if(NativeUpdate.Start(args.Contains("--signin")))return 0;\n  bool single;'])
-  edit(pc+'/companion/build.ps1',[' Engine.cs UI.cs',' NativeUpdate.cs Engine.cs UI.cs'])
+  edit(pc+'/companion/build.ps1',["'/t:winexe'","'/define:CAMP_UPDATES','/t:winexe'"],[' Engine.cs UI.cs',' NativeUpdate.cs Engine.cs UI.cs'])
   const dir=mobile+'/android'
   for (const file of ['NativeFeed.java','NativeUpdate.java']) template(dir,file,'android')
   edit(dir+'/AndroidManifest.xml',['org.minehealth.community','org.minehealth.bosstrail'],['30703',number],
     ['3.7.3','3.7.'+(version-30700)+'-bosstrail'],['android:label="Minehealth"','android:label="Minehealth Boss Trail"'],
     ['<application ', '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n<uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>\n<application '],
-    ['</application>', '<receiver android:name="org.minehealth.camp.NativeUpdate" android:exported="false"/>\n</application>'])
+    ['</application>', '<receiver android:name="org.minehealth.camp.NativeUpdate" android:exported="false"><intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter></receiver>\n</application>'])
   edit(dir+'/Camp.java',[' protected void onResume()', ' public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused)NativeUpdate.resume(this);}\n protected void onResume()'])
   edit(dir+'/Camp.java',['case "pair-check":',`case "native-check":NativeUpdate.manual(this,false);event("native-status",NativeUpdate.status(this));break;
+ case "native-apply":NativeUpdate.apply(this,m.optInt("target"));break;
  case "native-install":NativeUpdate.manual(this,true);event("native-status",NativeUpdate.status(this));break;
  case "native-status":event("native-status",NativeUpdate.status(this));break;
  case "pair-check":`])

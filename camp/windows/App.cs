@@ -175,6 +175,9 @@ class Camp:Form {
  void Alert(){Bring();System.Media.SystemSounds.Exclamation.Play();if(tray!=null)tray.ShowBalloonTip(5000,"Minehealth","A reminder is due. Open your alarms.",ToolTipIcon.Info);Emit(new{type="open"});Emit(new{type="feedback",text="Reminder due · open your daily list"});}
  async void Start(object s,EventArgs e){
  try{
+#if CAMP_UPDATES
+ if(!Boot.Test&&NativeUpdate.InTray)Hide();
+#endif
  var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Boot.Home,"profile"));
  await view.EnsureCoreWebView2Async(env);
  var w=view.CoreWebView2;
@@ -274,6 +277,14 @@ string text=await w.ExecuteScriptAsync("document.body.innerText");File.WriteAllT
  try{
  var m=json.Deserialize<Dictionary<string,object>>(args.WebMessageAsJson);
  switch((string)m["cmd"]){
+#if CAMP_UPDATES
+ case "native-apply":
+  if(!Boot.Test&&!exit&&!generating&&Enabled&&NativeUpdate.Apply(Convert.ToInt32(m["target"]),!Visible||WindowState==FormWindowState.Minimized)){
+   exit=true;
+   BeginInvoke(new Action(Close));
+  }
+  break;
+#endif
  case "internet-code":
  try{
  if(Boot.Test)throw new IOException();

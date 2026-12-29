@@ -42,6 +42,8 @@ with sync_playwright() as pw:
         card.get_by_text('Last checked',exact=False).wait_for()
         show('downloading','Downloading')
         show('ready','Fully close' if phone else 'system tray')
+        page.evaluate("window.info={...info,auto:true};document.dispatchEvent(new Event('visibilitychange'))")
+        card.get_by_text('Applies automatically',exact=False).wait_for()
         if phone:
             show('permission','Allow Minehealth')
             show('confirm','Waiting for Android confirmation')

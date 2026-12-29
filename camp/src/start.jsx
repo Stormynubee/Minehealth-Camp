@@ -10,6 +10,7 @@ import './together.css'
 import './expedition.css'
 import './lake.css'
 import './feedback'
+import {autoUpdate} from './autoUpdate'
 import Battle from './Battle'
 import Boards,{BoardDriver} from './Boards'
 import {SoundRoom} from './Sound'
@@ -41,7 +42,7 @@ class Boundary extends React.Component{
  state={bad:false};static getDerivedStateFromError(){return {bad:true}}
  render(){return this.state.bad?<div className="panel">This view could not load. Your other tools are available. <a href="#Camp">Back to camp</a></div>:this.props.children}}
 function Main(){
- useEffect(()=>{window.campReady?.()},[])
+ useEffect(()=>{window.campReady?.();return autoUpdate(window.campUpdates)},[])
  const [entered,enter]=useState(()=>!!get('local/arrived')&&!get('local/signin'))
  useData();let [key,go]=useState(current),[refresh,bump]=useState(0),[date,change]=useState(day())
  useEffect(()=>{let nav=()=>{go(current());window.scrollTo(0,0)},imported=e=>{if(['Study','Awards','Creative','Career','Code','Distractions'].includes(current())&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName))bump(n=>n+1);toast(e.detail+' changes synced')}

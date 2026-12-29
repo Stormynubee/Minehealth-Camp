@@ -6,6 +6,7 @@ export const time=()=>new Date(Date.now()+19800000).toISOString().slice(11,16)
 export const days=n=>Array.from({length:n},(_,i)=>day(i-n+1))
 export const sum=(a,k)=>a.reduce((v,b)=>v+(Number(b[k])||0),0)
 let db,records=Object.create(null),version=0,listeners=new Set(),writes=Promise.resolve()
+export const flushWrites=()=>writes
 const changed=()=>{version++;listeners.forEach(fn=>fn())}
 export const observe=f=>{listeners.add(f);return ()=>listeners.delete(f)}
 export const useData=()=>useSyncExternalStore(observe,()=>version)
