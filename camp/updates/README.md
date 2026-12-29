@@ -47,6 +47,10 @@ The signed metadata binds platform, version and both encrypted and decrypted SHA
 
 For a Windows-only release, prepare a fresh destination as above, run windows/build.ps1 with the SDK and loader from pc/camp, then run the resulting Camp executable with --check --check-battle in pc/artifacts. Run `node camp/updates/native/build.cjs pack-windows "$STAGE" "$DEST" "$VERSION"`. Compile TestFeed.cs with the staged windows/NativeUpdate.cs and run TestFeed.exe windows pc/artifacts/Minehealth-3.7.1.exe from the destination. Publish with `python3 camp/updates/publish.py "$DEST" --windows-native`. Verify the live hash, distribute the tested executable in the Windows ZIP and mark the Windows release as non-latest to preserve the Android fallback link.
 
+### Windows and Miso together
+
+Prepare a single source revision as above. Build Windows and run its checks. In the prepared pc/camp/companion directory run build.ps1, then run the resulting Miso executable with --self-test from that directory. Check qa/result.txt. Use `node camp/updates/native/build.cjs pack-desktop "$STAGE" "$DEST" "$VERSION"` and run TestFeed.cs separately for windows and miso against their respective NativeUpdate.cs and executables. Publish with `python3 camp/updates/publish.py "$DEST" --desktop-native`. Both desktop channels advance in one feed commit and Android native stays unchanged. Include both tested executables in the Windows ZIP.
+
 ### Android only and public fallback
 
 On Android 3.7.12 and later the app also checks hourly while in focus and retries a failed fetch after five minutes. Checking manually bypasses the interval. A manual check can download an APK, but only an explicit installation or a fresh launch can start installing it. The App updates card is first on the Android Sync screen.

@@ -81,7 +81,7 @@ export function Scanner({found,accept}){
  const ref=useRef()
  const [message,set]=useState('Allow camera access to scan your PC screen.')
  useEffect(()=>{
-  let stopped=false,stream,timer
+  let stopped=false,stream,timer,attempt=0
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true})
   function stop(){stopped=true;clearInterval(timer);stream?.getTracks().forEach(t=>t.stop())}
   async function open(){
@@ -95,7 +95,9 @@ export function Scanner({found,accept}){
     set('Center the square code inside the camera view.')
     timer=setInterval(()=>{
      if(stopped||v.readyState<2||!v.videoWidth)return
-     const size=Math.min(v.videoWidth,v.videoHeight),n=Math.min(size,640)
+     // Vary sampling slightly when a stationary screen aliases with the camera grid.
+     const size=Math.min(v.videoWidth,v.videoHeight)
+     const n=Math.round(Math.min(size,640)*[1,.9,.8][attempt++%3])
      canvas.width=canvas.height=n
      ctx.drawImage(v,(v.videoWidth-size)/2,(v.videoHeight-size)/2,size,size,0,0,n,n)
      const qr=jsQR(ctx.getImageData(0,0,n,n).data,n,n,{inversionAttempts:'dontInvert'})

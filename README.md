@@ -60,7 +60,7 @@ On Android, open **Boards → Limits** for instructions on setting YouTube’s o
 
 ### Connect to your partner from Windows or Android
 
-Use Boss Trail web build 7. Open **Room** with the blue gem. Both Windows users can use the same [Windows ZIP](https://github.com/Stormynubee/Minehealth-Camp/releases/download/windows-v3.7.12/Minehealth-Boss-Trail-Windows-x64.zip). Extract it, run **Minehealth-Boss-Trail.exe** and apply the web update.
+Use Boss Trail web build 7. Open **Room** with the blue gem. Both Windows users can use the same [Windows ZIP](https://github.com/Stormynubee/Minehealth-Camp/releases/download/windows-v3.7.13/Minehealth-Boss-Trail-Windows-x64.zip). Extract it, run **Minehealth-Boss-Trail.exe** and check for updates.
 
 1. **On your host PC or phone**, select **Create invite → Copy invite**. Send the DUO code privately. For first-time Android setup, use your private HOST code or scan the QR under **Room → Set up Android host** on the original PC. Confirm **Enable hosting**.
 2. **On your partner’s PC**, copy the invite and select **Room → Paste & join** within 15 minutes. If clipboard access is unavailable, paste the code in the box and press Enter.
@@ -141,6 +141,16 @@ Start with one quest. Camp shows the current study block, time remaining, water 
   <td width="33%" valign="top"><img width="100%" alt="Miso reading in a cabin with a selection of five coats" src="docs/camp/den.png"><br><b>Meet Miso</b><br>Pick a coat, play with the cat or send Miso to your other device.</td>
 </tr>
 </table>
+
+## Miso’s desktop playground
+
+Open **Miso-3.7.0.exe** from the Boss Trail Windows 3.7.13 ZIP. Hide the study panel with the dash button. Miso walks along the bottom of your Windows work area, stalks butterflies and naps. Click the name tag to reopen the panel.
+
+- Right-click **Spawn a friend · Pip** or **Play fight** to bring in a second cat. They trade paw taps, tumble and make up. **Send Pip home** returns to one cat.
+- Choose **Throw yarn**, then click the ball to toss it again. Drag either cat and release to watch it bounce. One tap shows hearts. Two quick taps bring out a grumpy face.
+- Choose **Stay here** to pin Miso. Choose **Walk the screen edge** to resume. Play pauses during focus, while a partner note is waiting or while Miso is on Android. Windows animation effects must be enabled for roaming.
+
+Play stays on this PC. The cat in Camp also reacts to single and double taps on Windows and Android.
 
 ## Miso’s focus forest
 

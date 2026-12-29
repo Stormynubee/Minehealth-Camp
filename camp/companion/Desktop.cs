@@ -62,29 +62,14 @@ public partial class Cat {
   mini=Glass(150,144,a.onTop);mini.ShowActivated=false;mini.Cursor=Cursors.Hand;
   miniPet=Pic(Frame(a.coat,0,0));var d=new DockPanel();
   miniLabel=T(a.name,13,White,true,true);var pill=Box(miniLabel,Ink,0,11,Ink);pill.Padding=new Thickness(10,3,10,4);pill.HorizontalAlignment=HorizontalAlignment.Center;
-  DockPanel.SetDock(pill,Dock.Bottom);d.Children.Add(pill);d.Children.Add(miniPet);
+  DockPanel.SetDock(pill,Dock.Bottom);d.Children.Add(pill);var space=new Grid();space.Children.Add(miniPet);
+  lead=new Player{Visibility=Visibility.Collapsed};space.Children.Add(lead);d.Children.Add(space);
   var scenery=new Grid();scenery.Children.Add(d);
   badge=new Garden(true){Width=47,Height=47,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,Cursor=Cursors.Hand,Visibility=Visibility.Collapsed};
   badge.MouseLeftButtonDown+=delegate(object o,MouseButtonEventArgs ev){ev.Handled=true;Open(5);};
   scenery.Children.Add(badge);mini.Content=scenery;ResizeCat();
-  mini.ToolTip="Click for your study room • drag to move • right-click for controls";
-  mini.MouseLeftButtonDown+=delegate(object sender,MouseButtonEventArgs ev){
-   press=mini.PointToScreen(ev.GetPosition(mini));initial=new Point(mini.Left,mini.Top);moving=false;clicked=true;mini.CaptureMouse();
-  };
-  mini.MouseMove+=delegate(object sender,MouseEventArgs ev){
-    if(!clicked||ev.LeftButton!=MouseButtonState.Pressed)return;
-    var delta=PresentationSource.FromVisual(mini).CompositionTarget.TransformFromDevice.Transform(mini.PointToScreen(ev.GetPosition(mini))-press);
-    if(delta.Length>4)moving=true;
-    if(moving){Place(mini,initial.X+delta.X,initial.Y+delta.Y);if(bubble!=null)bubble.Hide();}
-  };
-  mini.MouseLeftButtonUp+=delegate{
-    if(!clicked)return;clicked=false;mini.ReleaseMouseCapture();
-    if(moving){a.left=mini.Left;a.top=mini.Top;Save();}
-    else {
-      if(hasLetter){Open(7);return;}
-      if(panel!=null&&panel.IsVisible)Hide();else Open(0);
-    }
-  };
+  mini.ToolTip="Click the name for your room • pat or double-tap the cat • drag to drop • right-click to play";
+  BindDrag(mini,false,pill);
   mini.MouseRightButtonUp+=delegate{Menu();};
   mini.MouseEnter+=delegate{if(actionTo<e.time&&Pose()==1){action=7;actionTo=Engine.Now()+1200;}};
   if(!test)mini.Show();
@@ -92,7 +77,20 @@ public partial class Cat {
  void Menu(){
   var menu=new ContextMenu();
   Action<string,Action> item=(s,f)=>{var m=new MenuItem{Header=s};m.Click+=delegate{f();};menu.Items.Add(m);};
-  item("Study room",()=>Open(0));item("Focus forest",()=>Open(5));item("Send an emote",OpenEmotes);item("Morse notes",()=>Open(7));item("Preview forest nudge",()=>Petal("demo"));item("Chat with "+a.name,()=>Open(1));item("Throw yarn",()=>Play(5));item("Pet & phone",()=>Open(2));
+  item("Study room",()=>Open(0));item("Focus forest",()=>Open(5));item("Send an emote",OpenEmotes);item("Morse notes",()=>Open(7));item("Preview forest nudge",()=>Petal("demo"));item("Chat with "+a.name,()=>Open(1));item("Pet & phone",()=>Open(2));
+  menu.Items.Add(new Separator());
+  item("Throw yarn",()=>StartGame(Game.Chase,a.buddy));
+  item(a.buddy?"Send Pip home":"Spawn a friend · Pip",()=>{
+   if(a.buddy){a.buddy=false;Save();if(playing)BeginPlay(Game.Stroll);}
+   else StartGame(Game.Meet,true);
+  });
+  item("Play fight",()=>StartGame(Game.Meet,true));
+  item(a.roam?"Stay here":"Walk the screen edge",()=>{
+   if(!a.roam){StartGame(Game.Stroll,a.buddy);return;}
+   a.roam=false;a.left=mini.Left;a.top=mini.Top;StopPlay();Save();
+  });
+  menuOpen=true;menu.Closed+=delegate{menuOpen=false;};
+  menu.Items.Add(new Separator());
   item(a.monitor?"Turn watching off":"Enable focus watch",()=>{a.monitor=!a.monitor;a.snooze=0;watch.Clear();Save();if(bubble!=null)bubble.Hide();Refresh();});
   item(a.snooze>e.time?"End snooze":"Snooze for 30 min",()=>{a.snooze=a.snooze>e.time?0:e.time+1800000;Save();Refresh();});
   item("Settings",()=>Open(3));item("Quit Miso",Quit);menu.IsOpen=true;
@@ -103,7 +101,7 @@ public partial class Cat {
   tray.MouseClick+=delegate(object sender,Forms.MouseEventArgs ev){if(ev.Button==Forms.MouseButtons.Left)Open(0);else Menu();};
  }
  void Open(int n){
-   if(exiting)return;if(bubble!=null)bubble.Hide();
+   if(exiting)return;if(playing)StopPlay();if(bubble!=null)bubble.Hide();
    if(panel==null){
      double h=Math.Min(708,Bounds().Height-6);
      panel=Glass(Math.Min(432,Bounds().Width),h,true);
@@ -201,7 +199,7 @@ public partial class Cat {
   }
   if(end&&planting&&a.mode=="break")Petal("grown");
   ForestBeat();
-  Refresh();counts++;
+  Refresh();CheckPlay();counts++;
  }
  public void Start(bool signin){
    first=!a.onboarded;
@@ -210,11 +208,11 @@ public partial class Cat {
    anim=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(160)};
    anim.Tick+=delegate{frame=(frame+1)%12;Animate();};anim.Start();
    tick=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};tick.Tick+=delegate{Beat();};tick.Start();
-   if(!signin){Open(0);if(first)Tell(Startup.Enabled?"Click the desktop cat to tuck the room away.":"Sign-in launch is optional in Settings.");}
+   if(!signin){Open(0);if(first)Tell(Startup.Enabled?"Click the name tag to tuck the room away.":"Sign-in launch is optional in Settings.");}
    else Say("Good to see you. I'm "+a.name+". "+(e.OnDuty?"I’ll watch for detours.":"I’ll be here when you study."));
  }
  void Quit(){
-   exiting=true;if(!forestTest)CampForest.Bus.Clear(CampForest.Bus.Ready);Save();if(tick!=null)tick.Stop();if(anim!=null)anim.Stop();
+   exiting=true;StopPlay();if(!forestTest)CampForest.Bus.Clear(CampForest.Bus.Ready);Save();if(tick!=null)tick.Stop();if(anim!=null)anim.Stop();
    if(tray!=null){tray.Visible=false;tray.Dispose();}if(icon!=null)icon.Dispose();
    Application.Current.Shutdown();
  }

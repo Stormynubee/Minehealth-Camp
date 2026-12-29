@@ -15,8 +15,49 @@ public partial class Cat {
   var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(b));
   using(var stream=File.Create("qa/"+name+".png"))encoder.Save(stream);
  }
+ static void CheckPlayground(){
+  var y=new Yard{friend=true};
+  y.cat.x=30;y.pal.x=820;y.pal.y=400;
+  y.Start(Game.Meet,900);
+  var seen=new HashSet<Game>();
+  bool bounce=false,tumble=false;
+  for(int i=0;i<1200;i++){
+   y.Step(1.0/30,900,540,152);
+   seen.Add(y.game);
+   bounce|=y.pal.vy>0;
+   tumble|=y.pal.roll>0;
+   foreach(var k in new[]{y.cat,y.pal})Require(k.x>=0&&k.x<=900&&k.y>=0&&k.y<=540,"play bounds");
+  }
+  Require(bounce&&tumble&&seen.Contains(Game.Spar)&&seen.Contains(Game.Truce)&&seen.Contains(Game.Leap),"spar and recover");
+  y.Start(Game.Chase,900);
+  for(int i=0;i<180&&y.game==Game.Chase;i++)y.Step(1.0/30,900,540,152);
+  Require(y.game==Game.Nap&&y.cat.roll>0,"catch yarn");
+  y.cat.Tap();Require(y.cat.pat>0,"pat");y.cat.Tap();Require(y.cat.huff>0&&y.cat.pat==0,"double-tap");
+  y.cat.roll=0;
+  Draw(new Player{pet=y.cat,t=.5},228,180,"huff");
+  for(int i=0;i<60;i++)y.Step(1.0/30,900,540,152);
+  Require(y.cat.huff==0&&y.cat.y==0,"calm down");
+  for(int i=0;i<5;i++)Draw(new Player{pet=y.cat,coat=i,game=Game.Spar,t=.16},152,120,"spar"+i);
+  var c=new Cat(true);
+  c.MakeMini(true);c.a.roam=true;c.playing=true;c.mini.Top=c.Bounds().Top;c.Drop(c.mini,false);
+  Require(c.yard.cat.y==c.Floor&&c.yard.game==Game.Nap,"drop");
+  c.StopPlay();Require(!c.playing&&c.miniPet.Visibility==Visibility.Visible,"stop play");c.mini.ShowActivated=false;c.mini.Opacity=0;c.mini.Show();
+  c.a.buddy=true;c.BeginPlay(Game.Meet);c.Advance();
+  Require(c.playing&&c.friendWindow.IsVisible&&c.lead.Visibility==Visibility.Visible,"spawn Pip");
+  c.friendWindow.Top=c.Bounds().Top;c.Drop(c.friendWindow,true);
+  Require(c.yard.pal.y==c.Floor,"drop Pip");
+  c.BeginPlay(Game.Chase);c.Advance();Require(c.toy.IsVisible,"show yarn");
+  c.hasLetter=true;c.Advance();
+  Require(!c.playing&&!c.toy.IsVisible&&!c.friendWindow.IsVisible,"pause on unread note");
+  c.hasLetter=false;c.BeginPlay(Game.Stroll);c.e.Begin("focus",25);c.Advance();
+  Require(!c.playing&&!c.CanPlay(),"pause on focus");
+  c.e.Reset();c.campPlace="phone";Require(!c.CanPlay(),"phone travel");
+  c.campPlace="pc";c.a.roam=false;Require(!c.CanPlay(),"pinned");
+  c.friendWindow.Close();c.toy.Close();c.mini.Close();
+ }
  public static int Tests(){
    try{
+    CheckPlayground();
     var cat=new Cat(true);var a=cat.a;var e=cat.e;
     int n=0;
     Require(Engine.Days.Length==22&&Engine.All.Length==128&&Engine.All.Count(b=>b.optional)==15,"source calendar");
@@ -170,7 +211,7 @@ public partial class Cat {
     cat.mini.Content=null;
     for(int k=0;k<5;k++)for(int p=0;p<9;p++)for(int f=0;f<12;f++)Require(Frame(k,p,f).PixelWidth==76,"sprite");
     cat.mini.Close();
-    File.AppendAllText("qa/result.txt","\nRendered all six pages. Built native pet window, checked tray icon and 540 frames.");
+    File.AppendAllText("qa/result.txt","\nRendered all six pages. Built native pet window, checked tray icon and 540 frames. Playground passed for two cats, gravity, taps, chase and sparring.");
     return 0;
    }catch(Exception ex){File.WriteAllText("qa/result.txt","Failure: "+ex.ToString());return 1;}
  }

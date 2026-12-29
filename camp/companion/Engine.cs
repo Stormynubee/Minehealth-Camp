@@ -35,6 +35,7 @@ public class State: Pocket {
  public int seed=0,growing=0,forestMinutes=90,grown=0;
  public string forestWatch="";
  public List<int> harvest=new List<int>();
+ public bool roam=true,buddy=false;
  public bool showTree=true,forestMotion=true,allBrowsers=false;
  public bool monitor=false,edge=true,discord=true,watchAuto=true,quiet=false,onTop=true,pep=false,casual=false;
  public string extra="", context="",grant="",grantedScope="";

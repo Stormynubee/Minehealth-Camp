@@ -47,6 +47,13 @@ button,.primary,.pixel-btn{border-radius:5px;transition:filter .14s,background-c
 .cat,.cat:hover{display:block;position:absolute;right:22%;bottom:11%;width:clamp(105px,12vw,155px);aspect-ratio:76/60;background:none!important;box-shadow:none!important;border:0;padding:0;filter:drop-shadow(0 4px 1px #0d092575)}
 .sprite{display:block;aspect-ratio:76/60;width:100%;image-rendering:pixelated;background-size:1200% 900%}
 .cat .sprite{animation:stepcat 1.55s steps(11) infinite}
+.cat{touch-action:manipulation}
+.cat.patted .sprite{animation:stepcat 1.55s steps(11) infinite,catSpring .52s ease-out;transform-origin:50% 89%}
+.cat.grumpy .sprite{animation:none}
+.cat.grumpy{animation:catHuff .68s ease-out;transform-origin:50% 89%}
+.cat .temper{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+@keyframes catSpring{20%{transform:scale(1.1,.83)}55%{transform:translateY(-14%) scale(.93,1.06)}80%{transform:scale(1.05,.94)}}
+@keyframes catHuff{12%{transform:scale(1.1,.8)}30%{transform:translateY(-16%) rotate(6deg)}50%{transform:rotate(-7deg)}65%,85%{transform:translateX(4%)}75%,95%{transform:translateX(-4%)}}
 @keyframes stepcat{to{background-position-x:100%}}
 .heartPop{position:absolute;top:1%;left:44%;animation:jump 1.2s ease-out infinite}
 @keyframes jump{0%{transform:scale(.4);opacity:0}35%{opacity:1}100%{transform:translateY(-26px);opacity:.25}}

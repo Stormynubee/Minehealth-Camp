@@ -21,7 +21,7 @@ function useAction(){
 }
 function PrivateCode({code}){
  return <div className="privateRoom">
-  <QRCodeCanvas value={code} size={212} level="M" marginSize={4} aria-label="Private room QR"/>
+  <QRCodeCanvas value={code} size={246} level="M" marginSize={4} aria-label="Private room QR"/>
   <details><summary>Show manual code</summary><code className="invite">{code}</code></details>
   <small><LockKeyhole size={14}/> Only for your own devices</small>
  </div>

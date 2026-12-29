@@ -107,8 +107,21 @@ with sync_playwright() as pl:
    p.set_viewport_size({'width':390,'height':844})
    p.add_init_script("""window.CampAndroid={post:()=>{}}
     window.camera=document.createElement('canvas');camera.width=camera.height=480
-    window.drawCode=async src=>{const i=new Image();i.src=src;await i.decode();const ctx=camera.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,480,480);ctx.drawImage(i,100,100,280,280)}
-    navigator.mediaDevices.getUserMedia=async ()=>{window.stream=camera.captureStream(15);setTimeout(()=>camera.getContext('2d').fillRect(0,0,480,480),100);return stream}""")
+    window.drawCode=async src=>{const i=new Image();i.src=src;await i.decode();window.frameImage=i}
+    navigator.mediaDevices.getUserMedia=async ()=>{
+     // A real camera keeps sending frames. The canvas may otherwise drop the
+     // only QR frame when it arrives just after the initial blank frame.
+     window.frameImage=null
+     const ctx=camera.getContext('2d')
+     window.stream=camera.captureStream(24)
+     const track=stream.getVideoTracks()[0]
+     const timer=setInterval(()=>{
+      if(track.readyState==='ended'){clearInterval(timer);return}
+      ctx.fillStyle='white';ctx.fillRect(0,0,480,480)
+      if(window.frameImage)ctx.drawImage(window.frameImage,100,100,280,280)
+     },80)
+     return stream
+    }""")
   p.goto(url);p.get_by_text('Continue with current settings',exact=True).click()
   p.locator('.pageCamp').wait_for()
   p.locator('#gate').wait_for(state='detached')
@@ -143,6 +156,13 @@ with sync_playwright() as pl:
  a.get_by_placeholder('Add one clear task').fill('Private physics notes')
  click(a,'Add quest')
  a.get_by_label('Complete Private physics notes').wait_for()
+ cat=a.locator('.scene .cat')
+ cat.click()
+ cat.locator('.heartPop').wait_for()
+ cat.click()
+ cat.locator('.temper').wait_for()
+ cat.locator('.temper').wait_for(state='detached')
+ assert not cat.locator('.heartPop').count()
  a.screenshot(path='../Wide34.png')
  for w in [320,390,550,768,876,965,968,1024,1141,1240,1366,1920]:
   a.set_viewport_size({'width':w,'height':1056})

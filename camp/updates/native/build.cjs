@@ -54,12 +54,12 @@ if (mode==='prepare') {
  case "pair-check":`])
   edit(dir+'/build.ps1',['android/Camp.java','android/NativeFeed.java android/NativeUpdate.java android/Camp.java'])
   fs.writeFileSync(path.join(dest,'source.sha'),source,{flag:'wx'})
-} else if (['pack','pack-android','pack-windows'].includes(mode)) {
+} else if (['pack','pack-android','pack-windows','pack-desktop'].includes(mode)) {
   const feed=path.join(dest,'feed')
   fs.mkdirSync(feed)
   const hash = data => crypto.createHash('sha256').update(data).digest('hex')
   for (const [channel,file] of Object.entries({windows:'pc/artifacts/Minehealth-3.7.1.exe',miso:'pc/artifacts/Miso-3.7.0.exe',android:'mobile/artifacts/Minehealth-Community-3.7.3.apk'})) {
-    if (mode!=='pack' && mode!=='pack-'+channel) continue
+    if (mode!=='pack' && mode!=='pack-'+channel && !(mode==='pack-desktop' && channel!=='android')) continue
     const raw=fs.readFileSync(path.join(dest,file))
     if (raw.length>=(channel==='android'?32:64)*1024*1024-32) throw Error('Package exceeds download limit')
     const iv=crypto.randomBytes(16)
