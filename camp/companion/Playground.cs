@@ -265,7 +265,7 @@ public partial class Cat {
     friendArt=new Player{second=true,Cursor=Cursors.Hand,ToolTip="Pip · pat me or double-tap to tease"};
     friendWindow.Content=friendArt;
     BindDrag(friendWindow,true,null);
-    friendWindow.MouseRightButtonUp+=delegate{Menu();};
+    friendWindow.MouseRightButtonUp+=delegate{Menu(true);};
    }
    friendWindow.Width=mini.Width;friendWindow.Height=mini.Height;friendWindow.Topmost=a.onTop;
    friendArt.Height=lead.ActualHeight>0?lead.ActualHeight:mini.Height-26;friendArt.VerticalAlignment=VerticalAlignment.Top;

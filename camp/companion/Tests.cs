@@ -4,6 +4,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Controls;
 using System.IO;
+using System.Net;
 using System.Linq;
 using System.Collections.Generic;
 namespace Miso {
@@ -14,6 +15,33 @@ public partial class Cat {
   var b=new RenderTargetBitmap(w,h,96,96,PixelFormats.Pbgra32);b.Render(view);
   var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(b));
   using(var stream=File.Create("qa/"+name+".png"))encoder.Save(stream);
+ }
+ static void CheckChatRecovery(){
+  int calls=0;
+  Func<int> drop=delegate{if(++calls==1)throw new WebException("dropped",WebExceptionStatus.ReceiveFailure);return calls;};
+  Require(Agent.Attempt(true,drop)==2,"retry interrupted read");
+  calls=0;
+  try{Agent.Attempt(false,drop);throw new Exception("replayed chat");}
+  catch(WebException ex){Require(calls==1&&Agent.Transport(ex.Status).Contains("dropped"),"interrupted completion");}
+  calls=0;
+  try{Agent.Attempt<int>(false,delegate{calls++;throw new WebException("offline",WebExceptionStatus.ConnectFailure);});}
+  catch(WebException){Require(calls==2,"bounded connect retry");}
+  calls=0;
+  try{Agent.Attempt<int>(true,delegate{calls++;throw new WebException("denied",WebExceptionStatus.ProtocolError);});}
+  catch(WebException){Require(calls==1,"do not retry rejected request");}
+
+  var c=new Cat(true);
+  var user=new Message("user","I’m stuck. One hint, please.");
+  c.shown.Add(user);
+  var offline=new Answer{Error=Agent.Transport(WebExceptionStatus.ConnectionClosed)};
+  c.CompleteChat(user,offline,"Try the first step.",false);
+  var chat=c.Page(1);Draw(chat,382,545,"offline");
+  Require(c.retryQuestion==user.content&&c.history.Count==0,"keep retry local");
+  c.question.Text="Keep this draft";
+  c.CompleteChat(user,offline,"Still offline.",true);
+  Require(c.shown.Count==3&&c.history.Count==0&&c.draft=="Keep this draft","failed retry");
+  c.CompleteChat(user,new Answer{Text="Hint"},"",true);
+  Require(c.retryQuestion==""&&c.shown.Count==2&&c.history.Count==2&&c.history.Last().content=="Hint"&&c.shown.First()==user,"recovered once");
  }
  static void CheckStride(){
   // A planted paw offsets the same distance that the body travels.
@@ -135,15 +163,29 @@ public partial class Cat {
   Require(y.cat.huff==0&&y.cat.y==0,"calm down");
   for(int i=0;i<5;i++)Draw(new Player{pet=y.cat,coat=i,game=Game.Spar,t=1.1},152,120,"spar"+i);
   var c=new Cat(true);
+  var menu=c.PetMenu(false);
+  var commands=menu.Items.OfType<MenuItem>().ToList();
+  Require(commands.Count==16&&commands.All(m=>System.Windows.Automation.AutomationProperties.GetName(m)!=""),"pet menu commands");
+  menu.Measure(new Size(800,600));
+  Draw(menu,(int)Math.Ceiling(menu.DesiredSize.Width),(int)Math.Ceiling(menu.DesiredSize.Height),"pet-menu");
+  Require(commands.All(m=>m.ActualWidth>0)&&commands.Last().TranslatePoint(new Point(),menu).Y>300,"pet menu layout");
+  c.a.name=new string('W',18);c.a.buddy=true;c.hasLetter=true;
+  var pip=c.PetMenu(true);pip.MaxHeight=290;
+  pip.Measure(new Size(800,600));
+  Draw(pip,(int)Math.Ceiling(pip.DesiredSize.Width),290,"pip-menu");
+  Require(pip.Items.OfType<MenuItem>().Any(m=>System.Windows.Automation.AutomationProperties.GetName(m)=="New note"),"Pip note");
+  c.a.name="Miso";c.a.buddy=false;c.hasLetter=false;
   c.MakeMini(true);c.a.roam=true;c.playing=true;c.mini.Top=c.Bounds().Top;c.Drop(c.mini,false);
   Require(c.yard.cat.y==c.Floor&&c.yard.game==Game.Nap,"drop");
   c.StopPlay();Require(!c.playing&&c.miniPet.Visibility==Visibility.Visible,"stop play");c.mini.ShowActivated=false;c.mini.Opacity=0;c.mini.Show();
-  c.a.buddy=true;c.BeginPlay(Game.Meet);c.Advance();
+  Action<string> choose=label=>commands.Single(m=>System.Windows.Automation.AutomationProperties.GetName(m)==label)
+   .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+  choose("Invite Pip");c.Advance();
   Require(c.playing&&c.friendWindow.IsVisible&&c.lead.Visibility==Visibility.Visible,"spawn Pip");
   c.friendWindow.Top=c.Bounds().Top;c.Drop(c.friendWindow,true);
   Require(c.yard.pal.y==c.Floor,"drop Pip");
-  c.BeginPlay(Game.Chase);c.Advance();Require(c.toy.IsVisible,"show yarn");
-  c.BeginPlay(Game.Stalk);c.Advance();
+  choose("Throw yarn");c.Advance();Require(c.toy.IsVisible,"show yarn");
+  choose("Butterfly");c.Advance();
   Require(c.toy.IsVisible&&c.toyArt.Source!=c.yarn,"butterfly replaces yarn");
   c.hasLetter=true;c.Advance();
   Require(!c.playing&&!c.toy.IsVisible&&!c.friendWindow.IsVisible,"pause on unread note");
@@ -155,7 +197,7 @@ public partial class Cat {
   c.a.buddy=false;c.CheckPlay();c.Advance();Require(!c.friendWindow.IsVisible,"send Pip home");
   c.a.buddy=true;c.CheckPlay();c.Advance();
   Require(c.friendWindow.IsVisible&&c.yard.game==Game.Meet,"spawn Pip on toggle");
-  c.StartGame(Game.Meet,true);c.Advance();
+  choose("Play fight");c.Advance();
   Require(!c.panel.IsVisible&&c.friendWindow.IsVisible&&c.yard.game==Game.Meet,"play fight during focus");
   c.StartGame(Game.Chase,true);c.Advance();
   Require(c.toy.IsVisible&&c.a.end==deadline&&c.a.paused==0,"play without changing timer");
@@ -174,7 +216,7 @@ public partial class Cat {
  }
  public static int Tests(){
    try{
-    CheckPlayground();
+    CheckPlayground();CheckChatRecovery();
     var cat=new Cat(true);var a=cat.a;var e=cat.e;
     int n=0;
     Require(Engine.Days.Length==22&&Engine.All.Length==128&&Engine.All.Count(b=>b.optional)==15,"source calendar");

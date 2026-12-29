@@ -74,28 +74,6 @@ public partial class Cat {
   mini.MouseEnter+=delegate{if(actionTo<e.time&&Pose()==1){action=7;actionTo=Engine.Now()+1200;}};
   if(!test)mini.Show();
  }
- void Menu(){
-  var menu=new ContextMenu();
-  Action<string,Action> item=(s,f)=>{var m=new MenuItem{Header=s};m.Click+=delegate{f();};menu.Items.Add(m);};
-  item("Study room",()=>Open(0));item("Focus forest",()=>Open(5));item("Send an emote",OpenEmotes);item("Morse notes",()=>Open(7));item("Preview forest nudge",()=>Petal("demo"));item("Chat with "+a.name,()=>Open(1));item("Pet & phone",()=>Open(2));
-  menu.Items.Add(new Separator());
-  item("Watch butterfly",()=>StartGame(Game.Stalk,a.buddy));
-  item("Throw yarn",()=>StartGame(Game.Chase,a.buddy));
-  item(a.buddy?"Send Pip home":"Spawn a friend · Pip",()=>{
-   if(a.buddy){a.buddy=false;Save();if(playing)BeginPlay(Game.Stroll);}
-   else StartGame(Game.Meet,true);
-  });
-  item("Play fight",()=>StartGame(Game.Meet,true));
-  item(a.roam?"Stay here":"Walk the screen edge",()=>{
-   if(!a.roam){StartGame(Game.Stroll,a.buddy);return;}
-   a.roam=false;a.left=mini.Left;a.top=mini.Top;StopPlay();Save();
-  });
-  menuOpen=true;menu.Closed+=delegate{menuOpen=false;};
-  menu.Items.Add(new Separator());
-  item(a.monitor?"Turn watching off":"Enable focus watch",()=>{a.monitor=!a.monitor;a.snooze=0;watch.Clear();Save();if(bubble!=null)bubble.Hide();Refresh();});
-  item(a.snooze>e.time?"End snooze":"Snooze for 30 min",()=>{a.snooze=a.snooze>e.time?0:e.time+1800000;Save();Refresh();});
-  item("Settings",()=>Open(3));item("Quit Miso",Quit);menu.IsOpen=true;
- }
  void MakeTray(){
   using(var m=new MemoryStream(Store.Bytes("icon")))icon=new System.Drawing.Icon(m);
   tray=new Forms.NotifyIcon{Text="Miso · Study cat",Icon=icon,Visible=true};

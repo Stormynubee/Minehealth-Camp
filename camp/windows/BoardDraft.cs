@@ -19,8 +19,8 @@ namespace Miso {
   public static bool LooksPrivate(string s){return Regex.IsMatch(s??"",@"(user_|sk-|DUO-|PHONE-|Bearer\s+|api[_ -]?key\s*[:=])[\w\-]{12,}",RegexOptions.IgnoreCase);}
   public static string Key(){
    var path=Path.Combine(Folder,"secret.bin");
-   if(File.Exists(path))return Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(path),null,DataProtectionScope.CurrentUser));
-   return Environment.GetEnvironmentVariable("COMMANDCODE_API_KEY",EnvironmentVariableTarget.User)??Environment.GetEnvironmentVariable("COMMANDCODE_API_KEY")??Environment.GetEnvironmentVariable("CMD_API_KEY")??"";
+   try{if(File.Exists(path))return Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(path),null,DataProtectionScope.CurrentUser));}catch{}
+   return (Environment.GetEnvironmentVariable("COMMANDCODE_API_KEY",EnvironmentVariableTarget.User)??Environment.GetEnvironmentVariable("COMMANDCODE_API_KEY")??Environment.GetEnvironmentVariable("CMD_API_KEY",EnvironmentVariableTarget.User)??Environment.GetEnvironmentVariable("CMD_API_KEY")??"").Trim();
   }
   public static bool V4(){
    try{return Convert.ToBoolean(Json().Deserialize<Dictionary<string,object>>(File.ReadAllText(Path.Combine(Folder,"settings.json")))["useV4"]);}

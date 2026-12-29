@@ -12,7 +12,7 @@
   <a href="docs/camp/BUILD.md"><img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-92ccff?style=flat-square&amp;labelColor=20243d"></a>
   <a href="docs/camp/BUILD.md#android"><img alt="Android 8+" src="https://img.shields.io/badge/Android-8%2B-b0ee78?style=flat-square&amp;labelColor=20243d"></a>
   <a href="docs/camp/SYNC.md"><img alt="Storage local first" src="https://img.shields.io/badge/Storage-local%20first-fbd389?style=flat-square&amp;labelColor=20243d"></a>
-  <a href="CHANGELOG.md"><img alt="Boss Trail 3.7.19" src="https://img.shields.io/badge/Boss_Trail-3.7.19-cdb4ff?style=flat-square&amp;labelColor=20243d"></a>
+  <a href="CHANGELOG.md"><img alt="Boss Trail 3.7.20" src="https://img.shields.io/badge/Boss_Trail-3.7.20-cdb4ff?style=flat-square&amp;labelColor=20243d"></a>
 </p>
 <p align="center">
   <b><a href="https://github.com/Stormynubee/Minehealth-Camp/archive/refs/heads/main.zip">Download source</a> · <a href="#download-minehealth-camp">Install Camp</a> · <a href="docs/camp/BUILD.md">Native builds</a> · <a href="docs/camp/SYNC.md">Pair devices</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="CONTRIBUTING.md">Contribute</a></b>
@@ -20,13 +20,13 @@
 
 ## Download Minehealth Camp
 
-### Boss Trail 3.7.19
+### Boss Trail 3.7.20
 
 **[Windows x64 with Miso](https://github.com/Stormynubee/Minehealth-Camp/releases/latest/download/Minehealth-Boss-Trail-Windows-x64.zip)** · **[Android APK](https://github.com/Stormynubee/Minehealth-Camp/releases/latest/download/Minehealth-Boss-Trail.apk)** · [Release notes and checksums](https://github.com/Stormynubee/Minehealth-Camp/releases/latest)
 
 On Windows, extract the ZIP and run **Minehealth-Boss-Trail.exe**. The optional desktop companion keeps the filename **Miso-3.7.0.exe** for existing shortcuts. Both apps check for signed updates at launch and every 15 minutes while running, including in the tray. From 3.7.17 onward, both apps restart themselves to apply a verified update when idle. If you are upgrading from an earlier version, quit each app from the tray and reopen it once after the download. Windows may show a publisher warning because the executables lack Authenticode signatures.
 
-Boss Trail for Android 8+ checks for signed updates every 15 minutes while in the foreground and catches up when you return. Tap the gear and look at **App updates** for a manual check, installation or a fresh download. From 3.7.17 onward, automatic downloads install when Camp is idle in the foreground. Android may require approval or a tap to return to Camp. Older versions need one last installation through **App updates** or a fresh launch. Internet sync is optional. Updates work without PC pairing.
+Boss Trail 3.7.19 for Android 8+ checks for signed updates every 15 minutes while in the foreground and catches up when you return. Tap the gear and look at **App updates** for a manual check, installation or a fresh download. From 3.7.17 onward, automatic downloads install when Camp is idle in the foreground. Android may require approval or a tap to return to Camp. Older versions need one last installation through **App updates** or a fresh launch. Internet sync is optional. Updates work without PC pairing.
 
 Camp waits for 30 seconds of inactivity and pauses updates during active timers, open questions and unfinished edits. Complete or clear drafts and return to Camp to let it update. Miso waits for a break in play and a quiet focus panel or a hidden panel.
 
@@ -152,14 +152,18 @@ Start with one quest. Camp shows the current study block, time remaining, water 
 
 <p align="center"><img src="docs/camp/miso-walk.gif" width="816" alt="Miso and Pip walk, follow a butterfly, jump a beat apart and fall asleep against an illustrated evening sky"></p>
 
-In 3.7.18 the cats walk about 29% slower and take a 12-second nap before stretching awake. Each cat turns, blinks and swishes its tail independently. Hover to catch up with a walking cat. The pair pause briefly and keep breathing while you decide whether to give them a pat.
+<p align="center"><img src="docs/camp/miso-menu.png" width="303" alt="Miso’s desktop menu with butterfly, yarn, play fight and shortcuts for study and shared rooms"></p>
+
+Right-click either cat to open the menu. The portrait matches the cat you clicked. The line below the name shows the timer, roaming status or an unread note. Choose **Chat with Miso** for study help. If the connection drops, **Retry online** sends the question again and replaces the offline reply.
+
+Since 3.7.18 the cats walk about 29% slower and take a 12-second nap before stretching awake. Each cat turns, blinks and swishes its tail independently. Hover to catch up with a walking cat. The pair pause briefly and keep breathing while you decide whether to give them a pat.
 
 Open **Miso-3.7.0.exe** from the latest Boss Trail Windows ZIP. Hide the study panel with the dash button. Miso walks along the bottom of your Windows work area, stalks butterflies and naps. Click the name tag to reopen the panel.
 
-- Right-click **Spawn a friend · Pip** or **Play fight** to bring in a second cat. They take turns batting and lean in for a truce. **Send Pip home** returns to one cat.
-- Choose **Watch butterfly** to see the cats follow one butterfly and pounce a beat apart. The preview above shows the desktop renderer on an illustrated background.
+- Choose **Invite Pip** or **Play fight** to bring in a second cat. They take turns batting and lean in for a truce. **Send Pip home** returns to one cat.
+- Choose **Butterfly** to see the cats follow one butterfly and pounce a beat apart. The preview above shows the desktop renderer on an illustrated background.
 - Choose **Throw yarn**, then click the ball to toss it again. Miso holds the yarn under one paw. Drag either cat and release to watch it land. One tap shows hearts. Two quick taps bring out a grumpy face.
-- Choose **Stay here** to pin Miso. Choose **Walk the screen edge** to resume. In Miso 3.7.14 or later, **My cat → Bring Pip along** enables walking and brings Pip out even with a study timer running. Select **Pause play during focus** to keep the cats still during active timers. Paused timers allow play. A waiting partner note or a trip to Android still pauses play. Windows animation effects must be enabled for roaming.
+- Choose **Stay here** to pin Miso. Choose **Start roaming** to resume. In Miso 3.7.14 or later, **My cat → Bring Pip along** enables walking and brings Pip out even with a study timer running. Select **Pause play during focus** to keep the cats still during active timers. Paused timers allow play. A waiting partner note or a trip to Android still pauses play. Windows animation effects must be enabled for roaming.
 
 On Windows and Android, open **Miso’s den → Butterfly** to watch Miso follow a visitor with their eyes. Turn on **Animate Miso and fireflies** in Camp appearance to see movement. The two roaming cats live on the Windows desktop.
 
@@ -189,7 +193,7 @@ Right-click the floating cat on Windows and choose **Focus forest**. Pick Emeral
 
 **16 playable emotes** · Give your partner a paw five after a tough problem, send a sleepy cat at bedtime or unleash the Zoomies.
 
-1. Open **Room → Emotes**, **Miso’s den → More emotes** or right-click the floating cat and choose **Send an emote**.
+1. Open **Room → Emotes**, **Miso’s den → More emotes** or right-click the floating cat and choose **Send emote**.
 2. Choose a pose. The preview stays on your device.
 3. Select **Send to partner**. Tap the received sticker to replay it, or choose **Reply with an emote**.
 

@@ -34,6 +34,18 @@ public partial class Cat {
   };
   Fur fur;
   bool Patches { get {return coat==0||coat==4;} }
+  public static ImageSource Paw(){
+   var art=new Player();
+   foreach(int r in new[]{2,1}){
+    uint color=r==2?Outline:Peach;
+    art.Oval(5,4,r,r+1,color);art.Oval(11,4,r,r+1,color);
+    art.Oval(2,8,r,r,color);art.Oval(14,8,r,r,color);
+    art.Oval(8,12,r+3,r+2,r==2?Outline:Rose);
+   }
+   art.bitmap.WritePixels(new Int32Rect(0,0,W,H),art.pixels,W*4,0);
+   var paw=new CroppedBitmap(art.bitmap,new Int32Rect(0,0,17,17));
+   paw.Freeze();return paw;
+  }
   // A small wound ball with a loose strand, at the same pixel pitch as the cat.
   public static ImageSource Yarn(){
    var art=new Player();

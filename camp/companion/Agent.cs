@@ -22,8 +22,8 @@ public class Agent {
    case WebExceptionStatus.SecureChannelFailure:return "Windows could not open a secure connection to Command Code. Check Windows updates or your proxy.";
    case WebExceptionStatus.Timeout:return Friendly(408);
    case WebExceptionStatus.ConnectFailure:return "Command Code connection blocked or offline. Check your network or firewall.";
-   case WebExceptionStatus.ConnectionClosed:case WebExceptionStatus.ReceiveFailure:case WebExceptionStatus.SendFailure:
-    return "Connection interrupted. Check your network before retrying.";
+   case WebExceptionStatus.KeepAliveFailure:case WebExceptionStatus.ConnectionClosed:case WebExceptionStatus.ReceiveFailure:case WebExceptionStatus.SendFailure:
+    return "The connection dropped before the reply arrived.";
    default:return Friendly(0);
   }
  }
@@ -45,10 +45,25 @@ public class Agent {
     default:return n==0?"Can’t reach Command Code right now.":"Command Code returned HTTP "+n+".";
    }
  }
+ // A dropped response can still mean a billed completion. Only repeat a
+ // catalog read or a connection that failed before an HTTP request was sent.
+ internal static T Attempt<T>(bool readOnly,Func<T> send){
+  try{return send();}
+  catch(WebException ex){
+   bool dropped=ex.Status==WebExceptionStatus.KeepAliveFailure||ex.Status==WebExceptionStatus.ConnectionClosed||
+    ex.Status==WebExceptionStatus.ReceiveFailure||ex.Status==WebExceptionStatus.SendFailure;
+   if(ex.Response!=null||!(ex.Status==WebExceptionStatus.ConnectFailure||(readOnly&&dropped)))throw;
+   return send();
+  }
+ }
  static Dictionary<string,object> Request(string route,string auth,string session,object body){
+  return Attempt(body==null,()=>Send(route,auth,session,body));
+ }
+ static Dictionary<string,object> Send(string route,string auth,string session,object body){
    var q=(HttpWebRequest)WebRequest.Create(Api+route);
    q.Method=body==null?"GET":"POST";q.Accept="application/json";q.AllowAutoRedirect=false;
-   q.Timeout=body==null?10000:45000;q.ReadWriteTimeout=q.Timeout;q.KeepAlive=true;q.UserAgent="Miso/3.7.0";q.ServicePoint.Expect100Continue=false;
+   // Chats can sit idle longer than the proxy's connection lifetime.
+   q.Timeout=body==null?10000:90000;q.ReadWriteTimeout=q.Timeout;q.KeepAlive=false;q.UserAgent="Miso/3.7.0";q.ServicePoint.Expect100Continue=false;
    q.AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate;
    q.Headers[HttpRequestHeader.Authorization]="Bearer "+auth;
    q.Headers["CommandCode-Session-Id"]=session;
@@ -87,6 +102,8 @@ public class Agent {
    }catch(WebException ex){
      if(ex.Response==null)return new Answer{Error=Transport(ex.Status)};
      using(var res=ex.Response as HttpWebResponse){return new Answer{Error=Friendly(res==null?0:(int)res.StatusCode)};}
+   }catch(IOException){
+     return new Answer{Error=Transport(WebExceptionStatus.ReceiveFailure)};
    }catch{return new Answer{Error="Couldn’t read the provider response. Check the connection in Settings."};}
   });
  }

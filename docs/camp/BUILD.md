@@ -75,6 +75,8 @@ Open `artifacts/Miso-3.7.0.exe` alongside Camp. Quit older Miso processes first.
 
 The floating Windows app has a **Chat** tab. Its **Settings** tab accepts a Command Code provider key and stores it using Windows user protection. An override takes precedence over the COMMANDCODE_API_KEY or CMD_API_KEY environment variable. Never enter the key in a message. **Test model and send a tiny check** uses the selected provider account and can consume credits. If V4.1 Flash is unavailable, select V4 Flash and retry. The app does not switch models by itself.
 
+Windows gives a chat reply up to 90 seconds. The client retries a failed connection once and can repeat an interrupted model list read. If a submitted chat loses its reply, Miso offers **Edit question** and **Retry online**. A manual retry can use credits. Finish or clear any draft first. Offline replies stay out of provider history.
+
 Daily numbers are optional. Open **Camp → My goals → Choose daily goals**, preview the numbers, enable sharing, then save. Keep Minehealth running and unlocked. When you send a message, Miso can read the latest local summary. The 20 integers cover four actuals and goals, focus minutes, open tasks, habits, reminders, minutes by practice, streak, level and XP. The summary omits names, titles, calendar text, notes, medication details, messages and codes. The plan and preferences switch in Miso is separate. Test calls and automatic pep talks omit both.
 
 Uncheck and save to stop attaching numbers to future chats. Switching data permissions starts a new provider conversation on the next message. It cannot recall previous messages. The offline helper in the main app works separately.

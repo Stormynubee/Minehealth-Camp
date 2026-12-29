@@ -1,5 +1,11 @@
 # Camp release history
 
+## Boss Trail 3.7.20 | Miso’s desktop menu
+
+- Right-click Miso or Pip for a portrait, a status line and three illustrated play commands. Study, partner and desktop shortcuts share the same menu.
+- Miso and Camp on Windows open a fresh Command Code connection for each request. After an interruption, choose **Edit question** or **Retry online** in Miso. A retry replaces the offline reply and keeps the question in the chat once.
+- Both Windows apps update through their existing feeds. Android stays on 3.7.19 and web build 10 is unchanged.
+
 ## Boss Trail 3.7.19 | More frequent update checks
 
 - Windows Camp and Miso check at launch and every 15 minutes while running. Android checks every 15 minutes while Camp has focus and catches up when you return.

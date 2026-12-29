@@ -27,7 +27,15 @@ public partial class Cat {
   question.TextChanged+=delegate{draft=question.Text;};
   question.PreviewKeyDown+=delegate(object obj,KeyEventArgs ev){if(ev.Key==Key.Enter&&Keyboard.Modifiers==ModifierKeys.None){ev.Handled=true;Send();}};
   var quick=Row(Btn("Quiz me",()=>SendText("Quiz me on today’s work. One question."),Blush,Ink,31,13),Btn("Next step",()=>SendText("What’s my next step?"),Light,Ink,31,13),Btn("I’m stuck",()=>SendText("I’m stuck. One hint, please."),Mint,Ink,31,13));
-  var retry=retryQuestion==""||busy?null:Btn("Edit last offline question",()=>{question.Text=retryQuestion;question.CaretIndex=question.Text.Length;question.Focus();},Gold,Ink,30,13);
+  UIElement retry=null;
+  if(retryQuestion!=""&&!busy){
+   string pending=retryQuestion;
+   var edit=Btn("Edit question",()=>{question.Text=pending;question.CaretIndex=pending.Length;question.Focus();},Light,Ink,31,13);
+   var again=Btn("Retry online",()=>SendText(pending,true),Gold,Ink,31,13);
+   edit.IsEnabled=again.IsEnabled=draft=="";
+   question.TextChanged+=delegate{edit.IsEnabled=again.IsEnabled=question.Text=="";};
+   retry=Row(edit,again);
+  }
   var bottom=Stack(retry,Gap(8),quick,Gap(8),Pair(question,ask));DockPanel.SetDock(bottom,Dock.Bottom);p.Children.Add(bottom);
   messages=new StackPanel();chatScroll=Scroll(messages);p.Children.Add(chatScroll);
   var me=Pic(Frame(a.coat,4,0),90,71);messages.Children.Add(me);
@@ -51,7 +59,19 @@ public partial class Cat {
  }
  bool hadTotals=false,hadPlan=false,lastV4=false;
  void Send(){if(question!=null)SendText(question.Text);}
- async void SendText(string value){
+ void CompleteChat(Message user,Answer result,string local,bool retry){
+   // Replace just the local status and answer, keeping the original question.
+   if(retry)shown.RemoveRange(shown.Count-2,2);
+   bool ok=result.Error=="";
+   retryQuestion=ok?"":user.content;
+   linkState=ok?Agent.Label(a.useV4):"Offline helper";
+   if(!ok)shown.Add(new Message("system",result.Error+" Here’s an offline reply."));
+   var response=new Message("assistant",ok?result.Text:local);
+   shown.Add(response);if(ok){history.Add(user);history.Add(response);}
+   if(shown.Count>70)shown.RemoveRange(0,shown.Count-70);
+   if(history.Count>16)history.RemoveRange(0,history.Count-16);
+ }
+ async void SendText(string value,bool retry=false){
    value=value.Trim();if(busy||value=="")return;
    if(Store.LooksPrivate(value)){Tell("Please keep keys out of chat. Use Settings instead.");return;}
    string totals=Totals();
@@ -60,18 +80,13 @@ public partial class Cat {
    }
    hadTotals=totals!="";hadPlan=a.sendPlan;lastV4=a.useV4;
    string system=(a.sendPlan?e.Context():"You are Miso, a concise, kind study companion. Never invent a schedule or claim to change the app.")+totals;
-   var user=new Message("user",value);draft="";shown.Add(user);
+   var user=new Message("user",value);
+   if(!retry){if(question!=null&&question.Text.Trim()==value)draft="";shown.Add(user);}
    var turn=history.Skip(Math.Max(0,history.Count-10)).Concat(new[]{user}).ToArray();
    string local=e.Local(value);busy=true;Open(1);
    var r=await Agent.Ask(session,system,turn,false,false,a.useV4);
-   busy=false;bool ok=r.Error=="";
-   retryQuestion=ok?"":value;
-   linkState=ok?Agent.Label(a.useV4):"Offline helper";
-   if(!ok)shown.Add(new Message("system",r.Error+" This answer is from the offline helper."));
-   var response=new Message("assistant",ok?r.Text:local);
-   shown.Add(response);if(ok){history.Add(user);history.Add(response);}
-   if(shown.Count>70)shown.RemoveRange(0,shown.Count-70);
-   if(history.Count>16)history.RemoveRange(0,history.Count-16);
+   busy=false;
+   CompleteChat(user,r,local,retry);
    Play(6);
    if(page==1&&panel!=null&&panel.IsVisible){Open(1);question.Focus();}
    else if(!exiting)Say("Your reply is ready. Tap me to read it.",null,1);
