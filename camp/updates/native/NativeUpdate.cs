@@ -9,6 +9,7 @@ using System.Diagnostics;
 internal static class NativeUpdate {
     const string Channel = "@CHANNEL@";
     const int Current = @VERSION@;
+    internal const int CheckIntervalMs = 15 * 60 * 1000;
     const string Base = "https://raw.githubusercontent.com/Stormynubee/Minehealth-Camp/camp-updates/native-";
     static readonly string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "MinehealthCamp", "native", Channel);
@@ -134,7 +135,7 @@ internal static class NativeUpdate {
         } catch (Exception ex) { Trace.WriteLine(ex.Message); }
         Report("error",target);
         Interlocked.Exchange(ref busy,0);
-        poll.Change(300000,3600000);
+        poll.Change(300000,CheckIntervalMs);
         return false;
     }
     static bool WaitForPrevious(string[] args) {
@@ -155,7 +156,7 @@ internal static class NativeUpdate {
             Directory.CreateDirectory(Root);
             if (Launch(0,signIn?"--signin":"")) return true;
         } catch (Exception ex) { Trace.WriteLine(ex.Message); }
-        poll = new Timer(Check,null,1500,60*60*1000);
+        poll = new Timer(Check,null,1500,CheckIntervalMs);
         return false;
     }
 }

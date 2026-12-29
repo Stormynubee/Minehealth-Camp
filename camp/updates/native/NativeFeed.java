@@ -12,6 +12,7 @@ import javax.crypto.spec.*;
 final class NativeFeed {
     static final String BASE = "https://raw.githubusercontent.com/Stormynubee/Minehealth-Camp/camp-updates/native-android";
     static final int CURRENT = @VERSION@;
+    static final long CHECK_INTERVAL_MS = 15 * 60 * 1000L;
 
     static byte[] fetch(String suffix, int max) throws IOException {
         HttpURLConnection c = (HttpURLConnection)new URL(BASE+suffix).openConnection();

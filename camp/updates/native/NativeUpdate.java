@@ -75,7 +75,7 @@ public final class NativeUpdate extends BroadcastReceiver {
 
     private static void start(Camp activity,boolean installCached,boolean manual) {
         if (session!=-1 || !busy.compareAndSet(false,true)) return;
-        schedule(3600000);
+        schedule(NativeFeed.CHECK_INTERVAL_MS);
         downloaded=false;
         automatic=false;
         targetVersion=0;

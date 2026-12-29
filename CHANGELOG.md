@@ -1,5 +1,10 @@
 # Camp release history
 
+## Boss Trail 3.7.19 | More frequent update checks
+
+- Windows Camp and Miso check at launch and every 15 minutes while running. Android checks every 15 minutes while Camp has focus and catches up when you return.
+- Existing installations use their previous schedule to discover 3.7.19. Automatic installation still waits for idle time. Web build 10 is unchanged.
+
 ## Boss Trail 3.7.18 | A quieter playground
 
 - Miso and Pip slow their walk from 83 to 59 screen units per second. They pause before changing direction, settle into a 12-second nap and stretch as they wake.

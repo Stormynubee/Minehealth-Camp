@@ -12,6 +12,8 @@ class TestFeed {
         throw new Exception("Unverified package accepted");
     }
     static void Main(string[] args) {
+        if (TimeSpan.FromMilliseconds(NativeUpdate.CheckIntervalMs) != TimeSpan.FromMinutes(15))
+            throw new Exception("Expected a 15-minute update interval");
         string prefix="feed/native-"+args[0];
         var fields=File.ReadAllLines(prefix+".txt");
         byte[] data=File.ReadAllBytes(prefix+".bin");
