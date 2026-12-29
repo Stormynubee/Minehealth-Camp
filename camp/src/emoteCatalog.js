@@ -15,7 +15,8 @@ export const emotes = [
   ['spin', 'Tornado', 5, 'lotus', 'spin', 'Wheeeee!'],
   ['water', 'Sip sip', 0, 'water', 'bow', 'Water break together?'],
   ['sun', 'Rise up', 6, 'sun', 'float', 'Morning, team!'],
-  ['grow', 'High five', 4, 'sprout', 'boop', 'Paw five! We did it!']
+  ['grow', 'High five', 4, 'sprout', 'boop', 'Paw five! We did it!'],
+  ['meow', 'Meow', 4, 'moon', 'float', 'Meow']
 ].map(([id, label, pose, icon, motion, caption]) => ({id, label, pose, icon, motion, caption}))
 
 export const emoteFor = id => emotes.find(e => e.id === id)

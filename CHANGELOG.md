@@ -1,5 +1,12 @@
 # Camp release history
 
+## Boss Trail 3.7.22 | Secret chat, meows and a new tray
+
+- Camp for Windows has a themed tray menu with Miso’s portrait, **Open Minehealth** and **Quit**.
+- Miso’s chat is a separate floating window. A private code opens it, and pressing `'` anywhere hides it instantly. The chat adds a full-window color emoji board, large emoji messages, image attachments for Command Code, and softer message transitions.
+- Send a gentle meow to your partner from **Send emote**. Meow rests for 10 minutes between sends; your partner hears the meow and sees a pixel moon above Pip.
+- Both Windows apps update through their existing feeds. The Android app remains 3.7.19; web build 11 brings the meow emote and partner peek to Camp.
+
 ## Boss Trail 3.7.21 | Command Code connection fix
 
 - Miso and Camp on Windows forced an invalid TLS setting, so Command Code requests closed during the secure connection and showed only the offline reply. Both apps now use TLS 1.2 and receive online replies.

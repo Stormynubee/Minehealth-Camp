@@ -17,23 +17,24 @@ public partial class Cat {
   public bool mine,pending;
  }
  public class Mailbox {
-  public string room="",error="",plain="",latest="";
+  public string room="",error="",plain="",latest="",meowId="";
   public bool paired,online,quiet,accepted;
-  public int pending;
+  public int pending,meowCoat;
+  public long meowAt,meowTime;
   public Letter[] notes;
  }
- static readonly string[] stamps={"play","read","nap","chat","boop","hug","zoom","crown","dance","peek","cheer","kiss","spin","water","sun","grow"};
- static readonly string[] names={"Play","Read","Nap","Chat","Boop","Solid work","Zoomies","Royalty","Disco","Peekaboo","On fire","GG","Tornado","Sip sip","Rise up","High five"};
- static readonly int[] poses={5,1,3,6,4,4,5,0,6,2,4,4,5,0,6,4};
- static readonly string[] signs={"\u2666","\u270E","\u263E","\u2709","\u2605","\u2726","\u27A4","\u265B","\u266B","\u25C9","\u26A1","\u25C6","\u2736","\u2602","\u2600","\u2726"};
- static readonly string[] captions={"Playtime?","Study buddies?","Tiny nap time","Psst, got a minute?","Boop! Got your nose.","Solid work today!","Catch me if you can!","All hail the study champ!","Dance break!","I see you!","You are on fire!","GG, next round?","Wheeeee!","Water break together?","Morning, team!","Paw five! We did it!"};
+ static readonly string[] stamps={"play","read","nap","chat","boop","hug","zoom","crown","dance","peek","cheer","kiss","spin","water","sun","grow","meow"};
+ static readonly string[] names={"Play","Read","Nap","Chat","Boop","Solid work","Zoomies","Royalty","Disco","Peekaboo","On fire","GG","Tornado","Sip sip","Rise up","High five","Meow"};
+ static readonly int[] poses={5,1,3,6,4,4,5,0,6,2,4,4,5,0,6,4,4};
+ static readonly string[] signs={"\u2666","\u270E","\u263E","\u2709","\u2605","\u2726","\u27A4","\u265B","\u266B","\u25C9","\u26A1","\u25C6","\u2736","\u2602","\u2600","\u2726","\u263E"};
+ static readonly string[] captions={"Playtime?","Study buddies?","Tiny nap time","Psst, got a minute?","Boop! Got your nose.","Solid work today!","Catch me if you can!","All hail the study champ!","Dance break!","I see you!","You are on fire!","GG, next round?","Wheeeee!","Water break together?","Morning, team!","Paw five! We did it!","A gentle meow"};
  int choice,mailPage;
  string roomHandle="",listKey="",unread="",openedId="",draftRoom="",noteDraft="";
- bool fetching,posting,canPost;
+ bool fetching,posting,canPost,peeking;
  long maskAt;
- Button post;
+ Button post,meowBtn;
  Button[] options;
- TextBlock mailState,stageName,stageCaption,stageIcon,openedNote,openedHint;
+ TextBlock mailState,stageName,stageCaption,stageIcon,openedNote,openedHint,meowNote;
  string openedCode="";
  Image stampCat;
  ScrollViewer threadScroll;
@@ -46,7 +47,7 @@ public partial class Cat {
  void ResetPartner(){
   mailPage++;ConcealNote();
   roomHandle="";listKey="";unread="";canPost=false;fetching=false;
-  post=null;options=null;stampCat=null;mailState=null;thread=null;threadScroll=null;compose=null;
+  post=null;meowBtn=null;meowNote=null;options=null;stampCat=null;mailState=null;thread=null;threadScroll=null;compose=null;
   stageIcon=null;stageName=null;stageCaption=null;
  }
  bool PartnerVisible {get{return (page==6||page==7)&&panel!=null&&panel.IsVisible&&!exiting&&mailState!=null;}}
@@ -88,7 +89,14 @@ public partial class Cat {
   copy.VerticalAlignment=VerticalAlignment.Center;copy.Margin=new Thickness(14,0,0,0);
   var stage=new DockPanel();stage.Children.Add(sky);stage.Children.Add(copy);
   book.Children.Add(Box(stage,Ink,8,13,Ink));
-  options=new Button[stamps.Length];
+  var meowArt=MoonIcon(2);meowArt.Margin=new Thickness(0,0,10,0);meowArt.VerticalAlignment=VerticalAlignment.Center;
+  var meowCopy=Stack(T("MEOW",11,Gold,true),T("A gentle meow for your partner",13,Ink,true),meowNote=T("Ready to send",12,Muted));
+  var meowLeft=new DockPanel();meowLeft.Children.Add(meowArt);meowLeft.Children.Add(meowCopy);
+  meowBtn=Btn("Send meow",SendMeow,Gold,Ink,34,12);meowBtn.Margin=new Thickness(8,0,0,0);DockPanel.SetDock(meowBtn,Dock.Right);
+  var meowRow=new DockPanel();meowRow.Children.Add(meowBtn);meowRow.Children.Add(meowLeft);
+  var meowCard=Box(meowRow,Light,9,14,Line);meowCard.Margin=new Thickness(0,9,0,0);
+  book.Children.Add(meowCard);
+  options=new Button[16];
   for(int row=0;row<4;row++){
    var line=new UIElement[4];
    for(int col=0;col<4;col++){
@@ -110,6 +118,45 @@ public partial class Cat {
  }
  void UpdatePost(){
   if(post!=null)post.IsEnabled=canPost&&!posting&&(page==6||compose!=null&&!String.IsNullOrWhiteSpace(compose.Text));
+  UpdateMeowUi();
+ }
+ long MeowLeft(){return Math.Max(0,a.meowAt+600000L-Engine.Now());}
+ void UpdateMeowUi(){
+  if(meowBtn==null)return;
+  long left=MeowLeft();
+  bool ready=left<=0;
+  meowBtn.IsEnabled=canPost&&!posting&&ready;
+  meowBtn.Content=ready?"Send meow":"Meow "+Engine.Stamp(left);
+  if(meowNote!=null)meowNote.Text=ready?"A gentle meow · rests 10 minutes":"Resting · "+Engine.Stamp(left)+" left";
+ }
+ async void SendMeow(){
+  if(!PartnerVisible||posting||!canPost||MeowLeft()>0)return;
+  int gen=mailPage;
+  posting=true;UpdatePost();
+  var result=await MailCall("emote","meow");
+  posting=false;
+  if(gen!=mailPage||!PartnerVisible){PollMail();return;}
+  if(result.meowAt>a.meowAt){a.meowAt=result.meowAt;Save();}
+  if(result.accepted){
+   long at=Math.Max(Engine.Now(),result.meowAt);
+   a.meowAt=at;Save();
+   Play(4);PlayMeowSound("sent-"+at);
+   Tell(result.online?"Meow sent to your partner.":"Meow queued for reconnect.");
+  }else Tell(result.error!=""?result.error:"Check the room before sending.");
+  UpdatePost();PollMail();
+ }
+ async void PollPeek(){
+  if(forestTest||exiting||peeking)return;
+  peeking=true;
+  try{
+   var box=await MailCall("peek");
+   if(exiting)return;
+   if(box.meowAt>a.meowAt){a.meowAt=box.meowAt;Save();UpdateMeowUi();}
+   if(box.paired&&!String.IsNullOrEmpty(box.meowId)&&box.meowId!=a.meowSeen){
+    a.meowSeen=box.meowId;Save();
+    if(box.meowTime>0&&Math.Abs(Engine.Now()-box.meowTime)<300000)ReceiveMeow(box.meowId,box.meowCoat);
+   }
+  }catch{}finally{peeking=false;}
  }
  UIElement PartnerPage(){
   bool notes=page==7;
@@ -149,11 +196,11 @@ public partial class Cat {
   UIElement display=text;
   if(i>=0){
    int coat=Store.Bound(m.coat,0,4);
-   var pet=Pic(Frame(coat,poses[i],2),66,52);
+   UIElement pet=stamps[i]=="meow"?(UIElement)MoonIcon(2):(UIElement)Pic(Frame(coat,poses[i],2),66,52);
    display=Pair(Stack(T(names[i],16,Ink,true),T(captions[i],13,Muted)),pet);
   }
   var btn=Btn(Stack(title,Gap(5),display),()=>{
-   if(i>=0){Play(poses[i]);return;}
+   if(i>=0){if(stamps[i]=="meow"){PlayMeowSound(m.id);ShowMeowMoon();}Play(poses[i]);return;}
    Reveal(m.id,code,text,hint);
   },m.mine?Mint:White);
   btn.HorizontalContentAlignment=HorizontalAlignment.Stretch;btn.Padding=new Thickness(12,10,12,10);
@@ -184,6 +231,7 @@ public partial class Cat {
  }
  void SetMailbox(Mailbox box){
   if(roomHandle!=box.room){ConcealNote();listKey="";}
+  if(box.meowAt>a.meowAt){a.meowAt=box.meowAt;Save();}
   roomHandle=box.room;
   canPost=box.error==""&&box.paired&&roomHandle!=""&&!(page==7&&box.quiet);
   mailState.Text=box.error!=""?box.error:!box.paired?"Pair once in Minehealth → Room. You can preview emotes here.":

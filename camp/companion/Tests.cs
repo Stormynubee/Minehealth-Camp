@@ -35,13 +35,36 @@ public partial class Cat {
   c.shown.Add(user);
   var offline=new Answer{Error=Agent.Transport(WebExceptionStatus.ConnectionClosed)};
   c.CompleteChat(user,offline,"Try the first step.",false);
-  var chat=c.Page(1);Draw(chat,382,545,"offline");
+  var chat=c.BuildChatRoot();c.RebuildChat(false);Draw(chat,800,850,"offline");
   Require(c.retryQuestion==user.content&&c.history.Count==0,"keep retry local");
   c.question.Text="Keep this draft";
   c.CompleteChat(user,offline,"Still offline.",true);
   Require(c.shown.Count==3&&c.history.Count==0&&c.draft=="Keep this draft","failed retry");
   c.CompleteChat(user,new Answer{Text="Hint"},"",true);
   Require(c.retryQuestion==""&&c.shown.Count==2&&c.history.Count==2&&c.history.Last().content=="Hint"&&c.shown.First()==user,"recovered once");
+
+  var pick=new SecretMatcher();
+  foreach(char ch in "xxsun90789")pick.Feed(ch);
+  Require(new SecretMatcher().Feed('s')==false,"secret partial");
+  var hit=new SecretMatcher();bool matched=false;
+  foreach(char ch in "SUN90789")matched=hit.Feed(ch);
+  Require(matched,"secret code");
+  var miss=new SecretMatcher();bool bad=false;
+  foreach(char ch in "sun9078x9")bad=miss.Feed(ch);
+  Require(!bad,"secret typo");
+  Require(EmojiOnly("✨🌙")&&EmojiOnly("🐱🐾")&&!EmojiOnly("hi 😊")&&!EmojiOnly("hello")&&!EmojiOnly("   "),"emoji-only detection");
+  foreach(var name in new[]{"meow1","meow2"}){
+   var wav=Store.Bytes(name);
+   Require(wav.Length>40000&&wav[0]=='R'&&wav[1]=='I'&&wav[8]=='W'&&wav[9]=='A',"meow sound");
+  }
+  Draw(MoonForTest(),66,54,"moon");
+  var withImage=new List<Message>{new Message("user","Look at this 🌙","data:image/png;base64,"+Convert.ToBase64String(Store.Bytes("room")))};
+  c.shown.Add(withImage[0]);
+  c.shown.Add(new Message("assistant","Cozy 🌙 with 🐱 and 🍓 ✨"));
+  c.shown.Add(new Message("user","🐱🐾🌙✨"));
+  var view=c.BuildChatRoot();c.RebuildChat(false);Draw(view,800,850,"chat-image");
+  c.emojiCategory="Cats";c.emojiSheet.Visibility=Visibility.Visible;Draw(view,800,850,"chat-emoji");
+  Require(withImage[0].image.StartsWith("data:image/png"),"image message");
  }
  static void CheckStride(){
   // A planted paw offsets the same distance that the body travels.
@@ -165,10 +188,10 @@ public partial class Cat {
   var c=new Cat(true);
   var menu=c.PetMenu(false);
   var commands=menu.Items.OfType<MenuItem>().ToList();
-  Require(commands.Count==16&&commands.All(m=>System.Windows.Automation.AutomationProperties.GetName(m)!=""),"pet menu commands");
+  Require(commands.Count==15&&commands.All(m=>System.Windows.Automation.AutomationProperties.GetName(m)!=""),"pet menu commands");
   menu.Measure(new Size(800,600));
   Draw(menu,(int)Math.Ceiling(menu.DesiredSize.Width),(int)Math.Ceiling(menu.DesiredSize.Height),"pet-menu");
-  Require(commands.All(m=>m.ActualWidth>0)&&commands.Last().TranslatePoint(new Point(),menu).Y>300,"pet menu layout");
+  Require(commands.All(m=>m.ActualWidth>0)&&commands.Last().TranslatePoint(new Point(),menu).Y>240,"pet menu layout");
   c.a.name=new string('W',18);c.a.buddy=true;c.hasLetter=true;
   var pip=c.PetMenu(true);pip.MaxHeight=290;
   pip.Measure(new Size(800,600));
@@ -274,6 +297,10 @@ public partial class Cat {
     var connected=new Mailbox{room="fixture",paired=true,online=true};
     pet.SetMailbox(connected);
     Require(pet.post.IsEnabled,"can send emote");
+    Require(pet.meowBtn!=null&&pet.meowBtn.IsEnabled,"meow ready");
+    pet.a.meowAt=Engine.Now();pet.UpdateMeowUi();
+    Require(!pet.meowBtn.IsEnabled&&Convert.ToString(pet.meowBtn.Content).StartsWith("Meow "),"meow cooldown");
+    pet.a.meowAt=0;pet.UpdateMeowUi();
     Draw(sheet,432,708,"emotes");
     Draw(sheet,382,545,"emotes-small");
     var inbox=pet.Page(7);
@@ -292,10 +319,10 @@ public partial class Cat {
     pet.SetMailbox(new Mailbox());
     Require(!pet.post.IsEnabled&&pet.thread.Children.Count==0,"disconnected");
     pet.ResetPartner();Require(pet.thread==null&&pet.compose==null&&pet.roomHandle=="","folded");
-    File.AppendAllText("qa/result.txt","\nPassed per-user pipe, all 16 emotes, Morse UI, conceal, offline, focus and transport checks.");
+    File.AppendAllText("qa/result.txt","\nPassed per-user pipe, all 16 emotes, meow cooldown, secret code, Morse UI, conceal, offline, focus and transport checks.");
     cat=new Cat(true);
-    for(int i=0;i<5;i++){
-      var v=cat.Page(i);Draw(v,432,708,"page"+i);cat.Refresh();Draw(v,432,708,"page"+i);
+    foreach(int p in new[]{0,5,2,3,4}){
+      var v=cat.Page(p);Draw(v,432,708,"page"+p);cat.Refresh();Draw(v,432,708,"page"+p);
     }
     var layout=new Grid{Background=C("#F3DABD")};
     var ui=cat.Page(0);ui.SetValue(FrameworkElement.WidthProperty,432d);ui.SetValue(FrameworkElement.HeightProperty,708d);ui.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Left);ui.SetValue(FrameworkElement.MarginProperty,new Thickness(10,0,0,0));layout.Children.Add(ui);

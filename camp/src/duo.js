@@ -7,6 +7,9 @@ import cloud from './roomConfig'
 
 // A separate local store and separate endpoint. Never read the personal snapshot.
 const key='camp.together.1'
+const meowKey='camp.meow.1'
+export function meowAt(){return Number(localStorage.getItem(meowKey))||0}
+export function meowLeft(){return Math.max(0,meowAt()+600000-Date.now())}
 const empty=()=>({messages:[],tasks:[],focus:null})
 const blank=()=>({rev:-1,data:empty(),queue:[],seen:[],muted:false,watch:false})
 const listeners=new Set()
@@ -206,8 +209,13 @@ export function change(kind,value){
  if(kind==='emote'){
   const e=emoteFor(value.id)
   if(!e||!validCoat(value.coat))throw Error('Choose a Miso emote.')
+  if(e.id==='meow'){
+   const left=meowLeft()
+   if(left>0){const sec=Math.ceil(left/1000);throw Error('Meow is resting for '+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')+'.')}
+  }
   kind='message'
   value={id:uid(),by:state.side,time:Date.now(),code:encode(e.caption),emote:e.id,coat:value.coat}
+  if(e.id==='meow')localStorage.setItem(meowKey,String(value.time))
  }else if(kind==='message')value={id:uid(),by:state.side,time:Date.now(),code:encode(value.trim())}
  if(kind==='add')value={id:uid(),title:value.trim(),done:false,by:state.side}
  save({...state,queue:[...state.queue,{kind,value}]})
@@ -253,13 +261,17 @@ let petHandle=''
 function petMail(r){
  const paired=!!state.paired
  const quiet=!!(view.focus?.end>Date.now())
- const info={paired,online:view.online,quiet,room:paired?petHandle:'',pending:view.pending}
+ const info={paired,online:view.online,quiet,room:paired?petHandle:'',pending:view.pending,meowAt:meowAt()}
  if(!paired)return info
+ if(r.op==='peek'){
+  const m=view.messages.filter(x=>x.by!==state.side&&x.emote==='meow').at(-1)
+  return {...info,meowId:m?m.id:'',meowTime:m?m.time:0,meowCoat:m?m.coat:0}
+ }
  if(r.op==='status')return info
  if(r.room!==petHandle)return {...info,error:'Room changed. Check your teammate before sending.'}
  if(r.op==='emote'){
-  change('emote',{id:r.value,coat:r.coat})
-  return {...info,accepted:true,pending:view.pending}
+  try{change('emote',{id:r.value,coat:r.coat});return {...info,accepted:true,pending:view.pending,meowAt:meowAt()}}
+  catch(e){return {...info,error:e.message}}
  }
  if(quiet)return info
  if(r.op==='write'){

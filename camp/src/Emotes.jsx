@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react'
 import {Send,SmilePlus,X} from 'lucide-react'
 import {toast} from 'sonner'
-import {useDuo,change} from './duo'
+import {useDuo,change,meowLeft} from './duo'
 import {get} from './store'
 import {onNative} from './bridge'
 import {emotes,emoteFor,validCoat} from './emoteCatalog'
@@ -35,11 +35,19 @@ export function EmoteButton({initial,den=false}){
 }
 
 export function EmoteDesk({d,quiet}){
- const dialog=useRef(null),last=useRef(),lock=useRef(false)
- const [pick,choose]=useState(emotes[0]),[take,replay]=useState(0),[arrival,setArrival]=useState(null)
- const coat=get('config/coat',0)
- const [wasPaired,setWasPaired]=useState(false)
- function preview(e){choose(e);replay(n=>n+1)}
+const dialog=useRef(null),last=useRef(),lock=useRef(false)
+const [pick,choose]=useState(emotes[0]),[take,replay]=useState(0),[arrival,setArrival]=useState(null)
+const [,tick]=useState(0)
+const coat=get('config/coat',0)
+const [wasPaired,setWasPaired]=useState(false)
+const wait=pick.id==='meow'?meowLeft():0
+const leftText=ms=>{const s=Math.ceil(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+useEffect(()=>{
+ if(pick.id!=='meow')return
+ const t=setInterval(()=>tick(n=>n+1),1000)
+ return()=>clearInterval(t)
+},[pick])
+function preview(e){choose(e);replay(n=>n+1)}
  useEffect(()=>{
   const show=id=>{
    if(dialog.current.open)return
@@ -101,8 +109,8 @@ export function EmoteDesk({d,quiet}){
      </button>)}
     </div>
     <footer>
-     <small>{!d.paired?'Pair in Together to send emotes.':!d.online?'Offline. Emotes will wait for a connection.':quiet?'Quiet focus is on. Your teammate can see this after the round.':'Only your teammate can see what you send.'}</small>
-     {d.paired?<button className="primary" onClick={sendPick}><Send size={16}/>Send to partner</button>:
+     <small>{wait>0?'Meow is resting for '+leftText(wait)+'.':!d.paired?'Pair in Together to send emotes.':!d.online?'Offline. Emotes will wait for a connection.':quiet?'Quiet focus is on. Your teammate can see this after the round.':'Only your teammate can see what you send.'}</small>
+     {d.paired?<button className="primary" disabled={pick.id==='meow'&&wait>0} onClick={sendPick}><Send size={16}/>Send to partner</button>:
       <button className="primary" onClick={()=>{dialog.current.close();location.hash='Together'}}>Open Together</button>}
     </footer>
    </div>

@@ -55,7 +55,7 @@ static class Boot {
 class Camp:Form {
  WebView2 view=new WebView2();
  JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=24000000};
- NotifyIcon tray;
+ NotifyIcon tray;TrayPopup trayMenu;
  bool exit;
  bool told;
  EventWaitHandle show,together;
@@ -150,8 +150,8 @@ class Camp:Form {
  KeyDown+=ScreenKeyDown;KeyUp+=ScreenKeyUp;
  Deactivate+=(s,e)=>{f11Down=false;};
  if(!Boot.Test){
- var menu=new ContextMenuStrip();menu.Items.Add("Open Minehealth",null,(s,e)=>Bring());menu.Items.Add("Quit",null,(s,e)=>{exit=true;Close();});
- tray=new NotifyIcon{Visible=true,Icon=Icon,Text="Minehealth",ContextMenuStrip=menu};
+ tray=new NotifyIcon{Visible=true,Icon=Icon,Text="Minehealth"};
+ tray.MouseUp+=(s,e)=>{if(e.Button==MouseButtons.Right)ShowTrayMenu();};
  tray.DoubleClick+=(s,e)=>Bring();tray.BalloonTipClicked+=(s,e)=>Bring();
  show=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\MinehealthOpen2");
  together=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\MinehealthTogether32");
@@ -159,7 +159,8 @@ class Camp:Form {
  ThreadPool.RegisterWaitForSingleObject(show,(o,waited)=>{if(IsHandleCreated)BeginInvoke(new Action(Bring));},null,-1,false);
  }
  FormClosing+=(s,e)=>{if(!exit&&!Boot.Test&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Hide();if(!told)tray.ShowBalloonTip(2000,"Minehealth","Reminders are running. Right-click the tray icon to quit.",ToolTipIcon.Info);told=true;}};
- FormClosed+=(s,e)=>{if(!Boot.Test)Bus.Clear(Bus.Frame);signal="";until="0";Signal();if(server!=null)server.Stop();timer.Stop();if(tray!=null)tray.Dispose();};
+ FormClosed+=(s,e)=>{if(!Boot.Test)Bus.Clear(Bus.Frame);signal="";until="0";Signal();if(server!=null)server.Stop();timer.Stop();if(trayMenu!=null&&!trayMenu.IsDisposed)trayMenu.Close();if(tray!=null)tray.Dispose();};
+
  timer.Tick+=(s,e)=>{
  ForestTick();
  var drift=guard.Poll();
@@ -172,6 +173,10 @@ class Camp:Form {
  Shown+=Start;
  }
  void Bring(){Show();if(WindowState==FormWindowState.Minimized)WindowState=FormWindowState.Normal;Activate();}
+ void ShowTrayMenu(){
+  if(trayMenu==null||trayMenu.IsDisposed)trayMenu=new TrayPopup(Bring,delegate{exit=true;Close();});
+  trayMenu.ShowNear(System.Windows.Forms.Cursor.Position);
+ }
  void Alert(){Bring();System.Media.SystemSounds.Exclamation.Play();if(tray!=null)tray.ShowBalloonTip(5000,"Minehealth","A reminder is due. Open your alarms.",ToolTipIcon.Info);Emit(new{type="open"});Emit(new{type="feedback",text="Reminder due · open your daily list"});}
  async void Start(object s,EventArgs e){
  try{

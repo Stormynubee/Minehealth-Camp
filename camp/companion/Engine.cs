@@ -23,7 +23,7 @@ public class Entry {
  public static string Format(int t){return (t/60).ToString("00")+":"+(t%60).ToString("00");}
 }
 public class Day {public string date,note,brief; public string[] check; public Entry[] entries;}
-public class Message {public string role,content;public Message(string r,string text){role=r;content=text;}}
+public class Message {public string role,content,image;public Message(string r,string text,string img=""){role=r;content=text;image=img??"";}}
 public class Pocket {
  public string schema="miso.1",name="Miso",mode="plan",origin="";
  public int coat=0,work=90,rest=20,rounds=0;
@@ -41,6 +41,8 @@ public class State: Pocket {
  public string extra="", context="",grant="",grantedScope="";
  public bool onboarded=false,useV4=false,sendPlan=false;
  public long snooze=0;
+ public long meowAt=0;
+ public string meowSeen="";
  public double left=-1,top=-1;
 }
 public static class Store{

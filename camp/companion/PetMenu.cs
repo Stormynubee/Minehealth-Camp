@@ -98,7 +98,6 @@ public partial class Cat {
    a.roam=false;a.left=mini.Left;a.top=mini.Top;StopPlay();Save();
   });
   Divide(menu);
-  Shortcut(menu,"Chat with "+a.name,"M2,3 H16 V13 H8 L4,16 V13 H2 Z M6,8 h.2 M9,8 h.2 M12,8 h.2",()=>Open(1),true);
   Shortcut(menu,"Study room","M2,3 Q6,2 9,5 Q12,2 16,3 V14 Q12,13 9,16 Q6,13 2,14 Z M9,5 V15",()=>Open(0));
   Shortcut(menu,"Focus forest","M9,1 L4,8 H6 L2,13 H16 L12,8 H14 Z M9,13 V17",()=>Open(5));
   Shortcut(menu,"Send emote","M2,9 A7,7 0 1 1 16,9 A7,7 0 1 1 2,9 M6,7 v.6 M12,7 v.6 M6,11 Q9,15 12,11",OpenEmotes);

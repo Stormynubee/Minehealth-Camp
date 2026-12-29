@@ -96,8 +96,15 @@ public class Agent {
       if(!match)return new Answer{Error=Label(v4)+" is unavailable. Try the other Flash version in Settings."};
       system="Reply only with OK.";turns=new[]{new Message("user","Connection check")};
     }
-    var msgs=new List<Message>{new Message("system",system)};msgs.AddRange(turns);
-    var result=Parse(Request("chat/completions",auth,session,new{model=modelId,messages=msgs,max_tokens=test?512:mini?400:1800,stream=false}));
+    var wire=new List<object>{new{role="system",content=system}};
+    bool hasImage=false;
+    foreach(var m in turns){
+     if(!String.IsNullOrEmpty(m.image)){
+      hasImage=true;
+      wire.Add(new{role=m.role,content=new object[]{new{type="text",text=m.content},new{type="image_url",image_url=new{url=m.image}}}});
+     }else wire.Add(new{role=m.role,content=m.content});
+    }
+    var result=Parse(Request("chat/completions",auth,session,new{model=modelId,messages=wire,max_tokens=test?512:mini?400:hasImage?3000:1800,stream=false}));
     if(test&&result.Error=="")result.Text="Connected to "+Label(v4)+".";
     return result;
    }catch(WebException ex){

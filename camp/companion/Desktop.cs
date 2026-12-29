@@ -36,7 +36,7 @@ public static class Startup {
 public partial class Cat {
  State a;Engine e;Watch watch=new Watch();
  Forms.NotifyIcon tray;System.Drawing.Icon icon;
- DispatcherTimer tick,anim;bool exiting,first;
+ DispatcherTimer tick,anim;bool exiting,first;SecretHook secretHook;
  bool moving,clicked;Point press,initial;
  int counts=0;string pepped="";
  public Cat(bool qa){
@@ -94,7 +94,6 @@ public partial class Cat {
      Place(panel,left,mini.Top+mini.Height-panel.Height+8);
    }
    panel.Content=Page(n);panel.Show();panel.Activate();panel.UpdateLayout();Refresh();
-   if(n==1){chatScroll.ScrollToEnd();question.Focus();}
    if(n==6||n==7)PollMail();
  }
  void Hide(){if(panel!=null){if(page==6||page==7){ResetPartner();panel.Content=null;}panel.Hide();}}
@@ -113,7 +112,7 @@ public partial class Cat {
    if(bubble==null){bubble=Glass(277,145,true);bubble.SizeToContent=SizeToContent.Height;bubble.ShowActivated=false;}
    string scope=e.Scope;
    var txt=T(s,14,Ink,true);var dismiss=Btn("×",()=>bubble.Hide(),Paper,Muted,24,17);dismiss.Margin=new Thickness(5,0,0,0);dismiss.Width=27;
-   UIElement buttons=app==null?(UIElement)Btn(target==1?"Open chat":"Open room",()=>Open(target),Mint,Ink,30,13):Row(
+   UIElement buttons=app==null?(target==1?null:(UIElement)Btn("Open room",()=>Open(0),Mint,Ink,30,13)):Row(
     Btn("Studying",()=>{if(scope==e.Scope){watch.Allow(e,app);Save();}bubble.Hide();Play(4);},Mint,Ink,32,13),
     Btn("5 min",()=>{a.snooze=e.time+300000;watch.Clear();Save();bubble.Hide();},Light,Ink,32,13),
     Btn("Focus",()=>Open(0),Ink,White,32,13));
@@ -164,7 +163,8 @@ public partial class Cat {
  int idleBeats;
  void ApplyWhenIdle(){
    bool visible=panel!=null&&panel.IsVisible;
-   if(exiting||forestTest||busy||menuOpen||clicked||mini.IsMouseOver||draft!=""||noteDraft!=""
+   if(exiting||forestTest||busy||menuOpen||clicked||mini.IsMouseOver||draft!=""||noteDraft!=""||pendingImage!=""
+      ||(chat!=null&&(chat.IsVisible||chat.IsMouseOver))
       ||(visible&&(page!=0||panel.IsMouseOver||!panel.IsEnabled||Keyboard.FocusedElement is TextBox))
       ||(bubble!=null&&bubble.IsVisible)||Current().end>e.time||e.partnerUntil>e.time
       ||(playing&&(yard.game==Game.Chase||yard.game==Game.Catch||yard.Watching||yard.game==Game.Spar||yard.cat.huff+yard.pal.huff+yard.cat.pat+yard.pal.pat>0))){
@@ -177,6 +177,7 @@ public partial class Cat {
  void Beat(){
    CampCheck();ReadForest();
    if(counts%2==0)PollMail();
+   if(!forestTest&&counts%3==0)PollPeek();
   bool planting=a.mode=="focus";
   var prev=e.slot;string oldscope=e.Scope;
   bool end=e.Tick(Engine.Now());bool changed=prev!=e.slot;
@@ -201,6 +202,7 @@ public partial class Cat {
    first=!a.onboarded;
    if(first){a.onboarded=true;}
    Save();MakeMini();MakeTray();CampCheck();ReadForest();Refresh();
+   if(!forestTest){secretHook=new SecretHook(System.Windows.Threading.Dispatcher.CurrentDispatcher,ShowChat,()=>ChatVisible,HideChat);secretHook.Start();}
    anim=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(210)};
    anim.Tick+=delegate{frame=(frame+1)%12;Animate();};anim.Start();
    tick=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};tick.Tick+=delegate{Beat();};tick.Start();
@@ -211,7 +213,9 @@ public partial class Cat {
    else Say("Good to see you. I'm "+a.name+". "+(e.OnDuty?"I’ll watch for detours.":"I’ll be here when you study."));
  }
  void Quit(){
-   exiting=true;StopPlay();if(!forestTest)CampForest.Bus.Clear(CampForest.Bus.Ready);Save();if(tick!=null)tick.Stop();if(anim!=null)anim.Stop();
+   exiting=true;if(secretHook!=null){secretHook.Dispose();secretHook=null;}
+   if(chat!=null)chat.Close();if(meowMoon!=null)meowMoon.Close();
+   StopPlay();if(!forestTest)CampForest.Bus.Clear(CampForest.Bus.Ready);Save();if(tick!=null)tick.Stop();if(anim!=null)anim.Stop();
    if(tray!=null){tray.Visible=false;tray.Dispose();}if(icon!=null)icon.Dispose();
    Application.Current.Shutdown();
  }

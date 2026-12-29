@@ -157,7 +157,7 @@ with sync_playwright() as pl:
  click(a,'More emotes')
  picker=a.locator('dialog.stampBook[open]')
  picker.get_by_text('Open Together').wait_for()
- assert picker.locator('.stampChoices button').count()==16
+ assert picker.locator('.stampChoices button').count()==17
  for width in [320,390,768,1280]:
   a.set_viewport_size({'width':width,'height':750})
   assert picker.evaluate('(p)=>p.scrollWidth<=p.clientWidth+1 && p.getBoundingClientRect().right<=innerWidth'),width
@@ -291,8 +291,16 @@ with sync_playwright() as pl:
  sync(a)
  wait(a,"JSON.parse(localStorage.getItem('camp.together.1')).data.messages.at(-1).by==='guest'")
  assert pet(a,'reveal',ra,pet(a,'notes',ra)['notes'][-1]['id'])['plain']=='GOT IT!'
+ assert pet(a,'emote',ra,'meow',2)['accepted']
+ assert pet(a,'emote',ra,'meow',2).get('error')
+ flush(a)
+ sync(b)
+ wait(b,"JSON.parse(localStorage.getItem('camp.together.1')).data.messages.some(m=>m.emote==='meow' && m.coat===2)")
+ mk=pet(b,'peek')
+ assert mk['meowId'] and mk['meowCoat']==2
+ assert pet(a,'status')['meowAt']>0
  assert not any(k in inbox for k in ['tasks','secret','auth','code','profile'])
- print('PASS in-pet emote, offline note, decode, reply, room validation and no window switch',flush=True)
+ print('PASS in-pet emote, meow cooldown, offline note, decode, reply, room validation and no window switch',flush=True)
  offline.add(a)
  add(a,'Read the next section')
  a.locator('.roomStatus').get_by_text('Offline',exact=False).wait_for()
