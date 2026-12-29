@@ -28,24 +28,24 @@ public partial class Cat {
     pair.Step(dt,1200,450,76*unit);
     Require(pair.cat.vx>0&&pair.cat.vx<30,"soft start");
     for(int i=1;i<hz;i++)pair.Step(dt,1200,450,76*unit);
-    Require(pair.cat.vx==83&&pair.cat.x>284&&pair.cat.x<289,"stroll pace");
+    Require(pair.cat.vx==59&&pair.cat.x>260&&pair.cat.x<263,"stroll pace");
     double phase=(pair.cat.x-210)/(unit*Kitten.Stride);
     Require(Math.Abs(pair.cat.step-phase%1)<.00001,"size independent stride");
     double held=pair.cat.x,age=pair.pal.age;
     for(int i=0;i<hz;i++)pair.Step(dt,1200,450,76*unit,true);
     Require(held==pair.cat.x&&pair.cat.pace==0&&pair.pal.age>age,"idle on hover");
-    for(int i=0;i<hz*6&&pair.game==Game.Stroll;i++)pair.Step(dt,1200,450,76*unit);
+    for(int i=0;i<hz*9&&pair.game==Game.Stroll;i++)pair.Step(dt,1200,450,76*unit);
     Require(pair.game==Game.Stalk&&Math.Abs(pair.cat.x-530)<1,"brake at target");
     var k=new Kitten{x=100};
     bool front=false;
     for(int i=0;i<hz;i++){
-     k.Move(dt,0,83,1200,450,unit);
+     k.Move(dt,0,59,1200,450,unit);
      front|=Math.Abs(k.facing)<.25;
     }
     Require(front&&k.facing==-1,"turn through front view");
     k.y=50;k.vy=150;
     double old=k.step;
-    k.Move(dt,0,83,1200,450,unit);
+    k.Move(dt,0,59,1200,450,unit);
     Require(k.step==old,"pause stride in air");
     foreach(int direction in new[]{-1,1}){
      var edge=new Yard{friend=true};
@@ -53,7 +53,7 @@ public partial class Cat {
      edge.pal.x=edge.cat.x+direction*unit*76*.96;
      edge.Start(Game.Stroll,900);
      edge.goal=direction>0?900:0;
-     for(int i=0;i<hz*6&&edge.game==Game.Stroll;i++){
+     for(int i=0;i<hz*9&&edge.game==Game.Stroll;i++){
       edge.Step(dt,900,450,unit*76);
       Require(direction*(edge.pal.x-edge.cat.x)>unit*70,"room for Pip at edge");
      }
@@ -62,7 +62,54 @@ public partial class Cat {
    }
   }
  }
+ static void CheckTiming(){
+  int bats=0;
+  for(int i=0;i<=550;i++){
+   double t=i*.01;
+   Require(Player.Bat(t,false)*Player.Bat(t,true)==0,"wait for the answering paw");
+   foreach(bool pip in new[]{false,true})
+    if(Player.Bat(t,pip)>.5&&Player.Bat((i-1)*.01,pip)<=.5)bats++;
+  }
+  Require(bats==4,"two exchanges per play fight");
+  foreach(int hz in new[]{20,30,45,60})
+   foreach(double size in new[]{98.8,152,212.8})
+    foreach(bool duo in new[]{false,true}){
+     double dt=1.0/hz;
+     var yard=new Yard{friend=duo};
+     yard.cat.x=180;yard.pal.x=180+size*.96;
+     yard.Start(Game.Stroll,900);
+     var seen=new HashSet<Game>();
+     double lastFlight=0;
+     for(int i=0;i<150*hz;i++){
+      Game previous=yard.game;
+      double duration=yard.elapsed+dt;
+      yard.Step(dt,900,480,size);
+      seen.Add(yard.game);
+      if(yard.game!=previous){
+       if(previous==Game.Nap)Require(duration>=12,"full nap");
+       if(previous==Game.Stalk)Require(duration>=2.6,"watch before leap");
+       if(previous==Game.Spar)Require(duration>=5.4,"unhurried spar");
+       if(previous==Game.Chase)Require(duration<10,"reach yarn before timeout");
+       if(previous==Game.Catch)Require(duration>=2.2,"hold the yarn");
+      }
+      if(yard.Watching){
+       Require(yard.Flight>=lastFlight&&yard.Flight-lastFlight<=dt+.00001,"continuous butterfly");
+       lastFlight=yard.Flight;
+      }else lastFlight=0;
+      if(yard.game==Game.Leap&&yard.elapsed>.04&&yard.elapsed<.2)
+       Require(yard.cat.y>0&&yard.pal.y==0,"stagger takeoff");
+      if(yard.Quiet)Require(yard.cat.rest==1&&(!duo||yard.pal.rest==1),"tucked paws");
+      foreach(var k in new[]{yard.cat,yard.pal}){
+       Require(k.x>=0&&k.x<=900&&k.y>=0&&k.y<=480,"play bounds");
+       Require(Math.Abs(k.vx)<=148,"no sprint");
+      }
+      if(duo)Require(yard.pal.x-yard.cat.x>size*.62,"spacing "+yard.game+" "+yard.elapsed+" "+yard.cat.x+" "+yard.pal.x+" size "+size+" hz "+hz);
+     }
+     Require(seen.Count==(duo?9:6),"full play cycle");
+    }
+ }
  static void CheckPlayground(){
+  CheckTiming();
   CheckStride();
   var gallery=new System.Windows.Controls.Primitives.UniformGrid{Columns=5,Rows=5,Background=C("#454354")};
   for(int j=0;j<25;j++){
@@ -71,31 +118,22 @@ public partial class Cat {
    if(j>=20)model.y=40;else if(j>=10&&j<15)model.rest=1;
    if(j==23)model.Tap();
    if(j==24){model.Tap();model.Tap();}
-   gallery.Children.Add(new Player{pet=model,t=j<15?2.5:j<20?.09+(j-15)*.04:.4,coat=j<5?2:j<10?4:j%5,game=mode});
+   gallery.Children.Add(new Player{pet=model,t=j<15?2.5:j<20?.77+(j-15)*.09:.4,coat=j<5?2:j<10?4:j%5,game=mode});
   }
   Draw(gallery,1140,900,"gallery");
   var y=new Yard{friend=true};
   y.cat.x=30;y.pal.x=820;y.pal.y=400;
   y.Start(Game.Meet,900);
-  var seen=new HashSet<Game>();
-  bool bounce=false,tumble=false;
-  for(int i=0;i<1200;i++){
-   y.Step(1.0/30,900,540,152);
-   seen.Add(y.game);
-   bounce|=y.pal.vy>0;
-   tumble|=y.pal.roll>0;
-   foreach(var k in new[]{y.cat,y.pal})Require(k.x>=0&&k.x<=900&&k.y>=0&&k.y<=540,"play bounds");
-  }
-  Require(bounce&&tumble&&seen.Contains(Game.Spar)&&seen.Contains(Game.Truce)&&seen.Contains(Game.Leap),"spar and recover");
+  for(int i=0;i<300&&y.game==Game.Meet;i++)y.Step(1.0/30,900,540,152);
+  Require(y.game==Game.Spar,"meet from opposite edges");
   y.Start(Game.Chase,900);
-  for(int i=0;i<180&&y.game==Game.Chase;i++)y.Step(1.0/30,900,540,152);
-  Require(y.game==Game.Nap&&y.cat.roll>0,"catch yarn");
+  for(int i=0;i<300&&y.game==Game.Chase;i++)y.Step(1.0/30,900,540,152);
+  Require(y.game==Game.Catch&&y.cat.y==0,"pin yarn without tumbling");
   y.cat.Tap();Require(y.cat.pat>0,"pat");y.cat.Tap();Require(y.cat.huff>0&&y.cat.pat==0,"double-tap");
-  y.cat.roll=0;
   Draw(new Player{pet=y.cat,t=.5},228,180,"huff");
-  for(int i=0;i<60;i++)y.Step(1.0/30,900,540,152);
+  for(int i=0;i<85;i++)y.Step(1.0/30,900,540,152);
   Require(y.cat.huff==0&&y.cat.y==0,"calm down");
-  for(int i=0;i<5;i++)Draw(new Player{pet=y.cat,coat=i,game=Game.Spar,t=.16},152,120,"spar"+i);
+  for(int i=0;i<5;i++)Draw(new Player{pet=y.cat,coat=i,game=Game.Spar,t=1.1},152,120,"spar"+i);
   var c=new Cat(true);
   c.MakeMini(true);c.a.roam=true;c.playing=true;c.mini.Top=c.Bounds().Top;c.Drop(c.mini,false);
   Require(c.yard.cat.y==c.Floor&&c.yard.game==Game.Nap,"drop");
@@ -105,6 +143,8 @@ public partial class Cat {
   c.friendWindow.Top=c.Bounds().Top;c.Drop(c.friendWindow,true);
   Require(c.yard.pal.y==c.Floor,"drop Pip");
   c.BeginPlay(Game.Chase);c.Advance();Require(c.toy.IsVisible,"show yarn");
+  c.BeginPlay(Game.Stalk);c.Advance();
+  Require(c.toy.IsVisible&&c.toyArt.Source!=c.yarn,"butterfly replaces yarn");
   c.hasLetter=true;c.Advance();
   Require(!c.playing&&!c.toy.IsVisible&&!c.friendWindow.IsVisible,"pause on unread note");
   c.hasLetter=false;c.e.Begin("focus",25);
@@ -288,7 +328,7 @@ public partial class Cat {
     cat.mini.Content=null;
     for(int k=0;k<5;k++)for(int p=0;p<9;p++)for(int f=0;f<12;f++)Require(Frame(k,p,f).PixelWidth==76,"sprite");
     cat.mini.Close();
-    File.AppendAllText("qa/result.txt","\nRendered all six pages. Built native pet window, checked tray icon and 540 frames. Playground passed for two cats, gravity, taps, chase and sparring. Checked stride, turning, hover and edge spacing at 3 sizes and 4 frame rates.");
+    File.AppendAllText("qa/result.txt","\nRendered all six pages. Built native pet window, checked tray icon and 540 frames. Playground passed for two cats, gravity, taps, chase and sparring. Checked solo and duo timing, butterfly, catches, stride, turning, hover and edge spacing at 3 sizes and 4 frame rates.");
     return 0;
    }catch(Exception ex){File.WriteAllText("qa/result.txt","Failure: "+ex.ToString());return 1;}
  }

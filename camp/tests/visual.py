@@ -30,6 +30,11 @@ with sync_playwright() as pl:
   p.goto(url);p.get_by_text('Continue with current settings',exact=True).click();p.get_by_role('heading',name='Quests',exact=True).wait_for();p.locator('#gate').wait_for(state='detached')
   p.evaluate('document.fonts.ready')
   assert p.evaluate("document.fonts.check('20px Campfire')")
+  pet=p.locator('.scene .cat')
+  assert pet.locator('.sprite').evaluate("el=>getComputedStyle(el).animationDuration.split(',')[0]")=='2.52s'
+  p.emulate_media(reduced_motion='reduce')
+  assert pet.evaluate("el=>el.getAnimations({subtree:true}).length")==0
+  p.emulate_media(reduced_motion='no-preference')
   shot('Sunset')
   p.get_by_text('Open schedule',exact=True).click()
   p.get_by_label('Plan date').wait_for()
@@ -49,6 +54,8 @@ with sync_playwright() as pl:
   button('Close')
   p.reload()
   p.locator('html[data-accent=sky][data-motion=false] .scene.spring').wait_for()
+  assert pet.locator('.visitor').evaluate("el=>getComputedStyle(el).opacity")=='0'
+  assert pet.evaluate("el=>el.getAnimations({subtree:true}).length")==0
   button('Pat Miso')
   shot('Day')
   button('Customize camp')
@@ -57,7 +64,11 @@ with sync_playwright() as pl:
   shot('Night')
   go('Miso')
   button('Ginger')
+  button('Butterfly')
+  assert p.locator('.den .visitor').evaluate("el=>getComputedStyle(el).opacity")=='1'
+  assert p.locator('.den .cat').evaluate("el=>el.getAnimations({subtree:true}).length")==0
   button('Read')
+  assert p.locator('.den .visitor').count()==0
   shot('Pet')
   go('Focus')
   shot('Schedule')

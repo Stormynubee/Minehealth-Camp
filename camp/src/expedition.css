@@ -101,9 +101,9 @@ main{animation:turnPage .28s ease-out}
 @keyframes flyIn{from{opacity:0;transform:translateY(55px) scale(.73) rotate(-4deg)}}
 .forestToast strong{color:#d7ffc7;font:17px var(--pixel)}.forestToast small{font-weight:500;color:#e1e9ff;margin-top:5px}
 .forestToast .flat{margin-left:auto;align-self:flex-start}.forestToast .textbtn{display:flex;align-items:center;gap:6px;margin:4px 0 0;padding:0}
-.miniMiso{width:85px;flex:none;position:relative;animation:hop 1.3s ease-in-out infinite}
-.miniMiso .sprite{background-position-y:50%;animation:stepcat 1.65s steps(11) infinite}
-.miniMiso .item{position:absolute;left:36%;top:1px;animation:jump 1.5s ease-out infinite}
+.miniMiso{width:85px;flex:none;position:relative;animation:hop 2.6s ease-in-out infinite}
+.miniMiso .sprite{background-position-y:50%;animation:stepcat 2.52s steps(12) infinite}
+.miniMiso .item{position:absolute;left:36%;top:1px;animation:jump 2.6s ease-out infinite}
 @keyframes hop{55%{translate:0 -5px;scale:.98 1.03}80%{translate:0 1px;scale:1.03 .98}}
 
 @media(min-width:1450px){

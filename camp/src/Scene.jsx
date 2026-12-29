@@ -14,19 +14,29 @@ export function world(){
  let t=time()
  return t>='06:00'&&t<'17:00'?'spring':t>='17:00'&&t<'21:00'?'panorama':'lodge'
 }
-export function Pet({pose=0,coat=get('config/coat',0),name='Pat Miso'}){
+export function Pet({pose=0,visitor=false,coat=get('config/coat',0),name='Pat Miso'}){
  const [pet,set]=useState(''),ref=useRef(),last=useRef(-Infinity)
  function pat(){
   const now=performance.now(),grumpy=now-last.current<600
   last.current=now
   set(grumpy?'grumpy':'patted')
   clearTimeout(ref.current)
-  ref.current=setTimeout(()=>set(''),grumpy?1800:2400)
+  ref.current=setTimeout(()=>set(''),grumpy?2350:3000)
  }
  useEffect(()=>()=>clearTimeout(ref.current),[])
  if(!locationOf(device).here)return <Away/>
- return <button className={'cat '+pet} aria-label={name} title="Pat once for hearts · tap twice for a grumpy face" onClick={pat}>
+ const watching=visitor&&!pet&&pose===0
+ return <button className={'cat '+(watching?'watching':pet)} aria-label={name} title="Pat once for hearts · tap twice for a grumpy face" onClick={pat}>
  <span className="sprite" style={{backgroundImage:'url(cat'+coat+'.png)',backgroundPositionY:((pet==='grumpy'?0:pet?4:pose)*12.5)+'%'}}/>
+ {watching&&<svg className="visitor" aria-hidden="true" viewBox="0 0 18 16" shapeRendering="crispEdges">
+ <g className="wings" stroke="#352338" strokeWidth="1.5">
+ <path fill="#52dfd0" d="M9 7 5 3H1v5l4 3h8l4-3V3h-4Z"/>
+ <path fill="#388bbd" d="M9 10 4 9v5h3l2-2 2 2h3V9Z"/>
+ <path stroke="#fff7be" d="M3 5h2m8 0h2"/>
+ </g>
+ <path stroke="#352338" strokeWidth="2" d="M9 12V6l-3-4m3 4 3-4"/>
+ <path stroke="#ffc342" d="M9 7v4M5 1h2m4 0h2"/>
+ </svg>}
  {pet==='grumpy'&&<svg className="temper" aria-hidden="true" viewBox="0 0 76 60" shapeRendering="crispEdges">
  <path stroke="#412138" strokeWidth="2.5" d="M21 19l8 3m12 0 8-3"/>
  <path stroke="#fff1c8" strokeWidth="4" fill="none" d="M55 3q0 5-5 5m10-5q0 5 5 5m-10 7q0-5-5-5m10 5q0-5 5-5"/>
@@ -35,7 +45,7 @@ export function Pet({pose=0,coat=get('config/coat',0),name='Pat Miso'}){
  {pet==='patted'&&<i className="heartPop"><Item name="heart" size={25}/></i>}</button>
 }
 export function Motes(){
- return <div className="motes" aria-hidden="true">{Array.from({length:26},(_,i)=><i key={i} style={{left:((13+37*i)%100)+'%',bottom:((11+i*47)%91)+'%',animationDelay:-i*0.79+'s',animationDuration:(5+i%6)+'s'}}/>)}</div>
+ return <div className="motes" aria-hidden="true">{Array.from({length:26},(_,i)=><i key={i} style={{left:((13+37*i)%100)+'%',bottom:((11+i*47)%91)+'%',animationDelay:-i*0.79+'s',animationDuration:(8+i%7)+'s'}}/>)}</div>
 }
 export function Look(){
  const dlg=useRef(),t=theme()
@@ -51,5 +61,5 @@ export function Look(){
 }
 export default function Scene({children}){
  let w=world()
- return <section className={'scene '+w}><img className="scenic" alt="" src={w+'.png'}/><div className="mist"/><Motes/><SkyXP/><LinkState/><div className="herotext">{children}</div><Pet pose={w==='lodge'?1:0}/><Look/><a className="denLink" href="#Miso" aria-label="Miso’s den">Miso’s den <span>→</span></a></section>
+ return <section className={'scene '+w}><img className="scenic" alt="" src={w+'.png'}/><div className="mist"/><Motes/><SkyXP/><LinkState/><div className="herotext">{children}</div><Pet visitor pose={w==='lodge'?1:0}/><Look/><a className="denLink" href="#Miso" aria-label="Miso’s den">Miso’s den <span>→</span></a></section>
 }

@@ -87,7 +87,7 @@ public partial class Cat {
   var sizes=Row(Enumerable.Range(0,3).Select(j=>(UIElement)Btn(new[]{"Tiny","Regular","Big cat"}[j],()=>{a.size=j;ResizeCat();Update();},a.size==j?Mint:Light)).ToArray());
   var walking=Check("Walk the screen edge",a.roam,on=>{a.roam=on;Save();CheckPlay();});
   var p=Padded(Pair(name,save),Gap(13),T("Choose a coat",15,Ink,true),Gap(7),skins,Gap(10),sizes,Gap(13),
-    Row(Btn("Head pats",()=>Play(4),Blush),Btn("Yarn ball",()=>Play(5),Gold),Btn("Nap",()=>{Play(3);actionTo=Engine.Now()+9000;},Mint)),
+    Row(Btn("Head pats",()=>Play(4),Blush),Btn("Yarn ball",()=>Play(5),Gold),Btn("Nap",()=>{Play(3);actionTo=Engine.Now()+12000;},Mint)),
     Gap(10),T("Desktop playground",15,Ink,true),Gap(6),
     Row(Btn("Chase yarn",()=>StartGame(Game.Chase,a.buddy),Gold),Btn("Play fight",()=>StartGame(Game.Meet,true),Blush)),
     walking,

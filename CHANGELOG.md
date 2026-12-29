@@ -1,5 +1,12 @@
 # Camp release history
 
+## Boss Trail 3.7.18 | A quieter playground
+
+- Miso and Pip slow their walk from 83 to 59 screen units per second. They pause before changing direction, settle into a 12-second nap and stretch as they wake.
+- Right-click a roaming cat and choose **Watch butterfly**. The cats share a single butterfly, crouch and leap a beat apart. A yarn catch ends with a paw on the ball. After two rounds of paw taps the cats lean in and make up. Neither cat spins.
+- Web build 10 brings slower sprite cycles, calmer pats and emotes, and a butterfly that Miso follows in Camp and in **Miso’s den** on Windows and Android. Existing motion preferences still apply.
+- The Windows self-test checks 150 seconds of solo and paired play at three sizes and four frame rates. Browser tests cover motion preferences and the new den control.
+
 ## Boss Trail 3.7.17 | Automatic installation
 
 - Web build 9 refreshes after 30 idle seconds on Windows and Android. It waits for edits, focus sessions and open questions, then finishes pending local writes.

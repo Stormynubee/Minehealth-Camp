@@ -79,6 +79,7 @@ public partial class Cat {
   Action<string,Action> item=(s,f)=>{var m=new MenuItem{Header=s};m.Click+=delegate{f();};menu.Items.Add(m);};
   item("Study room",()=>Open(0));item("Focus forest",()=>Open(5));item("Send an emote",OpenEmotes);item("Morse notes",()=>Open(7));item("Preview forest nudge",()=>Petal("demo"));item("Chat with "+a.name,()=>Open(1));item("Pet & phone",()=>Open(2));
   menu.Items.Add(new Separator());
+  item("Watch butterfly",()=>StartGame(Game.Stalk,a.buddy));
   item("Throw yarn",()=>StartGame(Game.Chase,a.buddy));
   item(a.buddy?"Send Pip home":"Spawn a friend · Pip",()=>{
    if(a.buddy){a.buddy=false;Save();if(playing)BeginPlay(Game.Stroll);}
@@ -188,7 +189,7 @@ public partial class Cat {
    if(exiting||forestTest||busy||menuOpen||clicked||mini.IsMouseOver||draft!=""||noteDraft!=""
       ||(visible&&(page!=0||panel.IsMouseOver||!panel.IsEnabled||Keyboard.FocusedElement is TextBox))
       ||(bubble!=null&&bubble.IsVisible)||Current().end>e.time||e.partnerUntil>e.time
-      ||(playing&&(yard.game==Game.Chase||yard.game==Game.Spar||yard.cat.huff+yard.pal.huff+yard.cat.pat+yard.pal.pat>0))){
+      ||(playing&&(yard.game==Game.Chase||yard.game==Game.Catch||yard.Watching||yard.game==Game.Spar||yard.cat.huff+yard.pal.huff+yard.cat.pat+yard.pal.pat>0))){
     idleBeats=0;return;
    }
    int version=NativeUpdate.Pending;
@@ -222,7 +223,7 @@ public partial class Cat {
    first=!a.onboarded;
    if(first){a.onboarded=true;}
    Save();MakeMini();MakeTray();CampCheck();ReadForest();Refresh();
-   anim=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(160)};
+   anim=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(210)};
    anim.Tick+=delegate{frame=(frame+1)%12;Animate();};anim.Start();
    tick=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};tick.Tick+=delegate{Beat();};tick.Start();
    if(!signin){Open(0);if(first)Tell(Startup.Enabled?"Click the name tag to tuck the room away.":"Sign-in launch is optional in Settings.");}

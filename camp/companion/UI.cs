@@ -97,7 +97,7 @@ public partial class Cat {
   grid.MouseLeftButtonUp+=delegate{Play(4);};grid.ToolTip="Scratch behind the ears";
   return grid;
  }
- void Play(int how){action=how;actionTo=Engine.Now()+(how==5?4800:2600);Animate();}
+ void Play(int how){action=how;actionTo=Engine.Now()+(how==5?6500:3400);Animate();}
  int Pose(){
   if(Engine.Now()<actionTo)return action;
   if(busy)return 6;

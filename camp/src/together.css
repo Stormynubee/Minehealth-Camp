@@ -34,7 +34,7 @@
 .duoIntro p{max-width:460px;font-size:17px;color:#fff5ed;margin-bottom:0;text-shadow:0 2px 3px #030417}
 .duoPets{position:absolute;right:10%;bottom:6%;width:min(32%,400px);display:flex;filter:drop-shadow(2px 6px 1px #160f2d77)}
 .paired .duoPets{width:min(27%,315px)}
-.duoPets i{animation:stepcat 1.75s steps(11) infinite}
+.duoPets i{animation:stepcat 2.52s steps(12) infinite}
 .duoPets i+i{animation-delay:-.6s;transform:scaleX(-1);margin-left:-9%}
 .pairCols{margin-top:25px}.duoGuide>div{display:flex;align-items:center;gap:16px;color:var(--ink-muted);margin:15px 0}
 .duoGuide b{display:block;color:#fff5df;font-size:16px}.duoGuide .item{flex-shrink:0}

@@ -9,17 +9,23 @@ using System.Diagnostics;
 namespace Miso {
 public partial class Cat {
  // Coordinates in work-area DIPs. The stride is measured in sprite pixels.
+ // Durations are in seconds. Smoothly enter a pose, hold it, then ease out.
+ static double Ease(double u){u=Fit(u,0,1);return u*u*(3-2*u);}
+ static double PoseWeight(double t,double start,double peak,double release,double end){
+  return Ease((t-start)/(peak-start))*(1-Ease((t-release)/(end-release)));
+ }
  sealed class Kitten {
-  public double x,y,vx,vy,step,pat,huff,land,roll,age,pace,rest;
+  public double x,y,vx,vy,step,pat,huff,land,age,pace,rest;
   public double facing=1;
   public int face=1;
-  public const double Stride=26;
+  public const double Stride=26,Landing=.38;
+  public bool Reacting {get{return pat+huff>0;}}
   public void Tap(){
-   if(pat>1.15||huff>0){huff=1.65;pat=0;vy=305;}
-   else{pat=1.8;vy=215;}
+   if(pat>2.35||huff>0){huff=2.35;pat=0;vy=198;}
+   else{pat=3;vy=145;}
   }
   public void Relax(bool nap,double dt){
-   rest=Fit(rest+dt*(nap&&pat+huff==0&&y==0?1.7:-3.2),0,1);
+   rest=Fit(rest+dt*(nap&&!Reacting&&y==0?.92:-1.5),0,1);
   }
   public void Look(int side){
    if(side!=0)face=side;
@@ -27,115 +33,142 @@ public partial class Cat {
   public void Move(double dt,double target,double speed,double width,double height,double unit){
    age+=dt;
    pat=Math.Max(0,pat-dt);huff=Math.Max(0,huff-dt);land=Math.Max(0,land-dt);
-   roll=Math.Max(0,roll-dt);
    double dx=Fit(target,0,width)-x;
-   // Start softly, brake before the target and pass through zero on reversals.
-   double accel=speed>100?1700:460;
+   double accel=speed>90?490:210;
+   // Plant the feet and turn through the front view before striding away.
+   if(speed>0&&Math.Abs(dx)>1)Look(Math.Sign(dx));
+   facing+=Fit(face-facing,-dt*4,dt*4);
    double want=Math.Sign(dx)*Math.Min(speed,Math.Sqrt(2*accel*Math.Abs(dx)));
-   if(pat+huff+roll>0||speed==0)vx=0;
+   if(facing*face<.6)want=0;
+   if(Reacting||speed==0)vx=0;
    else vx+=Fit(want-vx,-accel*dt,accel*dt);
    double old=x;
    if(Math.Abs(dx)<=Math.Abs(vx*dt)&&vx*dx>=0){x+=dx;vx=0;}
    else x=Fit(x+vx*dt,0,width);
-   if(Math.Abs(vx)>5)Look(Math.Sign(vx));
-   // Turn through a forward-looking pose before swapping the silhouette.
-   facing+=Fit(face-facing,-dt*8,dt*8);
    double pixels=Math.Abs(x-old)/unit;
-   // Lengthen the stride for a sprint instead of rapidly cycling tiny steps.
-   if(y==0&&vy<=0)step=(step+pixels/(Stride+18*Fit((Math.Abs(vx)-100)/150,0,1)))%1;
-   pace+=Fit(Math.Min(1,Math.Abs(vx)/65)-pace,-dt*6,dt*8);
+   if(y==0&&vy<=0)step=(step+pixels/(Stride+12*Fit((Math.Abs(vx)-65)/85,0,1)))%1;
+   pace+=Fit(Math.Min(1,Math.Abs(vx)/54)-pace,-dt*4,dt*5);
    if(y>0||vy>0){
-    vy-=1280*dt;y+=vy*dt;
+    y+=vy*dt-405*dt*dt;vy-=810*dt;
     if(y>=height){y=height;vy=Math.Min(0,vy);}
-    if(y<=0){
-     y=0;land=.23;
-     vy=vy< -350?-vy*.26:0;
-    }
+    if(y<=0){y=vy=0;land=Landing;}
    }
   }
  }
- enum Game{Stroll,Stalk,Leap,Nap,Meet,Spar,Truce,Chase}
+ enum Game{Stroll,Stalk,Leap,Nap,Meet,Spar,Truce,Chase,Catch}
  sealed class Yard {
   public readonly Kitten cat=new Kitten();
   public Kitten pal=new Kitten{step=.32,age=1.4};
   public bool friend;
   public Game game;
   public double elapsed,goal,ball,ballHeight,velocity,rise,spin;
+  public const double Watch=2.65,Sleep=12,Wake=9.2;
+  public const double WalkSpeed=59;
   int turn,heading;
+  double origin;
   public int side=1;
+  public bool Watching {get{return game==Game.Stalk||game==Game.Leap;}}
+  public bool Quiet {get{return game==Game.Nap&&elapsed>2.5&&elapsed<Wake-.5
+     &&cat.y+pal.y==0&&!cat.Reacting&&!pal.Reacting;}}
   public void Start(Game next,double width){
    game=next;elapsed=0;
-   if(next==Game.Stroll||next==Game.Meet||next==Game.Chase)side=pal.x<cat.x?-1:1;
-   if(heading==0)heading=cat.x>width*.5?-1:1;
-   double left=friend?Math.Min(cat.x,pal.x):cat.x;
-   double right=friend?Math.Max(cat.x,pal.x):cat.x;
-   if(left<120||right>width-120)heading=left<width-right?1:-1;
-   goal=Fit(cat.x+heading*(next==Game.Stroll?320+turn%3*45:210),0,width);
+   if(next==Game.Stroll||next==Game.Meet||next==Game.Chase||next==Game.Stalk){
+    side=pal.x<cat.x?-1:1;
+    if(heading==0)heading=cat.x>width*.5?-1:1;
+    double left=friend?Math.Min(cat.x,pal.x):cat.x;
+    double right=friend?Math.Max(cat.x,pal.x):cat.x;
+    if(left<150||right>width-150)heading=left<width-right?1:-1;
+    goal=Fit(cat.x+heading*(next==Game.Stroll?320+turn%3*45:106),0,width);
+    origin=heading>0?right:left;
+   }
    if(next==Game.Chase){
-    ball=cat.x;spin=0;ballHeight=24;rise=440;velocity=cat.x>width*.5?-490:490;
+    ball=cat.x;spin=0;ballHeight=24;rise=295;velocity=cat.x>width*.5?-256:256;
    }
   }
+  // One butterfly for both cats. Its path stays in desktop coordinates
+  // while the cats leave the ground, and its wings keep time across takeoff.
+  public double Flight {get{return game==Game.Leap?Watch+elapsed:elapsed;}}
+  public double FlyX(double size){
+   double t=Flight;
+   return origin+size/2+heading*(size*(.44+.28*(1-Ease(t/1.6)))+9*Math.Sin(t*2.2)+143*Ease((t-2.25)/1.55));
+  }
+  public double FlyY(double size){
+   double t=Flight;
+   return 26+size*.78+36*(1-Ease(t/1.6))+9*Math.Sin(t*3)+86*Ease((t-2.3)/.75)+55*Ease((t-3.6)/1.3);
+  }
   public void Step(double dt,double width,double height,double size,bool watch=false){
-   if(watch&&game==Game.Stroll){
-    // Let the pointer catch up. Idle movement continues during the pause.
-    cat.Move(dt,cat.x,0,width,height,size/76);
-    if(friend)pal.Move(dt,pal.x,0,width,height,size/76);
+   if((watch&&game==Game.Stroll)||cat.Reacting||(friend&&pal.Reacting)){
+    // Hold the scene during a pat, but keep breathing and falling.
+    cat.Relax(game==Game.Nap&&elapsed<Wake,dt);cat.Move(dt,cat.x,0,width,height,size/76);
+    if(friend){pal.Relax(game==Game.Nap&&elapsed<Wake,dt);pal.Move(dt,pal.x,0,width,height,size/76);}
     return;
    }
    elapsed+=dt;
    double gap=friend?Math.Min(size*.96,width):0;
-   // Reserve space on Pip's side, even when the pair reach a screen edge.
    double x=cat.x,b=pal.x,speed=0;
-   double end=Fit(goal,side<0?gap:0,side>0?width-gap:width);
+   double min=side<0?gap:0,max=side>0?width-gap:width;
+   double end=Fit(goal,min,max);
    switch(game){
     case Game.Stroll:
-     x=end;speed=83;b=x+side*gap;
-     if((Math.Abs(x-cat.x)<1&&(!friend||Math.Abs(b-pal.x)<1))||elapsed>6)Start(Game.Stalk,width);
+     x=end;speed=WalkSpeed;b=x+side*gap;
+     if((Math.Abs(x-cat.x)<1&&(!friend||Math.Abs(b-pal.x)<1))||elapsed>10)
+      Start(turn%2==0?Game.Stalk:Game.Nap,width);
      break;
     case Game.Stalk:
      cat.Look(heading);pal.Look(heading);
-     if(elapsed>.95){Start(Game.Leap,width);cat.vy=455;if(friend)pal.vy=370;}
+     if(elapsed>=Watch){Start(Game.Leap,width);cat.vy=352;}
      break;
     case Game.Leap:
-     x=end;b=x+side*gap;speed=250;
-     if(elapsed>.82)Start(Game.Nap,width);
+     if(friend&&elapsed>=.22&&elapsed-dt<.22)pal.vy=311;
+     x=end;b=x+side*gap;speed=127;
+     if(elapsed>2.4)Start(Game.Nap,width);
      break;
     case Game.Nap:
-     if(elapsed>6){
+     if(elapsed>Sleep){
       turn++;
-      Start(friend&&turn%2==1?Game.Meet:turn%3==0?Game.Chase:Game.Stroll,width);
+      Start(turn%4==3?Game.Chase:friend&&turn%4==1?Game.Meet:Game.Stroll,width);
      }
      break;
     case Game.Meet:
-     double dist=Math.Min(width,size*.69);
+     double dist=Math.Min(width,size*.73);
      double center=Fit((cat.x+pal.x)/2,dist/2,width-dist/2);
-     x=center-side*dist/2;b=center+side*dist/2;speed=248;
+     x=center-side*dist/2;b=center+side*dist/2;speed=108;
      if(Math.Abs(cat.x-x)+Math.Abs(pal.x-b)<2&&cat.y+pal.y<1)Start(Game.Spar,width);
      break;
     case Game.Spar:
      cat.Look(side);pal.Look(-side);
-     if(elapsed>=2.1){pal.roll=.68;pal.vy=275;Start(Game.Truce,width);}
+     if(elapsed>=5.5)Start(Game.Truce,width);
      break;
     case Game.Truce:
-     if(elapsed>3.4)Start(Game.Stroll,width);
+     if(elapsed>4.6)Start(Game.Stroll,width);
      break;
     case Game.Chase:
-     // Keep the yarn within Miso's reach without sending Pip through Miso.
-     double limit=side>0?width-gap:width,min=side<0?gap:0;
-     spin=(spin+velocity*dt*3.4)%360;
-     ball+=velocity*dt;rise-=1160*dt;ballHeight+=rise*dt;
-     if(ball<min||ball>limit){velocity=(ball<min?1:-1)*Math.Abs(velocity)*.74;ball=Fit(ball,min,limit);}
-     if(ballHeight<=0){ballHeight=0;rise=rise< -90?-rise*.56:0;velocity*=Math.Pow(.82,dt*30);}
+     // Let the yarn lose speed with each bounce. Only the ball rotates.
+     spin=(spin+velocity*dt*1.85)%360;
+     ball+=velocity*dt;rise-=760*dt;ballHeight+=rise*dt;
+     if(ball<min||ball>max){velocity=(ball<min?1:-1)*Math.Abs(velocity)*.65;ball=Fit(ball,min,max);}
+     if(ballHeight<=0){ballHeight=0;rise=rise< -75?-rise*.52:0;velocity*=Math.Pow(.88,dt*30);}
      ballHeight=Math.Min(height,ballHeight);
-     x=ball;b=ball+side*gap;speed=290;
-     if(elapsed>.32&&Math.Abs(cat.x-ball)<75&&cat.y==0&&ballHeight>30)cat.vy=340;
-     if((elapsed>.55&&Math.Abs(cat.x-ball)<14&&ballHeight<25)||elapsed>5){
-      cat.roll=.68;cat.vy=230;Start(Game.Nap,width);
+     if(elapsed>.48){x=ball;b=ball+side*gap;speed=148;}
+     if((elapsed>1.2&&Math.Abs(cat.x-ball)<size*.25&&ballHeight<2&&Math.Abs(velocity)<25)||elapsed>10){
+      Start(Game.Catch,width);
      }
      break;
+    case Game.Catch:
+     ball+=(cat.x+cat.face*size*.28-ball)*Math.Min(1,dt*7);
+     ballHeight=Math.Max(0,ballHeight-dt*100);
+     if(elapsed>2.25)Start(Game.Nap,width);
+     break;
    }
-   bool resting=game==Game.Nap&&elapsed>.68&&elapsed<5.6;
-   cat.Relax(resting,dt);pal.Relax(resting,dt);
+   bool resting=game==Game.Nap&&elapsed>.85&&elapsed<Wake;
+   cat.Relax(resting,dt);pal.Relax(resting&&elapsed>1.3,dt);
+   // A trailing cat waits for the other to finish turning after a truce
+   // or a rebound. Never squeeze them together while the leader pivots.
+   if(friend&&speed>0&&game!=Game.Meet){
+    double room=Math.Min(gap*.86,Math.Abs(pal.x-cat.x));
+    if(side>0){x=Math.Min(x,pal.x-room);b=Math.Max(b,cat.x+room);}
+    else{x=Math.Max(x,pal.x+room);b=Math.Min(b,cat.x-room);}
+   }
    cat.Move(dt,x,speed,width,height,size/76);
    if(friend)pal.Move(dt,b,speed,width,height,size/76);
   }
@@ -144,6 +177,9 @@ public partial class Cat {
  Yard yard=new Yard();
  Window friendWindow,toy;
  Player lead,friendArt;
+ Image toyArt;
+ ImageSource yarn;
+ ImageSource[] wings;
  readonly RotateTransform yarnSpin=new RotateTransform();
  DispatcherTimer playClock;
  Stopwatch playback=new Stopwatch();
@@ -188,7 +224,7 @@ public partial class Cat {
   if(a.buddy&&!yard.friend){
    yard.pal.x=Fit(yard.cat.x+(yard.cat.x>Range/2?-230:230),0,Range);
    yard.pal.facing=yard.pal.face=yard.cat.face;
-   yard.pal.y=Math.Min(320,Floor);
+   yard.pal.y=Math.Min(110,Floor);
   }
   yard.friend=a.buddy;
   if(!a.buddy)yard.pal=new Kitten{step=.32,age=1.4};
@@ -214,7 +250,7 @@ public partial class Cat {
   double dt=Math.Min(playClock.Interval.TotalMilliseconds>80?.12:.055,playback.Elapsed.TotalSeconds);playback.Restart();
   if(menuOpen||clicked)return;
   // Resting cats only need the sprite cadence. Wake immediately on a tap.
-  playClock.Interval=TimeSpan.FromMilliseconds(yard.game==Game.Nap&&yard.elapsed>1.3&&yard.elapsed<5.5&&yard.cat.y+yard.pal.y==0&&yard.cat.pat+yard.pal.pat+yard.cat.huff+yard.pal.huff==0?110:22);
+  playClock.Interval=TimeSpan.FromMilliseconds(yard.Quiet?110:22);
   // Give the pointer a moment to catch a moving cat, without freezing a new
   // game or leaving a hidden friend waiting for the mouse to move.
   bool hover=mini.IsMouseOver||(friendWindow!=null&&friendWindow.IsMouseOver);
@@ -236,16 +272,31 @@ public partial class Cat {
    PaintPet(friendArt,yard.pal,friendWindow,(a.coat+2)%5);
    if(!friendWindow.IsVisible)friendWindow.Show();
   }else if(friendWindow!=null&&friendWindow.IsVisible)friendWindow.Hide();
-  if(yard.game==Game.Chase){
+  if(yard.Watching||yard.game==Game.Chase||yard.game==Game.Catch){
    if(toy==null){
-    toy=Glass(34,34,a.onTop);toy.Title="Miso • Yarn";toy.ShowActivated=false;if(forestTest)toy.Opacity=0;toy.Cursor=Cursors.Hand;
-    var ball=Pic(Player.Yarn(),30,30);
-    ball.RenderTransformOrigin=new Point(.5,.5);ball.RenderTransform=yarnSpin;
-    toy.Content=ball;
-    toy.MouseLeftButtonUp+=delegate{BeginPlay(Game.Chase);};
+    toy=Glass(34,34,a.onTop);toy.ShowActivated=false;toy.Cursor=Cursors.Hand;
+    yarn=Player.Yarn();wings=Player.Wings();
+    toyArt=Pic(yarn,30,30);
+    toyArt.RenderTransformOrigin=new Point(.5,.5);toyArt.RenderTransform=yarnSpin;
+    toy.Content=toyArt;
+    toy.MouseLeftButtonUp+=delegate{BeginPlay(yard.Watching?Game.Stalk:Game.Chase);};
    }
-   toy.Topmost=a.onTop;yarnSpin.Angle=yard.spin;
-   Place(toy,Bounds().Left+yard.ball+mini.Width/2-17,Bounds().Bottom-58-yard.ballHeight);
+   toy.Topmost=a.onTop;
+   double x,y,opacity;
+   if(yard.Watching){
+    toy.Title="Miso • Butterfly";
+    double t=yard.Flight;
+    toyArt.Source=wings[(int)Math.Round(1.5+1.5*Math.Cos(t*11))];
+    yarnSpin.Angle=0;
+    x=yard.FlyX(mini.Width);y=yard.FlyY(mini.Width);
+    opacity=PoseWeight(t,0,.55,Yard.Watch+1.4,Yard.Watch+2.4);
+   }else{
+    toy.Title="Miso • Yarn";toyArt.Source=yarn;yarnSpin.Angle=yard.spin;
+    x=yard.ball+mini.Width/2;y=41+yard.ballHeight;
+    opacity=yard.game==Game.Catch?1-Ease((yard.elapsed-1.75)/.5):1;
+   }
+   toy.Opacity=forestTest?0:opacity;
+   Place(toy,Bounds().Left+x-17,Bounds().Bottom-y-17);
    if(!toy.IsVisible)toy.Show();
   }else if(toy!=null&&toy.IsVisible)toy.Hide();
  }
