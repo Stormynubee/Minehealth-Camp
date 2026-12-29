@@ -41,6 +41,8 @@ public class State: Pocket {
  public string extra="", context="",grant="",grantedScope="";
  public bool onboarded=false,useV4=false,sendPlan=false;
  public long snooze=0;
+ public bool night=true;
+ public string shortcut="";
  public long meowAt=0;
  public string meowSeen="";
  public double left=-1,top=-1;

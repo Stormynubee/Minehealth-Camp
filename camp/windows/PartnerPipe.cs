@@ -12,8 +12,8 @@ namespace CampForest {
 // lives only in the current logon session and never uses the forest files.
 public static class PartnerPipe {
  static readonly SecurityIdentifier User=WindowsIdentity.GetCurrent().User;
- public static readonly string Name=@"Local\Minehealth.Miso.Mail.1."+User.Value;
- const int Split=8192,Limit=1100000;
+ public static readonly string Name=@"Local\Minehealth.Miso.Mail.2."+User.Value;
+ const int Split=256*1024,Limit=1100000;
  static void Write(MemoryMappedViewAccessor view,int start,int limit,string value){
   var data=ProtectedData.Protect(Encoding.UTF8.GetBytes(value),null,DataProtectionScope.CurrentUser);
   if(data.Length>limit||data.Length<1)throw new InvalidDataException();
@@ -38,7 +38,7 @@ public static class PartnerPipe {
     do{
      ask.WaitOne();
      try{
-      string input=Take(view,0,4096);
+      string input=Take(view,0,Split-4);
       if(input.Length<=32)throw new InvalidDataException();
       var result=await handle(input.Substring(32)).ConfigureAwait(false);
       Write(view,Split,Limit,input.Substring(0,32)+result);
@@ -60,7 +60,7 @@ public static class PartnerPipe {
    if(!User.Equals(area.GetAccessControl().GetOwner(typeof(SecurityIdentifier))))throw new UnauthorizedAccessException();
    string ticket=Guid.NewGuid().ToString("N");
    ready.Reset();
-   Write(view,0,4096,ticket+request);
+   Write(view,0,Split-4,ticket+request);
    ask.Set();
    var clock=System.Diagnostics.Stopwatch.StartNew();
    while(clock.ElapsedMilliseconds<5000&&ready.WaitOne(Math.Max(1,5000-(int)clock.ElapsedMilliseconds))){

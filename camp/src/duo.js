@@ -3,14 +3,17 @@ import {seal,openBox,send,onNative,win,phone} from './bridge'
 import {uid} from './store'
 import {encode,decode} from './morse'
 import {emoteFor,validCoat} from './emoteCatalog'
+import {isChat,isNote,validImage,sealChat,readChat,appendChat,validThread,thread,migrateChat} from './roomChat'
 import cloud from './roomConfig'
 
 // A separate local store and separate endpoint. Never read the personal snapshot.
 const key='camp.together.1'
 const meowKey='camp.meow.1'
-export function meowAt(){return Number(localStorage.getItem(meowKey))||0}
+export function meowAt(){
+ const note=state.data.messages.filter(m=>m.by===state.side&&m.emote==='meow').at(-1)
+ return Math.max(Number(localStorage.getItem(meowKey))||0,note?.time||0,state.data.chimes?.[state.side]?.time||0)
+}
 export function meowLeft(){return Math.max(0,meowAt()+600000-Date.now())}
-const validImage=s=>typeof s==='string'&&s.length<=200000&&(s===''||/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s))
 const empty=()=>({messages:[],tasks:[],focus:null})
 const blank=()=>({rev:-1,data:empty(),queue:[],seen:[],muted:false,watch:false})
 const listeners=new Set()
@@ -27,13 +30,22 @@ function apply(base,op){
  const d={...base}
  const x=op.value
  switch(op.kind){
+ case 'chat':
+  d.thread=appendChat(d.thread,x)
+  break
+ case 'chime':
+  d.chimes={...d.chimes,[x.by]:x}
+  break
  case 'message':
   if(!d.messages.some(a=>a.id===x.id)){
-   d.messages=[...d.messages,x].slice(-60)
-   if(x.image)while(d.messages.length>2&&JSON.stringify(d.messages).length>460000)d.messages=d.messages.slice(1)
+   // Until migration finishes, neither history should evict the other.
+   const notes=d.messages.filter(isNote),old=d.messages.filter(m=>!isNote(m))
+   if(isNote(x))notes.push(x)
+   else old.push(x)
+   d.messages=[...notes.slice(-60),...old]
   }
   break
- case 'clear': d.messages=d.messages.filter(m=>!x.includes(m.id));break
+ case 'clear': d.messages=d.messages.filter(m=>!isNote(m)||!x.includes(m.id));break
  case 'add':
   if(!d.tasks.some(a=>a.id===x.id)&&d.tasks.length<100)d.tasks=[...d.tasks,x]
   break
@@ -55,9 +67,10 @@ function apply(base,op){
 }
 function refresh(){
  const data=state.queue.reduce(apply,state.data)
- const unread=data.messages.filter(m=>m.by!==state.side&&!state.seen.includes(m.id))
- view={...data,side:state.side,paired:state.paired,expires:state.expires,code:state.paired?'':state.secret,
-  unread:unread.length,latest:unread.at(-1)?.id,pending:state.queue.length,muted:state.muted,watch:state.watch,
+ const messages=data.messages.filter(isNote)
+ const unread=messages.filter(m=>m.by!==state.side&&!state.seen.includes(m.id))
+ view={messages,tasks:data.tasks,focus:data.focus,side:state.side,paired:state.paired,expires:state.expires,code:state.paired?'':state.secret,
+  unread:unread.length,latest:unread.at(-1)?.id,pending:state.queue.filter(op=>!isChat(op)&&op.kind!=='chime').length,muted:state.muted,watch:state.watch,
   pendingEmotes:state.queue.filter(op=>op.kind==='message'&&op.value.emote).map(op=>op.value.id),
   mobile:state.mobile,hostReady:!!phoneAuth,configured:!!cloud.url,login:!!state.auth,...info}
  emit()
@@ -149,6 +162,8 @@ async function readData(body,secret){
  if(!Array.isArray(value.messages)||!Array.isArray(value.tasks)||value.messages.length>60||value.tasks.length>100)throw Error('invalid')
  if(!value.messages.every(m=>valid(m)&&Number.isSafeInteger(m.time)&&typeof m.code==='string'&&m.code.length<=13000&&/^[. \/-]+$/.test(m.code)&&
   (m.text===undefined||(typeof m.text==='string'&&m.text.length<=2000))&&(m.image===undefined||validImage(m.image))))throw Error('invalid')
+ if(value.thread!==undefined&&!validThread(value.thread,valid))throw Error('invalid')
+ for(const m of Object.values(value.chimes||{}))if(!valid(m)||!Number.isSafeInteger(m.time)||!validCoat(m.coat))throw Error('invalid')
  // An unknown sticker from a newer client degrades to its ordinary Morse text.
  for(const m of value.messages){
   const e=emoteFor(m.emote)
@@ -221,16 +236,6 @@ export function change(kind,value){
   kind='message'
   value={id:uid(),by:state.side,time:Date.now(),code:encode(e.caption),emote:e.id,coat:value.coat}
   if(e.id==='meow')localStorage.setItem(meowKey,String(value.time))
- }else if(kind==='chat'){
-  const text=typeof value.text==='string'?value.text.trim():''
-  const image=typeof value.image==='string'?value.image:''
-  if(!text&&!image)throw Error('Write a message or add an image.')
-  if(text.length>2000)throw Error('Keep messages under 2000 characters.')
-  if(image&&!validImage(image))throw Error('Use a PNG, JPG or WEBP image.')
-  const caption=text||'Image'
-  const short=caption.length>120?caption.slice(0,120):caption
-  kind='message'
-  value={id:uid(),by:state.side,time:Date.now(),code:encode(short),text,image}
  }else if(kind==='message')value={id:uid(),by:state.side,time:Date.now(),code:encode(value.trim())}
  if(kind==='add')value={id:uid(),title:value.trim(),done:false,by:state.side}
  save({...state,queue:[...state.queue,{kind,value}]})
@@ -254,10 +259,13 @@ async function exchangeRoom(){
    const data=r.body?await readData(r.body,state.secret):empty()
    save({...state,data,rev:r.rev,paired:r.paired,expires:r.expires})
   }
-  if(state.queue.length&&state.paired){
+  // Also rewrite the previous release's mixed inbox on the next successful
+  // exchange, even when this device has no new messages to send.
+  if(state.paired&&(state.queue.length||state.data.messages.some(m=>!isNote(m)))){
    const count=state.queue.length
-   const data=state.queue.reduce(apply,state.data)
+   const data=await migrateChat(state.queue.reduce(apply,state.data),state.secret)
    const payload=await seal(data,state.secret)
+   if(payload.length>1048576)throw Error('size')
    const w=await rpc('write',state,{expected:state.rev,payload})
    save({...state,rev:w.rev,data,queue:state.queue.slice(count)})
    if(state.queue.length)schedule()
@@ -273,18 +281,22 @@ async function exchangeRoom(){
 // Miso uses the same queue as Together. A random UI handle expires on a room
 // change. Neither the room secret nor the personal sync key crosses this link.
 let petHandle=''
-function petMail(r){
+async function petMail(r){
  const paired=!!state.paired
  const quiet=!!(view.focus?.end>Date.now())
  const info={paired,online:view.online,quiet,room:paired?petHandle:'',pending:view.pending,meowAt:meowAt()}
- if(r.op==='chat-list'){
-  const pending=new Set(state.queue.filter(op=>op.kind==='message').map(op=>op.value.id))
-  const chats=paired?view.messages.filter(m=>m.text!==undefined||m.image).map(m=>({id:m.id,mine:m.by===state.side,text:m.text||'',image:m.image||'',time:m.time,pending:pending.has(m.id)})):[]
-  return {...info,chats,latest:paired?view.latest:''}
+ if(r.op==='thread'||r.op==='chat-list'){
+  const pending=new Set(state.queue.filter(isChat).map(op=>op.value.id))
+  const list=paired?thread(state.queue.reduce(apply,state.data)):[]
+  const chats=await Promise.all(list.map(async m=>({id:m.id,mine:m.by===state.side,...await readChat(m,state.secret),time:m.time,pending:pending.has(m.id)})))
+  if(info.room!==petHandle&&paired)return {error:'Room changed.'}
+  return {...info,chats,pending:pending.size}
  }
  if(!paired)return info
  if(r.op==='peek'){
-  const m=view.messages.filter(x=>x.by!==state.side&&x.emote==='meow').at(-1)
+  const note=view.messages.filter(x=>x.by!==state.side&&x.emote==='meow').at(-1)
+  const chime=state.data.chimes?.[state.side==='host'?'guest':'host']
+  const m=chime&&(!note||chime.time>note.time)?chime:note
   return {...info,meowId:m?m.id:'',meowTime:m?m.time:0,meowCoat:m?m.coat:0}
  }
  if(r.op==='status')return info
@@ -293,9 +305,24 @@ function petMail(r){
   try{change('emote',{id:r.value,coat:r.coat});return {...info,accepted:true,pending:view.pending,meowAt:meowAt()}}
   catch(e){return {...info,error:e.message}}
  }
- if(r.op==='chat'){
-  try{change('chat',{text:r.value||'',image:r.image||''});return {...info,accepted:true,pending:view.pending}}
-  catch(e){return {...info,error:e.message}}
+ if(r.op==='chat'||r.op==='thread-send'||r.op==='chime'){
+  try{
+   const sound=r.op==='chime'
+   const meta={id:uid(),by:state.side,time:Date.now()}
+   const value=sound?{...meta,coat:r.coat}:await sealChat({...meta,text:r.value,image:r.image,replyTo:r.replyTo},state.secret)
+   if(r.room!==petHandle||!state.paired)throw Error('Room changed.')
+   if(state.queue.length>=80)throw Error('Reconnect before sending more.')
+   if(!sound){
+    const pending=state.queue.filter(op=>op.kind==='chat')
+    if(pending.length>=60||pending.reduce((n,op)=>n+op.value.body.length,value.body.length)>620000)
+     throw Error('Let queued messages sync before sending more.')
+   }
+   if(sound&&(!validCoat(r.coat)||meowLeft()>0))throw Error('Meow is resting.')
+   save({...state,queue:[...state.queue,{kind:sound?'chime':'chat',value}]})
+   if(sound)localStorage.setItem(meowKey,String(value.time))
+   schedule()
+   return {...info,accepted:true,meowAt:meowAt()}
+  }catch(e){return {...info,error:e.message}}
  }
  if(quiet)return info
  if(r.op==='write'){
@@ -317,10 +344,10 @@ function petMail(r){
  if(r.op==='seen'&&r.value&&r.value===view.latest)markSeen()
  return info
 }
-function petRequest(e){
+async function petRequest(e){
  if(e.type!=='pet-mail')return
  let reply
- try{reply=petMail(JSON.parse(e.request))}
+ try{reply=await petMail(JSON.parse(e.request))}
  catch{reply={error:'Could not queue that. Check your room and try again.'}}
  send('pet-reply',{ticket:e.ticket,reply:JSON.stringify(reply)})
 }

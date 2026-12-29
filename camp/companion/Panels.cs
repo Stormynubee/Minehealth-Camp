@@ -111,8 +111,8 @@ public partial class Cat {
      var reason=PlayBlock();if(on&&reason!=null)Tell(reason);
     }),
     Check("Pause play during focus",a.pausePlayOnFocus,on=>{a.pausePlayOnFocus=on;Save();CheckPlay();}),
-    T("Pat either cat, double-tap for a huff or drag and drop. Click Miso’s name or timer to reopen the panel. Unread partner notes pause play.",12,Muted),
-    Gap(9),Row(Btn("Send an emote",OpenEmotes,Ink,White,38,14),Btn("Morse notes",()=>Open(7),Mint,Teal,38,14)),
+    T("Pat either cat, double-tap for a huff or drag and drop. Click Miso’s name or timer to reopen the panel.",12,Muted),
+    Gap(9),Btn("Send an emote",OpenEmotes,Ink,White,38,14),
     Gap(12),T(a.done.Count+" chart sessions ticked  •  "+a.rounds+" personal rounds",13,Muted,true,true),Gap(12),
     Row(Btn("Move to phone",ExportPhone,Ink,White,38,14),Btn("Bring back",ImportPhone,Light,Ink,38,14)),
     Gap(6),T("Save a portable HTML copy with your cat, timer and ticks. Transfer it privately. Return with Pocket’s JSON export. No keys or messages travel.",12,Muted));
@@ -171,7 +171,8 @@ public partial class Cat {
       Btn("Use environment",()=>{try{Store.SetKey("");key.Clear();Tell("Saved override removed.");}catch{Tell("Could not remove the override.");}})),Gap(12),
     Btn("Merge a Focusdesk backup",MergeDesk,Mint),Gap(8),
     T("Miso uses the December 25 chart in IST. Merge an exported Focusdesk JSON file to share completion ticks. Notes, scores and catch-up assignments stay in your backup.",12,Muted),Gap(12),
-    Btn("Quit Miso",Quit,Blush),Gap(9));
+    Btn("Quit Miso",Quit,Blush),Gap(9),
+    T("Sound · Meow.ogg by Dan Crosby, via Wikimedia Commons. Pitch, filtering and fades adapted under CC BY-SA 3.0. creativecommons.org/licenses/by-sa/3.0/",11,Muted));
   return main;
  }
  bool testing=false;

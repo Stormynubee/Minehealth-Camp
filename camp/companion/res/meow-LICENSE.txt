@@ -1,0 +1,7 @@
+meow1.wav and meow2.wav
+Adapted from “Meow.ogg” by Dan Crosby (Dcrosby), a recording of his cat Silas.
+https://commons.wikimedia.org/wiki/File:Meow.ogg
+Source and adaptations licensed under Creative Commons Attribution-ShareAlike 3.0 Unported.
+https://creativecommons.org/licenses/by-sa/3.0/
+Changes by Minehealth Camp contributors: reduced playback rate and pitch, high-pass
+and low-pass filtering, fades at both ends, and conversion to mono PCM WAV.

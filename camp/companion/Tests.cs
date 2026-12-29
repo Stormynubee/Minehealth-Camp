@@ -43,15 +43,31 @@ public partial class Cat {
   c.AiCompleteChat(user,new Answer{Text="Hint"},"",true);
   Require(c.aiRetryQuestion==""&&c.aiShown.Count==2&&c.aiHistory.Count==2&&c.aiHistory.Last().content=="Hint"&&c.aiShown.First()==user,"recovered once");
 
-  var pick=new SecretMatcher();
-  foreach(char ch in "xxsun90789")pick.Feed(ch);
-  Require(new SecretMatcher().Feed('s')==false,"secret partial");
-  var hit=new SecretMatcher();bool matched=false;
-  foreach(char ch in "SUN90789")matched=hit.Feed(ch);
-  Require(matched,"secret code");
-  var miss=new SecretMatcher();bool bad=false;
-  foreach(char ch in "sun9078x9")bad=miss.Feed(ch);
-  Require(!bad,"secret typo");
+  var matcher=new SecretMatcher();
+  Require(!SecretMatcher.Code.Substring(0,7).Any(matcher.Feed),"secret partial");
+  matcher.Reset();
+  Require(!SecretMatcher.Code.Insert(4," ").Any(matcher.Feed),"secret gap");
+  Require(!SecretMatcher.Code.Insert(4,"x").Any(matcher.Feed),"secret typo");
+  Require(("xx"+SecretMatcher.Code).LastOrDefault(matcher.Feed)==SecretMatcher.Code.Last(),"secret code");
+  string testCode="aaab1234";
+  var custom=new SecretMatcher(SecretMatcher.Load(SecretMatcher.Protect(testCode)));
+  Require(!SecretMatcher.Code.Any(custom.Feed)&&("a"+testCode).Any(custom.Feed),"custom shortcut");
+  Require(SecretMatcher.Load("invalid")==""&&!SecretMatcher.Valid("a b")&&!SecretMatcher.Valid("1234567"),"fail closed");
+  var dispatcher=System.Windows.Threading.Dispatcher.CurrentDispatcher;
+  Action drain=()=>dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.Background,new Action(delegate{}));
+  bool shown=false;
+  using(var hook=new SecretHook(dispatcher,()=>shown=true,()=>shown,()=>shown=false,testCode)){
+   uint time=0;
+   Action<string,int> type=(keys,window)=>{
+    foreach(char ch in keys)hook.HandleKey(Char.ToUpperInvariant(ch),++time,(IntPtr)window,false);
+   };
+   type("aaab",1);type("1234",2);drain();Require(!shown,"switch resets shortcut");
+   type("aaab",1);time+=4000;type("1234",1);drain();Require(!shown,"timeout resets shortcut");
+   type(testCode,1);hook.HandleKey(0xDE,++time,(IntPtr)1,false);drain();Require(!shown,"close beats pending open");
+   type(testCode,1);drain();Require(shown,"complete shortcut opens");
+   Require(hook.HandleKey(0xDE,++time,(IntPtr)2,false),"global close consumed");
+   drain();Require(!shown&&!hook.HandleKey(0xDE,++time,(IntPtr)2,false),"ordinary apostrophe restored");
+  }
   Require(EmojiOnly("✨🌙")&&EmojiOnly("🐱🐾")&&!EmojiOnly("hi 😊")&&!EmojiOnly("hello")&&!EmojiOnly("   "),"emoji-only detection");
   foreach(var name in new[]{"meow1","meow2"}){
    var wav=Store.Bytes(name);
@@ -62,13 +78,35 @@ public partial class Cat {
   Require(parsedChat.chats!=null&&parsedChat.chats.Length==1&&parsedChat.chats[0].text=="Hi 🌙"&&!parsedChat.chats[0].mine,"chat json");
   var pchat=new Cat(true);
   pchat.chatPaired=true;pchat.chatOnline=true;pchat.chatRoom="fixture";
-  pchat.chats.Add(new ChatLine{id="a",mine=true,text="Hello partner 📚",time=Engine.Now()-60000});
-  pchat.chats.Add(new ChatLine{id="b",mine=false,text="Cozy 🌙 with 🐱 and 🍓 ✨",time=Engine.Now()-50000});
+  pchat.chats.Add(new ChatLine{id="a",mine=true,text="One more chapter? 📚",time=Engine.Now()-60000});
+  pchat.chats.Add(new ChatLine{id="b",replyTo="a",mine=false,text="Yep, then a break 🌙",time=Engine.Now()-50000});
   pchat.chats.Add(new ChatLine{id="c",mine=false,text="🐱🐾🌙✨",time=Engine.Now()-40000});
-  pchat.chats.Add(new ChatLine{id="d",mine=true,text="Look at this 🌙",image="data:image/png;base64,"+Convert.ToBase64String(Store.Bytes("room")),time=Engine.Now()-30000});
-  var view=pchat.BuildChatRoot();pchat.RebuildChat(false);Draw(view,800,850,"chat");
-  pchat.emojiCategory="Cats";pchat.emojiSheet.Visibility=Visibility.Visible;Draw(view,800,850,"chat-emoji");
+  pchat.chats.Add(new ChatLine{id="d",mine=true,text="Found my study spot ✨",image="data:image/png;base64,"+Convert.ToBase64String(Store.Bytes("room")),time=Engine.Now()-30000});
+  var view=pchat.BuildChatRoot();pchat.RebuildChat(false);Draw(view,658,786,"chat");
+  pchat.emojiCategory="Cats";pchat.DrawEmojiBoard();pchat.emojiSheet.Visibility=Visibility.Visible;Draw(view,658,786,"chat-emoji");
   Require(pchat.chats[3].image.StartsWith("data:image/png"),"image message");
+  pchat.a.night=false;view=pchat.BuildChatRoot();pchat.RebuildChat(false);Draw(view,658,786,"chat-light");
+  pchat.ToggleSearch();pchat.search.Text="CHAPTER";
+  Require(pchat.messages.Children.Count==2,"search filters the thread");
+  pchat.ToggleSearch();pchat.question.Text="draft";pchat.AttachBitmap(Art("room"));
+  Require(pchat.pendingImage.StartsWith("data:image/jpeg")&&pchat.pendingImage.Length>4096,"photo encoding");
+  Draw(view,440,580,"chat-compact");
+  pchat.ShowLightbox(Art("room"));
+  Require(((UIElement)pchat.lightbox.Child).Visibility==Visibility.Visible,"photo viewer");
+  pchat.ApplyChat(new Mailbox{paired=true,room="other",chats=new ChatLine[0]});
+  Require(pchat.chats.Count==0&&pchat.question.Text==""&&pchat.pendingImage==""&&pchat.lightboxImage.Source==null,"room changed");
+  pchat.ApplyChat(new Mailbox{paired=true,room="legacy"});
+  Require(!pchat.chatMeowBtn.IsEnabled&&pchat.chatRoom=="","old room client blocked");
+  var gate=new Cat(true);
+  gate.EnsureChat();gate.chat.ShowActivated=false;gate.chat.Opacity=0;gate.chat.Show();
+  gate.ApplyChat(new Mailbox{paired=true,room="fixture",chats=new[]{new ChatLine{id="1",text="fixture"}}});
+  gate.question.Text="draft";gate.SetReply(gate.chats[0]);gate.ToggleNight();
+  Require(gate.question.Text=="draft"&&gate.replyId=="1"&&!gate.a.night,"theme keeps draft");
+  gate.ToggleShortcut();gate.newShortcut.Password="testonly";
+  gate.HideChat();
+  Require(!gate.ChatVisible&&gate.chats.Count==0&&gate.question.Text==""&&!gate.question.CanUndo&&
+   gate.newShortcut.Password==""&&gate.replyId==""&&gate.messages.Children.Count==0&&gate.chatRoom=="","dismiss clears private state");
+  gate.exiting=true;gate.chat.Close();
  }
  static void CheckStride(){
   // A planted paw offsets the same distance that the body travels.
@@ -192,16 +230,19 @@ public partial class Cat {
   var c=new Cat(true);
   var menu=c.PetMenu(false);
   var commands=menu.Items.OfType<MenuItem>().ToList();
-  Require(commands.Count==16&&commands.All(m=>System.Windows.Automation.AutomationProperties.GetName(m)!=""),"pet menu commands");
+  Require(commands.Count==15&&commands.All(m=>System.Windows.Automation.AutomationProperties.GetName(m)!=""),"pet menu commands");
   menu.Measure(new Size(800,600));
   Draw(menu,(int)Math.Ceiling(menu.DesiredSize.Width),(int)Math.Ceiling(menu.DesiredSize.Height),"pet-menu");
   Require(commands.All(m=>m.ActualWidth>0)&&commands.Last().TranslatePoint(new Point(),menu).Y>300,"pet menu layout");
-  c.a.name=new string('W',18);c.a.buddy=true;c.hasLetter=true;
+  c.a.name=new string('W',18);c.a.buddy=true;
   var pip=c.PetMenu(true);pip.MaxHeight=290;
   pip.Measure(new Size(800,600));
   Draw(pip,(int)Math.Ceiling(pip.DesiredSize.Width),290,"pip-menu");
-  Require(pip.Items.OfType<MenuItem>().Any(m=>System.Windows.Automation.AutomationProperties.GetName(m)=="New note"),"Pip note");
-  c.a.name="Miso";c.a.buddy=false;c.hasLetter=false;
+  foreach(var popup in new[]{menu,pip}){
+   var labels=popup.Items.OfType<MenuItem>().Select(m=>System.Windows.Automation.AutomationProperties.GetName(m)).ToList();
+   Require(labels.Contains("AI study chat")&&!labels.Any(x=>x.Contains("Morse")||x.Contains("note")||x.Contains("Moonrise")),"neutral pet menu");
+  }
+  c.a.name="Miso";c.a.buddy=false;
   c.MakeMini(true);c.a.roam=true;c.playing=true;c.mini.Top=c.Bounds().Top;c.Drop(c.mini,false);
   Require(c.yard.cat.y==c.Floor&&c.yard.game==Game.Nap,"drop");
   c.StopPlay();Require(!c.playing&&c.miniPet.Visibility==Visibility.Visible,"stop play");c.mini.ShowActivated=false;c.mini.Opacity=0;c.mini.Show();
@@ -214,9 +255,7 @@ public partial class Cat {
   choose("Throw yarn");c.Advance();Require(c.toy.IsVisible,"show yarn");
   choose("Butterfly");c.Advance();
   Require(c.toy.IsVisible&&c.toyArt.Source!=c.yarn,"butterfly replaces yarn");
-  c.hasLetter=true;c.Advance();
-  Require(!c.playing&&!c.toy.IsVisible&&!c.friendWindow.IsVisible,"pause on unread note");
-  c.hasLetter=false;c.e.Begin("focus",25);
+  c.StopPlay();c.e.Begin("focus",25);
   long deadline=c.a.end;
   c.panel=Glass(432,708,true);c.panel.Opacity=0;c.panel.ShowActivated=false;c.panel.Show();c.page=2;
   c.CheckPlay();c.Advance();
@@ -285,11 +324,12 @@ public partial class Cat {
     Require(System.Net.ServicePointManager.SecurityProtocol.HasFlag(System.Net.SecurityProtocolType.Tls12)&&
       (System.Net.ServicePointManager.SecurityProtocol&(System.Net.SecurityProtocolType.Ssl3|System.Net.SecurityProtocolType.Tls))==0,"secure transport");
     string pipeName=CampForest.PartnerPipe.Name+".check."+Guid.NewGuid().ToString("N");
+    var imageRequest="data:image/jpeg;base64,"+new string('A',199960);
     var serverTest=CampForest.PartnerPipe.Listen(pipeName,s=>{
-      Require(s==".... ..","mail request");return System.Threading.Tasks.Task.FromResult("HI "+new string('.',24000));
+      Require(s==imageRequest,"large image request");return System.Threading.Tasks.Task.FromResult("HI "+new string('.',24000));
     },true);
     if(serverTest.IsFaulted)throw serverTest.Exception;
-    string received=CampForest.PartnerPipe.Call(pipeName,".... ..");
+    string received=CampForest.PartnerPipe.Call(pipeName,imageRequest);
     serverTest.GetAwaiter().GetResult();Require(received=="HI "+new string('.',24000),"mail reply");
     var pet=new Cat(true);
     var sheet=pet.Page(6);
@@ -307,23 +347,10 @@ public partial class Cat {
     pet.a.meowAt=0;pet.UpdateMeowUi();
     Draw(sheet,432,708,"emotes");
     Draw(sheet,382,545,"emotes-small");
-    var inbox=pet.Page(7);
-    connected.notes=new[]{new Letter{id="1",code=".... .."},new Letter{id="2",mine=true,code=".... . .-.. .-.. --- / .-- --- .-. .-.. -.."},new Letter{id="3",emote="hug",coat=2},new Letter{id="4",mine=true,pending=true,code=".-. . .- -.. -.-- ..--.."}};
-    pet.SetMailbox(connected);
-    Require(!pet.post.IsEnabled&&pet.thread.Children.Count==4,"no empty messages");
-    pet.compose.Text="Study together?";
-    Require(pet.post.IsEnabled,"can send Morse");
-    Draw(inbox,432,708,"inbox");
-    Draw(inbox,382,545,"inbox-small");
-    pet.openedNote=T("private");pet.openedHint=T("Hide");pet.openedCode=".... ..";
-    var oldNote=pet.openedNote;
-    pet.ConcealNote();Require(oldNote.Text==".... .."&&pet.openedNote==null,"fold plaintext");
-    connected.quiet=true;pet.SetMailbox(connected);
-    Require(!pet.post.IsEnabled&&pet.thread.Children.Count==0&&pet.compose.Text=="","quiet focus");
     pet.SetMailbox(new Mailbox());
-    Require(!pet.post.IsEnabled&&pet.thread.Children.Count==0,"disconnected");
-    pet.ResetPartner();Require(pet.thread==null&&pet.compose==null&&pet.roomHandle=="","folded");
-    File.AppendAllText("qa/result.txt","\nPassed per-user pipe, all 16 emotes, meow cooldown, secret code, Morse UI, conceal, offline, focus and transport checks.");
+    Require(!pet.post.IsEnabled,"disconnected");
+    pet.ResetPartner();Require(pet.roomHandle=="","folded");
+    File.AppendAllText("qa/result.txt","\nPassed full photo request, emotes, cooldown, shortcuts, distinct AI and room views, offline, focus and transport checks.");
     cat=new Cat(true);
     for(int i=0;i<5;i++){
       var v=cat.Page(i);Draw(v,432,708,"page"+i);cat.Refresh();Draw(v,432,708,"page"+i);
@@ -391,13 +418,12 @@ public partial class Cat {
     string marker="qa/fixture-marker.txt";
     cat.e.Tick(Engine.Now());cat.a.monitor=false;
     File.WriteAllText(marker,new string('a',32)+"\n0");cat.Inbox(marker);cat.Refresh();
-    Require(cat.action==4 && cat.hasLetter && cat.miniLabel.Text.StartsWith("\u2665") && !cat.e.OnDuty,"private unread cue");
-    cat.action=0;cat.Inbox(marker);Require(cat.action==0,"no repeat animation");
+    Require(!cat.miniLabel.Text.StartsWith("\u2665")&&!cat.e.OnDuty,"no desktop note cue");
     File.WriteAllText(marker,"\n"+(Engine.Now()+60000));cat.Inbox(marker);
-    Require(!cat.hasLetter && cat.e.OnDuty,"local joint focus");
+    Require(cat.e.OnDuty,"local joint focus");
     File.SetLastWriteTimeUtc(marker,DateTime.UtcNow.AddSeconds(-50));cat.Inbox(marker);
     Require(!cat.e.OnDuty,"stale signal stops reminders");
-    File.AppendAllText("qa/result.txt","\nPassed pet signal, deduplication, local reminders and expiry.");
+    File.AppendAllText("qa/result.txt","\nPassed neutral pet signal, local reminders and expiry.");
     using(var input=new MemoryStream(Store.Bytes("icon")))using(var ico=new System.Drawing.Icon(input)){Require(ico.Width>0,"tray icon");}
     cat.mini.Content=null;
     for(int k=0;k<5;k++)for(int p=0;p<9;p++)for(int f=0;f<12;f++)Require(Frame(k,p,f).PixelWidth==76,"sprite");

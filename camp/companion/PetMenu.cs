@@ -48,7 +48,7 @@ public partial class Cat {
  static ImageSource sky;
  Border PetScene(bool pip){
   var session=Current();
-  string state=hasLetter?"New Morse note":session.phase!="idle"?
+  string state=session.phase!="idle"?
    (session.end==0?"Paused":session.phase=="rest"?"Rest":"Focus")+"  "+Engine.Stamp(TimeLeft(session,e.time)):
    campPlace!="pc"?"On your phone":!a.roam?"Staying here":a.buddy?"Roaming together":"Roaming";
   var title=Stack(MenuLabel(pip?"Pip":a.name,20,Paper,true),MenuLabel(state,12,"#FFEABF"));
@@ -98,11 +98,10 @@ public partial class Cat {
    a.roam=false;a.left=mini.Left;a.top=mini.Top;StopPlay();Save();
   });
   Divide(menu);
-  Shortcut(menu,"Chat with "+a.name,"M2,3 H16 V13 H8 L4,16 V13 H2 Z M6,8 h.2 M9,8 h.2 M12,8 h.2",()=>Open(1),true);
+  Shortcut(menu,"AI study chat","M2,3 H16 V13 H8 L4,16 V13 H2 Z M6,8 h.2 M9,8 h.2 M12,8 h.2",()=>Open(1),true);
   Shortcut(menu,"Study room","M2,3 Q6,2 9,5 Q12,2 16,3 V14 Q12,13 9,16 Q6,13 2,14 Z M9,5 V15",()=>Open(0));
   Shortcut(menu,"Focus forest","M9,1 L4,8 H6 L2,13 H16 L12,8 H14 Z M9,13 V17",()=>Open(5));
-  Shortcut(menu,"Send emote","M2,9 A7,7 0 1 1 16,9 A7,7 0 1 1 2,9 M6,7 v.6 M12,7 v.6 M6,11 Q9,15 12,11",OpenEmotes);
-  Shortcut(menu,hasLetter?"New note":"Morse notes","M2,4 H16 V14 H2 Z M2,5 L9,10 16,5",()=>Open(7));
+  Shortcut(menu,"Send emote","M2,9 A7,7 0 1 1 16,9 A7,7 0 1 1 2,9 M6,7 v.6 M12,7 v.6 M6,11 Q9,15 12,11",OpenEmotes,true);
   Shortcut(menu,"Preview nudge","M9,15 Q1,10 3,6 Q5,2 9,6 Q13,2 15,6 Q17,10 9,15 Z",()=>Petal("demo"));
   Shortcut(menu,"Pet & phone","M4,2 H14 V16 H4 Z M8,13 h2",()=>Open(2));
   Divide(menu);

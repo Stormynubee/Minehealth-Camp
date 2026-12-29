@@ -85,7 +85,6 @@ public partial class Cat {
      double h=Math.Min(708,Bounds().Height-6);
      panel=Glass(Math.Min(432,Bounds().Width),h,true);
      panel.ShowInTaskbar=true;panel.Title="Miso • Focus room";
-     panel.Deactivated+=delegate{ConcealNote();};
      panel.KeyDown+=delegate(object o,KeyEventArgs ev){if(ev.Key==Key.Escape)Hide();};
      panel.Closing+=delegate(object o,System.ComponentModel.CancelEventArgs ev){if(!exiting){ev.Cancel=true;Hide();}};
    }
@@ -95,9 +94,9 @@ public partial class Cat {
    }
    panel.Content=Page(n);panel.Show();panel.Activate();panel.UpdateLayout();Refresh();
    if(n==1){aiScroll.ScrollToEnd();aiQuestion.Focus();}
-   if(n==6||n==7)PollMail();
+   if(n==6)PollMail();
  }
- void Hide(){if(panel!=null){if(page==6||page==7){ResetPartner();panel.Content=null;}panel.Hide();}}
+ void Hide(){if(panel!=null){if(page==6){ResetPartner();panel.Content=null;}panel.Hide();}}
  bool Confirm(string t){return MessageBox.Show(panel,t,"Miso • Study cat",MessageBoxButton.YesNo,MessageBoxImage.Question)==MessageBoxResult.Yes;}
  void Save(){if(!Store.Save(a))Tell("Can’t save preferences. Export a phone copy before quitting.");}
  void Update(){Save();Animate();if(panel!=null&&panel.IsVisible)Open(page);Refresh();}
@@ -134,19 +133,13 @@ public partial class Cat {
    }
  }
  string campPlace="pc";
- bool hasLetter;
- string lastLetter="";
  void Inbox(string testFile=null){
    try{
     string f=testFile??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MinehealthCamp","duo-signal.txt");
     string[] lines=File.Exists(f)&&DateTime.UtcNow.Subtract(File.GetLastWriteTimeUtc(f)).TotalSeconds<35 ? File.ReadAllLines(f) : new string[0];
-    string token=lines.Length>0?lines[0]:"";
-    hasLetter=token.Length==32;
-    if(hasLetter&&token!=lastLetter)Play(4);
-    lastLetter=token;
     long until;
     e.partnerUntil=lines.Length>1&&long.TryParse(lines[1],out until)&&until<Engine.Now()+5500000?until:0;
-   }catch{e.partnerUntil=0;hasLetter=false;}
+   }catch{e.partnerUntil=0;}
  }
  void CampCheck(){
    Inbox();
@@ -164,7 +157,7 @@ public partial class Cat {
  int idleBeats;
  void ApplyWhenIdle(){
    bool visible=panel!=null&&panel.IsVisible;
-   if(exiting||forestTest||aiBusy||menuOpen||clicked||mini.IsMouseOver||aiDraft!=""||partnerDraft!=""||noteDraft!=""||pendingImage!=""
+   if(exiting||forestTest||aiBusy||menuOpen||clicked||mini.IsMouseOver||aiDraft!=""||partnerDraft!=""||pendingImage!=""
       ||(chat!=null&&(chat.IsVisible||chat.IsMouseOver))
       ||(visible&&(page!=0||panel.IsMouseOver||!panel.IsEnabled||Keyboard.FocusedElement is TextBox))
       ||(bubble!=null&&bubble.IsVisible)||Current().end>e.time||e.partnerUntil>e.time
@@ -204,7 +197,7 @@ public partial class Cat {
    first=!a.onboarded;
    if(first){a.onboarded=true;}
    Save();MakeMini();MakeTray();CampCheck();ReadForest();Refresh();
-   if(!forestTest){secretHook=new SecretHook(System.Windows.Threading.Dispatcher.CurrentDispatcher,ShowChat,()=>ChatVisible,HideChat);secretHook.Start();}
+   if(!forestTest){secretHook=new SecretHook(System.Windows.Threading.Dispatcher.CurrentDispatcher,ShowChat,()=>ChatVisible,HideChat,SecretMatcher.Load(a.shortcut));secretHook.Start();}
    anim=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(210)};
    anim.Tick+=delegate{frame=(frame+1)%12;Animate();};anim.Start();
    tick=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};tick.Tick+=delegate{Beat();};tick.Start();

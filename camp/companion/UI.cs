@@ -112,7 +112,6 @@ public partial class Cat {
    miniPet.Source=Frame(a.coat,p,frame);
   }
   if(roomPet!=null)roomPet.Source=Frame(a.coat,p,frame);
-  if(chatHeaderCat!=null)chatHeaderCat.Source=Frame(a.coat,p,frame);
  }
  UIElement Page(int n){
   ResetGardenRefs();ResetPartner();page=n;roomPet=null;clock=null;aiChatTitle=null;aiMessages=null;aiQuestion=null;
@@ -123,14 +122,14 @@ public partial class Cat {
   var title=new DockPanel{Margin=new Thickness(12,8,14,9),Cursor=Cursors.SizeAll};
   DockPanel.SetDock(h,Dock.Right);DockPanel.SetDock(right,Dock.Right);title.Children.Add(h);title.Children.Add(right);title.Children.Add(avatar);title.Children.Add(left);
   title.MouseLeftButtonDown+=delegate(object sender,MouseButtonEventArgs evt){if(panel!=null&&evt.ButtonState==MouseButtonState.Pressed)panel.DragMove();};
-  string[] tabs={"Focus","Forest","Chat","My cat","Settings"};int[] pages={0,5,1,2,3};
+  string[] tabs={"Focus","Forest","AI chat","My cat","Settings"};int[] pages={0,5,1,2,3};
   var nav=Row(Enumerable.Range(0,5).Select(j=>(UIElement)Btn(tabs[j],()=>Open(pages[j]),pages[j]==page?Ink:Paper,pages[j]==page?White:Muted,35,12)).ToArray());
   nav.Margin=new Thickness(13,0,13,10);
   var head=Stack(title,nav);
   notice=T("",13,Teal,true,true);notice.Visibility=Visibility.Collapsed;notice.Margin=new Thickness(12,0,12,8);head.Children.Add(notice);
-  var content=n==0?FocusPage():n==1?ChatPage():n==2?PetPage():n==3?SettingsPage():n==5?ForestPage():n==6||n==7?PartnerPage():PlanPage();
+  var content=n==0?FocusPage():n==1?ChatPage():n==2?PetPage():n==3?SettingsPage():n==5?ForestPage():n==6?PartnerPage():PlanPage();
   DockPanel dock=new DockPanel();DockPanel.SetDock(head,Dock.Top);dock.Children.Add(head);
-  if(n==1||n==6||n==7)dock.Children.Add(content);
+  if(n==1||n==6)dock.Children.Add(content);
   else{body=Scroll(content);dock.Children.Add(body);}
   var border=Box(dock,Paper,0,20,Ink);border.BorderThickness=new Thickness(2);border.Margin=new Thickness(10);Shadow(border);
   Refresh();return border;
@@ -193,7 +192,7 @@ public partial class Cat {
    }
    var mode=!a.monitor?"Watch off":a.snooze>e.time?"Snoozed until "+Engine.India(a.snooze).ToString("HH:mm"):e.OnDuty?"Watching app names":"Watch resting";
    if(subtitle!=null)subtitle.Text=mode+"  ·  "+e.ist.ToString("HH:mm")+" IST";
-   if(miniLabel!=null)miniLabel.Text=hasLetter?"\u2665  "+a.name:(e.OnDuty?"●  ":"")+ (e.Kind=="free"?a.name:a.paused>0?"Paused":Engine.Stamp(e.Left));
+   if(miniLabel!=null)miniLabel.Text=(e.OnDuty?"●  ":"")+ (e.Kind=="free"?a.name:a.paused>0?"Paused":Engine.Stamp(e.Left));
    ForestRefresh();
    if(e.time>noticeTo&&notice!=null)notice.Visibility=Visibility.Collapsed;
    if(e.time>balloonTo&&bubble!=null)bubble.Hide();

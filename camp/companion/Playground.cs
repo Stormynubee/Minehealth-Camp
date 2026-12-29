@@ -190,7 +190,6 @@ public partial class Cat {
  string PlayBlock(){
   if(!forestTest&&!SystemParameters.ClientAreaAnimation)return "Turn on Windows animation effects to enable play.";
   if(campPlace!="pc")return "Bring Miso back to this PC to play.";
-  if(hasLetter)return "Read your partner’s note to resume play.";
   if(a.pausePlayOnFocus){
    var session=Current();
    if((session.phase=="focus"&&session.end>e.time)||e.partnerUntil>e.time)
@@ -323,7 +322,6 @@ public partial class Cat {
    if(!clicked||!w.IsMouseCaptured)return;
    clicked=false;w.ReleaseMouseCapture();
    if(moving){Drop(w,pip);return;}
-   if(hasLetter){Open(7);return;}
    if(playing&&!tag){
     (pip?yard.pal:yard.cat).Tap();
     playClock.Interval=TimeSpan.FromMilliseconds(22);

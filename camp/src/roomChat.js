@@ -1,0 +1,63 @@
+// Chat never has a Morse fallback. Older Room clients preserve the extra field
+// but only display messages[]. Protect queued and cached bodies as well as the
+// outer room envelope. This uses the paired device's key, not the UI shortcut.
+const utf8=new TextEncoder()
+const legacy=m=>m.text!==undefined||m.image!==undefined
+export const isChat=op=>op.kind==='chat'||(op.kind==='message'&&legacy(op.value))
+export const isNote=m=>!legacy(m)
+export const validImage=s=>typeof s==='string'&&s.length<=200000&&(s===''||/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s))
+function chatBody(text='',image='',replyTo=''){
+ if(typeof text!=='string'||(!text.trim()&&!image))throw Error('Write a message or add an image.')
+ if(text.length>2000)throw Error('Keep messages under 2000 characters.')
+ if(!validImage(image))throw Error('Use a PNG, JPG or WEBP image.')
+ if(replyTo&&!/^[a-f0-9]{32}$/.test(replyTo))throw Error('Invalid reply.')
+ return {text:text.trim(),image,replyTo}
+}
+export function validThread(list,valid){
+ return Array.isArray(list)&&list.length<=60&&list.every(m=>valid(m)&&Number.isSafeInteger(m.time)&&
+  typeof m.body==='string'&&m.body.length<=290000&&/^[A-Za-z0-9+/]+={0,2}$/.test(m.body))
+}
+async function key(secret){
+ const material=await crypto.subtle.importKey('raw',utf8.encode(secret),'HKDF',false,['deriveKey'])
+ return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:utf8.encode('Minehealth Room'),info:utf8.encode('chat/v1')},
+  material,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
+}
+const params=(m,iv)=>({name:'AES-GCM',iv,additionalData:utf8.encode(JSON.stringify([m.id,m.by,m.time]))})
+export async function sealChat(m,secret){
+ const {id,by,time}=m
+ const iv=crypto.getRandomValues(new Uint8Array(12))
+ const data=await crypto.subtle.encrypt(params(m,iv),await key(secret),utf8.encode(JSON.stringify(chatBody(m.text,m.image,m.replyTo))))
+ const bytes=new Uint8Array(12+data.byteLength)
+ bytes.set(iv);bytes.set(new Uint8Array(data),12)
+ let raw=''
+ for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192))
+ return {id,by,time,body:btoa(raw)}
+}
+export async function readChat(m,secret){
+ if(!m.body)return chatBody(m.text,m.image,m.replyTo)
+ const bytes=Uint8Array.from(atob(m.body),c=>c.charCodeAt(0))
+ const plain=await crypto.subtle.decrypt(params(m,bytes.subarray(0,12)),await key(secret),bytes.subarray(12))
+ const {text,image,replyTo}=JSON.parse(new TextDecoder().decode(plain))
+ return chatBody(text,image,replyTo)
+}
+export function appendChat(list=[],m){
+ if(list.some(x=>x.id===m.id))return list
+ const next=[...list,m].slice(-60)
+ // Leave space for study notes, tasks and the room envelope (1 MiB wire cap).
+ let size=0
+ for(let i=next.length-1;i>=0;i--){
+  size+=next[i].body.length
+  if(size>620000)return next.slice(i+1)
+ }
+ return next
+}
+export function thread(data){
+ const list=data.thread||[]
+ const old=data.messages.filter(legacy)
+ return old.length?[...list,...old].sort((a,b)=>a.time-b.time):list
+}
+export async function migrateChat(data,secret){
+ if(data.messages.every(isNote))return data
+ const migrated=await Promise.all(data.messages.filter(legacy).map(m=>sealChat(m,secret)))
+ return {...data,messages:data.messages.filter(isNote),thread:[...migrated,...(data.thread||[])].sort((a,b)=>a.time-b.time).reduce(appendChat,[])}
+}

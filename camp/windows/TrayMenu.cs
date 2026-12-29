@@ -9,23 +9,36 @@ using System.Windows.Forms;
 namespace Minehealth {
 public sealed class TrayPopup : Form {
  const int BaseW=252,BaseH=174,HeaderH=76,ItemX=8,ItemW=BaseW-16,ItemH=38,OpenY=84,QuitY=128;
- static readonly Color Ink=Color.FromArgb(0x39,0x25,0x3C),Muted=Color.FromArgb(0x76,0x5A,0x66),
-  Paper=Color.FromArgb(0xFF,0xF9,0xEE),Light=Color.FromArgb(0xF7,0xEA,0xDB),Blush=Color.FromArgb(0xFF,0xDB,0xCA),
-  Mint=Color.FromArgb(0xB0,0xE4,0xCD),Line=Color.FromArgb(0xEA,0xD6,0xC4),Gold=Color.FromArgb(0xFF,0xCF,0x66),Edge=Color.FromArgb(0x55,0x39,0x51);
+ readonly Color Ink,Paper,Mint,Edge;
+ static bool Night(){
+  try{return Convert.ToInt32(Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1))==0;}
+  catch{return false;}
+ }
+ static Bitmap Resource(string name){
+  using(var st=Assembly.GetExecutingAssembly().GetManifestResourceStream(name)){
+   if(st==null)return null;
+   using(var src=new Bitmap(st))return new Bitmap(src);
+  }
+ }
  readonly float s;
  readonly Action open,quit;
  int hover=-1;
  readonly float[] fade=new float[2];
  readonly Timer anim=new Timer{Interval=15};
- Bitmap cat;
+ Bitmap cat,landscape;
  public TrayPopup(Action open,Action quit){
   this.open=open;this.quit=quit;
+  bool night=Night();
+  Ink=night?Color.FromArgb(247,241,238):Color.FromArgb(57,37,60);
+  Paper=night?Color.FromArgb(25,28,42):Color.FromArgb(255,249,238);
+  Mint=night?Color.FromArgb(36,83,79):Color.FromArgb(201,235,221);
+  Edge=night?Color.FromArgb(77,80,108):Color.FromArgb(85,57,81);
   FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;StartPosition=FormStartPosition.Manual;
   BackColor=Paper;DoubleBuffered=true;KeyPreview=true;
   using(var g=Graphics.FromHwnd(IntPtr.Zero))s=g.DpiX/96f;
   Width=(int)Math.Round(BaseW*s);Height=(int)Math.Round(BaseH*s);
   SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);
-  try{using(var st=Assembly.GetExecutingAssembly().GetManifestResourceStream("menucat"))if(st!=null)cat=new Bitmap(st);}catch{}
+  try{cat=Resource("menucat");landscape=Resource("trayview");}catch{}
   anim.Tick+=delegate{StepHover();};
   Deactivate+=(o,e)=>Close();
   MouseMove+=delegate(object o,MouseEventArgs e){int h=HitTest(e.Location);if(h!=hover){hover=h;anim.Start();}};
@@ -53,13 +66,14 @@ public sealed class TrayPopup : Form {
   using(var p=Rounded(new RectangleF(0,0,Width,Height),13*s))Region=new Region(p);
  }
  protected override void OnPaint(PaintEventArgs e){
-  DrawCard(e.Graphics,s,hover,fade);
+  DrawCard(e.Graphics,s,fade);
  }
  void StepHover(){
   bool moving=false;
   for(int i=0;i<2;i++){
    float target=i==hover?1f:0f;
-   if(Math.Abs(fade[i]-target)>0.005f){fade[i]+=Math.Sign(target-fade[i])*0.16f;if(Math.Abs(fade[i]-target)<=0.02f)fade[i]=target;moving=true;}
+   if(Math.Abs(fade[i]-target)<=0.16f)fade[i]=target;
+   else{fade[i]+=Math.Sign(target-fade[i])*0.16f;moving=true;}
   }
   Invalidate();
   if(!moving)anim.Stop();
@@ -83,7 +97,7 @@ public sealed class TrayPopup : Form {
   using(var g=Graphics.FromImage(bmp)){
    var pop=new TrayPopup(delegate{},delegate{});
    var fade=new float[]{hoverIndex==0?1:0,hoverIndex==1?1:0};
-   pop.DrawCard(g,scale,hoverIndex,fade);
+   pop.DrawCard(g,scale,fade);
    pop.Dispose();
   }
   return bmp;
@@ -98,7 +112,7 @@ public sealed class TrayPopup : Form {
   p.CloseFigure();
   return p;
  }
- void DrawCard(Graphics g,float sc,int hov,float[] alpha){
+ void DrawCard(Graphics g,float sc,float[] alpha){
   g.SmoothingMode=SmoothingMode.AntiAlias;g.PixelOffsetMode=PixelOffsetMode.HighQuality;
   g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;g.Clear(Paper);
   var full=new RectangleF(0.75f*sc,0.75f*sc,BaseW*sc-1.5f*sc,BaseH*sc-1.5f*sc);
@@ -106,18 +120,16 @@ public sealed class TrayPopup : Form {
   var head=new RectangleF(1*sc,1*sc,BaseW*sc-2*sc,(HeaderH-1)*sc);
   using(var clip=Rounded(full,13*sc)){
    g.SetClip(clip);
-   using(var lg=new LinearGradientBrush(head,Light,Blush,0f))g.FillRectangle(lg,head);
-   g.ResetClip();
-  }
-  using(var line=new Pen(Line,1*sc))g.DrawLine(line,0,HeaderH*sc,BaseW*sc,HeaderH*sc);
-  // soft pixel sparkles on the right of the header
-  using(var spark=new SolidBrush(Color.FromArgb(190,0xE4,0xA8,0x50))){
-   float[][] stars={new float[]{BaseW-40,18,2},new float[]{BaseW-27,30,1.5f},new float[]{BaseW-50,42,1.5f}};
-   foreach(var st in stars){
-    float x=st[0]*sc,y=st[1]*sc,w=st[2]*sc;
-    g.FillRectangle(spark,x-w/2,y-w*1.6f,w,w*3.2f);
-    g.FillRectangle(spark,x-w*1.6f,y-w/2,w*3.2f,w);
+   if(landscape!=null){
+    float scale=Math.Max(head.Width/landscape.Width,head.Height/landscape.Height);
+    float w=landscape.Width*scale,h=landscape.Height*scale;
+    using(var region=new Region(head)){
+     g.SetClip(region,CombineMode.Intersect);
+     g.DrawImage(landscape,head.X+(head.Width-w)/2,head.Y+(head.Height-h)/2,w,h);
+    }
    }
+   using(var lg=new LinearGradientBrush(head,Color.FromArgb(244,44,32,59),Color.FromArgb(70,44,32,59),0f))g.FillRectangle(lg,head);
+   g.ResetClip();
   }
   if(cat!=null){
    var old=g.InterpolationMode;g.InterpolationMode=InterpolationMode.NearestNeighbor;
@@ -126,13 +138,13 @@ public sealed class TrayPopup : Form {
    g.InterpolationMode=old;
   }
   using(var title=new Font("Segoe UI",15.5f*sc,FontStyle.Bold,GraphicsUnit.Pixel))
-  using(var sub=new Font("Segoe UI",9.5f*sc,FontStyle.Regular,GraphicsUnit.Pixel))
-  using(var ink=new SolidBrush(Ink))using(var muted=new SolidBrush(Muted)){
+  using(var sub=new Font("Segoe UI",11.5f*sc,FontStyle.Regular,GraphicsUnit.Pixel))
+  using(var ink=new SolidBrush(Color.White))using(var muted=new SolidBrush(Color.FromArgb(255,234,191))){
    g.DrawString("Minehealth",title,ink,70*sc,19*sc);
-   g.DrawString("Base camp  ·  reminders running",sub,muted,70.5f*sc,42*sc);
+   g.DrawString("Base camp",sub,muted,70.5f*sc,42*sc);
   }
-  DrawItem(g,sc,0,OpenY,hov==0?alpha[0]:alpha[0],"Open Minehealth",true);
-  DrawItem(g,sc,1,QuitY,hov==1?alpha[1]:alpha[1],"Quit",false);
+  DrawItem(g,sc,0,OpenY,alpha[0],"Open Minehealth",true);
+  DrawItem(g,sc,1,QuitY,alpha[1],"Quit",false);
   using(var pen=new Pen(Edge,1.5f*sc))using(var border=Rounded(full,13*sc))g.DrawPath(pen,border);
  }
  void DrawItem(Graphics g,float sc,int index,int y,float a,string label,bool home){
@@ -161,7 +173,7 @@ public sealed class TrayPopup : Form {
   }
  }
  protected override void Dispose(bool disposing){
-  if(disposing){anim.Dispose();if(cat!=null){cat.Dispose();cat=null;}}
+  if(disposing){anim.Dispose();if(landscape!=null)landscape.Dispose();if(cat!=null){cat.Dispose();cat=null;}}
   base.Dispose(disposing);
  }
 }

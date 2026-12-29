@@ -1,5 +1,13 @@
 # Camp release history
 
+## Boss Trail 3.7.25 | Moonrise and Room privacy
+
+- The code opens a separate partner conversation. Camp keeps private texts, emoji, replies and images out of Morse notes, message badges and ordinary emote history. Existing 3.7.24 chat items move to the encrypted thread at sync. Update all devices.
+- The desktop menus no longer offer a Morse inbox. Open **AI study chat** for Miso. Camp’s tray uses the valley scene and follows the Windows theme.
+- Moonrise adds light and dark themes, search, quoted replies, image paste and drop, and an optional local shortcut. Dismissal clears unsent drafts, previews and search. Locking Windows also hides the window.
+- The Windows bridge now accepts full-size photo requests. Meows use a recording of a real cat and share a ten-minute cooldown. A Moonrise meow plays without posting a public emote.
+- Web build 13 reaches Windows and Android. Android stays on native 3.7.19. Moonrise is a Windows feature.
+
 ## Boss Trail 3.7.24 | A private chat with your partner
 
 - The secret chat window now talks to your partner through your encrypted room. Send text, color emojis from the full-window board, images and a gentle meow. A private code opens it and `'` hides it instantly.

@@ -12,7 +12,7 @@
   <a href="docs/camp/BUILD.md"><img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-92ccff?style=flat-square&amp;labelColor=20243d"></a>
   <a href="docs/camp/BUILD.md#android"><img alt="Android 8+" src="https://img.shields.io/badge/Android-8%2B-b0ee78?style=flat-square&amp;labelColor=20243d"></a>
   <a href="docs/camp/SYNC.md"><img alt="Storage local first" src="https://img.shields.io/badge/Storage-local%20first-fbd389?style=flat-square&amp;labelColor=20243d"></a>
-  <a href="CHANGELOG.md"><img alt="Boss Trail 3.7.24" src="https://img.shields.io/badge/Boss_Trail-3.7.24-cdb4ff?style=flat-square&amp;labelColor=20243d"></a>
+  <a href="CHANGELOG.md"><img alt="Boss Trail 3.7.25" src="https://img.shields.io/badge/Boss_Trail-3.7.25-cdb4ff?style=flat-square&amp;labelColor=20243d"></a>
 </p>
 <p align="center">
   <b><a href="https://github.com/Stormynubee/Minehealth-Camp/archive/refs/heads/main.zip">Download source</a> · <a href="#download-minehealth-camp">Install Camp</a> · <a href="docs/camp/BUILD.md">Native builds</a> · <a href="docs/camp/SYNC.md">Pair devices</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="CONTRIBUTING.md">Contribute</a></b>
@@ -20,13 +20,13 @@
 
 ## Download Minehealth Camp
 
-### Boss Trail 3.7.24
+### Boss Trail 3.7.25
 
 **[Windows x64 with Miso](https://github.com/Stormynubee/Minehealth-Camp/releases/latest/download/Minehealth-Boss-Trail-Windows-x64.zip)** · **[Android APK](https://github.com/Stormynubee/Minehealth-Camp/releases/latest/download/Minehealth-Boss-Trail.apk)** · [Release notes and checksums](https://github.com/Stormynubee/Minehealth-Camp/releases/latest)
 
 On Windows, extract the ZIP and run **Minehealth-Boss-Trail.exe**. The optional desktop companion keeps the filename **Miso-3.7.0.exe** for existing shortcuts. Both apps check for signed updates at launch and every 15 minutes while running, including in the tray. From 3.7.17 onward, both apps restart themselves to apply a verified update when idle. If you are upgrading from an earlier version, quit each app from the tray and reopen it once after the download. Windows may show a publisher warning because the executables lack Authenticode signatures.
 
-The Android app remains at 3.7.19 and receives web build 12 automatically, including the meow emote and partner chat. Boss Trail 3.7.19 for Android 8+ checks for signed updates every 15 minutes while in the foreground and catches up when you return. Tap the gear and look at **App updates** for a manual check, installation or a fresh download. From 3.7.17 onward, automatic downloads install when Camp is idle in the foreground. Android may require approval or a tap to return to Camp. Older versions need one last installation through **App updates** or a fresh launch. Internet sync is optional. Updates work without PC pairing.
+The Android app remains at 3.7.19 and receives web build 13 automatically. It keeps the Windows conversation out of Room notes. Boss Trail 3.7.19 for Android 8+ checks for signed updates every 15 minutes while in the foreground and catches up when you return. Tap the gear and look at **App updates** for a manual check, installation or a fresh download. From 3.7.17 onward, automatic downloads install when Camp is idle in the foreground. Android may require approval or a tap to return to Camp. Older versions need one last installation through **App updates** or a fresh launch. Internet sync is optional. Updates work without PC pairing.
 
 Camp waits for 30 seconds of inactivity and pauses updates during active timers, open questions and unfinished edits. Complete or clear drafts and return to Camp to let it update. Miso waits for a break in play and a quiet focus panel or a hidden panel.
 
@@ -110,7 +110,7 @@ This short recording holds the dashboard in place to show each animation. In Cam
 - **Plant a tree.** Pick 25 minutes for a short test or use the default 90-minute focus round and 20-minute break. Tap the hourglass to open Focus, the flame for rewards or the clock for alarms.
 - **Log a glass.** Tap the water bottle or **+**. Watch it fill toward your goal. Tap **−** to undo. Controls respect the device’s reduced-motion setting.
 - **Pair your PC and phone.** Connect both to the same private Wi-Fi. On Windows open **Settings → Host on my private Wi-Fi → Save connection → Show connection details**. On Android choose **Pair with my PC** and enter the private address and key. Select **Sync now** and try a test quest. [Pairing and hosting guide](docs/camp/SYNC.md)
-- **Study together.** On a [configured build](docs/camp/SYNC.md#together), open Room (the blue gem) on the host PC and create an invite. Your partner joins with the DUO code within 15 minutes. Keep your personal sync and PHONE codes private. Right-click the Windows cat to send an emote or write a Morse note.
+- **Study together.** On a [configured build](docs/camp/SYNC.md#together), open Room (the blue gem) on the host PC and create an invite. Your partner joins with the DUO code within 15 minutes. Keep your personal sync and PHONE codes private. Right-click the Windows cat to send an emote. Use Room in Camp for ordinary Morse notes.
 - **Update safely.** Export a backup on each device. Quit older copies of both Windows apps from the tray before starting new ones. On Android install the matching edition over your current copy. If Android reports a signing conflict, keep the installed copy and its data.
 
 <details><summary><b>Check a download in PowerShell</b></summary>
@@ -154,11 +154,17 @@ Start with one quest. Camp shows the current study block, time remaining, water 
 
 <p align="center"><img src="docs/camp/miso-menu.png" width="303" alt="Miso’s desktop menu with butterfly, yarn, play fight and shortcuts for study and shared rooms"></p>
 
-Right-click either cat to open the menu. The portrait matches the cat you clicked. The line below the name shows the timer, roaming status or an unread note.
+Right-click either cat to open the menu. The portrait matches the cat you clicked. The line below the name shows the timer or roaming status.
 
-Your private code opens a separate chat with your partner through your encrypted room; pressing `'` anywhere hides it instantly. Send text, full-window color emojis, images or a gentle meow. Miso’s Command Code study chat stays in the **Chat** tab and right-click menu; if the connection drops, **Retry online** sends the question again and replaces the offline reply. The color emoji artwork uses Twemoji (CC BY 4.0).
+**Moonrise on Windows** opens with your typing shortcut while Miso is running. Enter Camp and pair in Room first. Type with the desktop focused. An active text field in another app can receive the same characters. The key icon inside Moonrise replaces the default shortcut on this PC. Choose a unique sequence and keep it somewhere safe. The default is in the source history. The shortcut controls the window and does not replace locking your Windows account.
 
-<p align="center"><img src="docs/camp/miso-chat.png" width="520" alt="Miso’s private partner chat with color emoji and image attachments"></p>
+Press `'` anywhere on the ordinary Windows desktop or **Esc** inside Moonrise to dismiss it and discard unsent drafts. **Ctrl+F** searches the conversation. Hover over a message to reply. Paste or drop a photo, or choose one with the image button. Photos are resized and converted to JPEG. A check mark means synced to the room. Moonrise keeps up to 60 recent messages, fewer with large photos. The moon or sun switches themes.
+
+Messages use the paired room and stay out of Morse notes, room badges, the desktop menu and the AI conversation. The separate **AI chat** tab and **AI study chat** menu item open Miso’s study assistant. Ordinary Morse notes, tasks, emotes and room membership remain visible in Camp. See [privacy limits](SECURITY.md#focus-reminders-and-together).
+
+<p align="center"><img src="docs/camp/miso-chat.png" width="47%" alt="Moonrise in dark mode with a reply, emojis and photo"> <img src="docs/camp/miso-chat-light.png" width="47%" alt="Moonrise in light mode"></p>
+
+The color emoji artwork uses Twemoji (CC BY 4.0). The two meows adapt [Dan Crosby’s recording of Silas](https://commons.wikimedia.org/wiki/File:Meow.ogg) under [CC BY-SA 3.0](camp/companion/res/meow-LICENSE.txt).
 
 Since 3.7.18 the cats walk about 29% slower and take a 12-second nap before stretching awake. Each cat turns, blinks and swishes its tail independently. Hover to catch up with a walking cat. The pair pause briefly and keep breathing while you decide whether to give them a pat.
 
@@ -195,7 +201,7 @@ Right-click the floating cat on Windows and choose **Focus forest**. Pick Emeral
 <tr><td width="46%"><img alt="Miso's emote picker with Zoomies selected and a private preview" src="docs/camp/emotes.png" width="100%"></td>
 <td valign="middle">
 
-**17 playable emotes** · Give your partner a paw five after a tough problem, send a sleepy cat at bedtime, unleash the Zoomies or send a gentle meow. A meow rests for 10 minutes between sends; your partner hears it and sees a pixel moon above Pip.
+**17 playable emotes** · Give your partner a paw five after a tough problem, send a sleepy cat at bedtime, unleash the Zoomies or send a gentle meow. A meow rests for 10 minutes between sends. With Miso running on the receiving PC, the recorded meow plays and a pixel moon appears above Pip, or Miso if Pip is away.
 
 1. Open **Room → Emotes**, **Miso’s den → More emotes** or right-click the floating cat and choose **Send emote**.
 2. Choose a pose. The preview stays on your device.

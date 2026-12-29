@@ -130,12 +130,13 @@ with sync_playwright() as pl:
  def add(p,title):
   p.get_by_label('Shared task',exact=True).fill(title)
   click(p,'Add shared task')
- def pet(p,op,room='',value='',coat=0,image=''):
-  return p.evaluate("""request=>{
+ def pet(p,op,room='',value='',coat=0,image='',replyTo=''):
+  return p.evaluate("""async request=>{
    window.mail=null
    campEvent({type:'pet-mail',ticket:'test',request:JSON.stringify(request)})
+   for(let i=0;i<150&&!window.mail;i++)await new Promise(resolve=>setTimeout(resolve,10))
    return window.mail
-  }""",dict(op=op,room=room,value=value,coat=coat,image=image))
+  }""",dict(op=op,room=room,value=value,coat=coat,image=image,replyTo=replyTo))
  a=page()
  assert not pet(a,'status')['paired']
  a.get_by_placeholder('Add one clear task').fill('Private physics notes')
@@ -299,16 +300,65 @@ with sync_playwright() as pl:
  mk=pet(b,'peek')
  assert mk['meowId'] and mk['meowCoat']==2
  assert pet(a,'status')['meowAt']>0
- assert pet(a,'chat',ra,'Hello partner 📚')['accepted']
+ before=pet(b,'notes',rb)['notes']
+ assert pet(a,'thread-send',rb,'wrong room').get('error')
+ offline.add(a)
+ assert pet(a,'thread-send',ra,'Hello partner 📚')['accepted']
+ assert pet(a,'thread')['chats'][-1]['pending']
+ assert 'Hello partner' not in a.evaluate("JSON.stringify(localStorage)")
+ assert not pet(a,'status')['pending']
+ offline.clear()
  testimg='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
  assert pet(a,'chat',ra,'',image=testimg)['accepted']
  assert pet(a,'chat',ra,'',image='not-an-image')['error']
  assert pet(a,'chat',ra,'x'*2001)['error']
  flush(a)
  sync(b)
- wait(b,"JSON.parse(localStorage.getItem('camp.together.1')).data.messages.filter(m=>m.text!==undefined||m.image).length===2")
- cl=pet(b,'chat-list')
+ wait(b,"JSON.parse(localStorage.getItem('camp.together.1')).data.thread?.length===2")
+ cl=pet(b,'thread')
  assert len(cl['chats'])==2 and cl['chats'][0]['text']=='Hello partner 📚' and not cl['chats'][0]['mine'] and cl['chats'][1]['image'].startswith('data:image/png')
+ assert pet(b,'notes',rb)['notes']==before
+ assert 'Hello partner' not in b.evaluate("JSON.stringify(localStorage)") and testimg not in b.evaluate("JSON.stringify(localStorage)")
+ assert b.get_by_text('Hello partner',exact=False).count()==0 and not b.locator('.letterLog img[src^="data:image/"]').count()
+ for msg in cl['chats']:
+  assert not pet(b,'reveal',rb,msg['id']).get('plain')
+ assert pet(b,'chime',rb,coat=3)['accepted']
+ assert pet(b,'chime',rb,coat=3).get('error') and pet(b,'emote',rb,'meow',2).get('error')
+ assert pet(b,'thread-send',rb,'reply 🐈',replyTo=cl['chats'][0]['id'])['accepted']
+ flush(b)
+ sync(a)
+ wait(a,"JSON.parse(localStorage.getItem('camp.together.1')).data.thread?.length===3")
+ assert pet(a,'peek')['meowCoat']==3
+ response=pet(a,'thread')['chats'][-1]
+ assert response['text']=='reply 🐈' and response['replyTo']==cl['chats'][0]['id']
+ assert pet(b,'notes',rb)['notes']==before
+ # Simulate a 3.7.24 cache plus a queued message on an offline, linked PC.
+ old=page(True)
+ offline.add(old)
+ cached=b.evaluate("JSON.parse(localStorage.getItem('camp.together.1'))")
+ legacy=dict(id=secrets.token_hex(16),by='host',time=1234,code='.... ..',text='Older text',image=testimg)
+ cached['data']['messages'].append(legacy)
+ cached['queue'].append(dict(kind='message',value={**legacy,'id':secrets.token_hex(16),'by':'guest','text':'Queued legacy'}))
+ old.evaluate("v=>localStorage.setItem('camp.together.1',JSON.stringify(v))",cached)
+ old.reload()
+ old.locator('.pageCamp').wait_for()
+ old.locator('.duoLink').click()
+ old.locator('.sharedList').wait_for()
+ handle=pet(old,'status')['room']
+ assert pet(old,'notes',handle)['notes']==before and not pet(old,'reveal',handle,legacy['id']).get('plain')
+ assert 'Older text' not in old.locator('body').inner_text() and 'Queued legacy' not in old.locator('body').inner_text()
+ assert len(pet(old,'thread')['chats'])==5
+ offline.clear()
+ sync(old)
+ flush(old)
+ assert 'Older text' not in old.evaluate('JSON.stringify(localStorage)') and 'Queued legacy' not in old.evaluate('JSON.stringify(localStorage)')
+ old.close()
+ sync(b)
+ wait(b,"JSON.parse(localStorage.getItem('camp.together.1')).data.thread?.length===5")
+ assert pet(b,'thread')['chats'][0]['text']=='Older text'
+ assert pet(b,'notes',rb)['notes']==before
+ print('PASS existing and queued messages migrate out of Notes',flush=True)
+ print('PASS sealed partner chat, pending, private meow, two-way emoji, photos and Morse isolation',flush=True)
  assert not any(k in inbox for k in ['tasks','secret','auth','code','profile'])
  print('PASS in-pet emote, meow cooldown, offline note, decode, reply, room validation and no window switch',flush=True)
  offline.add(a)
