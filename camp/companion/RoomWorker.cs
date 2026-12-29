@@ -51,7 +51,7 @@ internal sealed class RoomWorker:IDisposable {
     string html="<!doctype html><meta charset=utf-8><script src='/roomWorker.js'></script>";
     var content=script?Store.Bytes("worker"):System.Text.Encoding.UTF8.GetBytes(html);
     e.Response=env.CreateWebResourceResponse(new MemoryStream(content),200,"OK","Content-Type: "+
-     (script?"application/javascript":"text/html")+"; charset=utf-8\r\nCache-Control: no-store\r\nContent-Security-Policy: default-src 'none'; script-src 'self'; connect-src https:; base-uri 'none'");
+     (script?"application/javascript":"text/html")+"; charset=utf-8\r\nCache-Control: no-store\r\nContent-Security-Policy: default-src 'none'; script-src 'self'; connect-src https: wss://*.supabase.co; base-uri 'none'");
    };
    web.ProcessFailed+=(s,e)=>Failed=true;
    web.WebMessageReceived+=(s,e)=>{

@@ -80,9 +80,9 @@ async function cloud(cfg){
 const {url, publishableKey: publicKey, table} = require('./cloud.json')
 const base = url + '/rest/v1/' + (table==='camp_boss_sync'?'camp_boss_sync':'camp_sync') + '?slot=eq.1'
 export const hasCloud = /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url) && publicKey.startsWith('sb_publishable_')
-async function paired(cfg){
+async function personalRequest(pass){
  if (!hasCloud) throw Error("Cloud not configured")
- const access=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode('camp-cloud-access:'+cfg.pass))),v=>v.toString(16).padStart(2,'0')).join('')
+ const access=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode('camp-cloud-access:'+pass))),v=>v.toString(16).padStart(2,'0')).join('')
  const request=async(query,data)=>{
   const ctl=new AbortController(),stop=setTimeout(()=>ctl.abort(),15000)
   try{
@@ -95,6 +95,14 @@ async function paired(cfg){
    return rows[0]
   }finally{clearTimeout(stop)}
  }
+ return request
+}
+export async function verifyPersonalCode(pass){
+ const request=await personalRequest(pass)
+ await request('&select=revision')
+}
+async function paired(cfg){
+ const request=await personalRequest(cfg.pass)
  let rev=(await request('&select=revision')).revision
  let remote
  if(rev!==revision&&rev>0){

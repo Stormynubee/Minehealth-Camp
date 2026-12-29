@@ -12,7 +12,7 @@
   <a href="docs/camp/BUILD.md"><img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-92ccff?style=flat-square&amp;labelColor=20243d"></a>
   <a href="docs/camp/BUILD.md#android"><img alt="Android 8+" src="https://img.shields.io/badge/Android-8%2B-b0ee78?style=flat-square&amp;labelColor=20243d"></a>
   <a href="docs/camp/SYNC.md"><img alt="Storage local first" src="https://img.shields.io/badge/Storage-local%20first-fbd389?style=flat-square&amp;labelColor=20243d"></a>
-  <a href="CHANGELOG.md"><img alt="Boss Trail 3.7.27" src="https://img.shields.io/badge/Boss_Trail-3.7.27-cdb4ff?style=flat-square&amp;labelColor=20243d"></a>
+  <a href="CHANGELOG.md"><img alt="Boss Trail 3.7.28" src="https://img.shields.io/badge/Boss_Trail-3.7.28-cdb4ff?style=flat-square&amp;labelColor=20243d"></a>
 </p>
 <p align="center">
   <b><a href="https://github.com/Stormynubee/Minehealth-Camp/archive/refs/heads/main.zip">Download source</a> · <a href="#download-minehealth-camp">Install Camp</a> · <a href="docs/camp/BUILD.md">Native builds</a> · <a href="docs/camp/SYNC.md">Pair devices</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="CONTRIBUTING.md">Contribute</a></b>
@@ -20,13 +20,13 @@
 
 ## Download Minehealth Camp
 
-### Boss Trail 3.7.27
+### Boss Trail 3.7.28
 
 **[Windows x64 with Miso](https://github.com/Stormynubee/Minehealth-Camp/releases/latest/download/Minehealth-Boss-Trail-Windows-x64.zip)** · **[Android APK](https://github.com/Stormynubee/Minehealth-Camp/releases/latest/download/Minehealth-Boss-Trail.apk)** · [Release notes and checksums](https://github.com/Stormynubee/Minehealth-Camp/releases/latest)
 
 On Windows, extract the ZIP and run **Minehealth-Boss-Trail.exe**. The optional desktop companion keeps the filename **Miso-3.7.0.exe** for existing shortcuts. Both apps check for signed updates at launch and every 15 minutes while running, including in the tray. From 3.7.17 onward, both apps restart themselves to apply a verified update when idle. If you are upgrading from an earlier version, quit each app from the tray and reopen it once after the download. Windows may show a publisher warning because the executables lack Authenticode signatures.
 
-The Android app remains at 3.7.19 and receives web build 15 automatically. It keeps the Windows conversation out of Room notes. Boss Trail 3.7.19 for Android 8+ checks for signed updates every 15 minutes while in the foreground and catches up when you return. Tap the gear and look at **App updates** for a manual check, installation or a fresh download. From 3.7.17 onward, automatic downloads install when Camp is idle in the foreground. Android may require approval or a tap to return to Camp. Older versions need one last installation through **App updates** or a fresh launch. Internet sync is optional. Updates work without PC pairing.
+The Android app remains at 3.7.19 and receives web build 16 automatically. It keeps the Windows conversation out of Room notes. Boss Trail 3.7.19 for Android 8+ checks for signed updates every 15 minutes while in the foreground and catches up when you return. Tap the gear and look at **App updates** for a manual check, installation or a fresh download. From 3.7.17 onward, automatic downloads install when Camp is idle in the foreground. Android may require approval or a tap to return to Camp. Older versions need one last installation through **App updates** or a fresh launch. Internet sync is optional. Updates work without PC pairing.
 
 Camp waits for 30 seconds of inactivity and pauses updates during active timers, open questions and unfinished edits. Complete or clear drafts and return to Camp to let it update. Miso waits for a break in play and a quiet focus panel or a hidden panel.
 
@@ -66,7 +66,7 @@ On Android, open **Boards → Limits** for instructions on setting YouTube’s o
 
 ### Connect to your partner from Windows or Android
 
-Use Boss Trail web build 15. Open **Room** with the blue gem. Both Windows users can use the same [Windows ZIP](https://github.com/Stormynubee/Minehealth-Camp/releases/latest/download/Minehealth-Boss-Trail-Windows-x64.zip). Extract it, run **Minehealth-Boss-Trail.exe** and check for updates.
+Use Boss Trail web build 16. Open **Room** with the blue gem. Both Windows users can use the same [Windows ZIP](https://github.com/Stormynubee/Minehealth-Camp/releases/latest/download/Minehealth-Boss-Trail-Windows-x64.zip). Extract it, run **Minehealth-Boss-Trail.exe** and check for updates.
 
 1. **On your host PC or phone**, select **Create invite → Copy invite**. Send the DUO code privately. For first-time Android setup, use your private HOST code or scan the QR under **Room → Set up Android host** on the original PC. Confirm **Enable hosting**.
 2. **On your partner’s PC**, copy the invite and select **Room → Paste & join** within 15 minutes. If clipboard access is unavailable, paste the code in the box and press Enter.
@@ -158,17 +158,22 @@ Right-click either cat to open the menu. The portrait matches the cat you clicke
 
 **Moonrise on Windows** opens with your typing shortcut while Miso is running. Pair in Camp’s Room once. After that, Miso can sync messages, photos, reactions, stars and meows while Camp is fully closed. If Camp has a password, unlock it and enable **Allow Miso to access Room** under Room → Stickers to allow access after exit. Changing the password resets this permission. Type with the desktop focused. An active text field in another app can receive the same characters. The key icon inside Moonrise replaces the default shortcut on this PC. Choose a unique sequence and keep it somewhere safe. The default is in the source history. The shortcut controls the window and does not replace locking your Windows account.
 
+Update both Windows PCs for live typing and GIFs. **Typing…** appears under the title while the other person writes. It clears on send, when focus leaves the editor or after a short pause. The live channel only sends encrypted signals. If it drops, Camp continues checking for messages.
+
+Choose **GIF** beside the smile to preview a cat loop or attach a local GIF. Add a caption and press **Send**. Local GIFs support up to 146 KiB, 800 pixels per side, 100 frames and four million total frame pixels. The picker includes 420 color emoji and six Miso expressions. Hover for supported shortcodes or try `:sob:`, `:skull:`, `:loaf:` and `:catjam:`. Shortcodes expand on send.
+
 Right-click a message or hover and click the smile to react. Pick the same reaction again to remove it. Each shortcut opening shares a timestamped system notice with the other PC. Only the latest opening per side is kept. The shortcut itself stays local.
 
 Drag Moonrise’s edges or corners to resize it. Double-click its banner to maximize or restore. Minimize keeps the draft off the taskbar until you use the shortcut again. **Ctrl + plus** and **Ctrl + minus** zoom the conversation and composer. **Ctrl + 0** resets zoom.
 
-Press `'` anywhere on the ordinary Windows desktop or **Esc** inside Moonrise to dismiss it and discard unsent drafts. **Ctrl+F** searches the conversation. Hover over a message to reply. Paste or drop a photo, or choose one with the image button. Photos are resized and converted to JPEG. A check mark means synced to the room. Moonrise keeps up to 60 recent messages, fewer with large photos. The moon or sun switches themes.
+Press `'` anywhere on the ordinary Windows desktop or **Esc** inside Moonrise to dismiss it and discard unsent drafts. **Ctrl+F** searches the conversation. Hover over a message to reply. Paste or drop a photo, or choose one with the image button. Photos are resized and converted to JPEG. A check mark means synced to the room. Moonrise keeps up to 60 recent messages, fewer with large photos or GIFs. The moon or sun switches themes.
 
 **A glowing gold star** appears over Pip when a Moonrise message arrives while the window is closed. If Pip is away, it follows Miso. It stays through restarts until you open Moonrise on this PC. The first update may show a star for an earlier message because previous versions did not track reads. Keep Miso running for new alerts. A mint up-arrow on the cats indicates a Miso update. The arrow on Camp’s settings gear indicates a Camp update. The brief meow moon works independently.
 
 Messages use the paired room and stay out of Notes, room badges, the desktop menu and the AI conversation. The separate **AI chat** tab and **AI study chat** menu item open Miso’s study assistant. Shared tasks, stickers and room membership remain visible in Camp. Personal Notes never go into room sync or backups. See [privacy limits](SECURITY.md#focus-reminders-and-together).
 
 <p align="center"><img src="docs/camp/miso-chat.png" width="47%" alt="Moonrise in dark mode with a reply, emojis and photo"> <img src="docs/camp/miso-chat-light.png" width="47%" alt="Moonrise in light mode"></p>
+<p align="center"><img src="docs/camp/miso-gifs.png" width="47%" alt="Moonrise cat GIF picker"> <img src="docs/camp/miso-cats.png" width="47%" alt="Moonrise cat emoji and shortcuts"></p>
 
 The color emoji artwork uses Twemoji (CC BY 4.0). The two meows adapt [Dan Crosby’s recording of Silas](https://commons.wikimedia.org/wiki/File:Meow.ogg) under [CC BY-SA 3.0](camp/companion/res/meow-LICENSE.txt).
 

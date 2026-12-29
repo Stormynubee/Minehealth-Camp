@@ -99,6 +99,19 @@ with sync_playwright() as pl:
    if op!='read':db['rev']+=1
    return reply(**{**db,'body':db['body'] if op in ('read','join') and r.get('expected')!=db['rev'] else None})
   p.route('https://**/*',serve)
+  p.add_init_script("""
+   window.outgoing=[]
+   window.WebSocket=class {
+    constructor(){window.wire=this;this.readyState=1;setTimeout(()=>this.onopen(),5)}
+    close(){this.readyState=3;this.onclose()}
+    send(raw){
+     const m=JSON.parse(raw)
+     if(m.event==='phx_join'||m.event==='heartbeat')
+      this.onmessage({data:JSON.stringify({...m,event:'phx_reply',payload:{status:'ok'}})})
+     if(m.event==='broadcast')outgoing.push(m)
+    }
+   }
+  """)
   if not phone:p.add_init_script("""window.chrome=window.chrome||{};window.signals=[];window.guards=[];window.notices=[];window.petFrames=[];window.chrome.webview={addEventListener(){},postMessage(m){
     if(m.cmd==='room-ready')window.workerStatus=m.error;
     if(m.cmd==='pet-reply')window.mail=JSON.parse(m.reply);
@@ -265,6 +278,22 @@ with sync_playwright() as pl:
  print('PASS emote preview, direct replies, replay, reconnect and history',flush=True)
  ra,rb=pet(a,'status')['room'],pet(b,'status')['room']
  assert ra and rb and ra!=rb
+ def relay_signal(sender,recipient):
+  sender.wait_for_function("outgoing.length>0",timeout=3000)
+  msg=sender.evaluate("outgoing.pop()")
+  assert 'typing' not in str(msg) and 'refresh' not in str(msg) and seed not in str(msg)
+  recipient.evaluate("m=>wire.onmessage({data:JSON.stringify(m)})",msg)
+ for sender,recipient,room in [(a,b,ra),(b,a,rb)]:
+  sender.evaluate("outgoing.length=0")
+  assert pet(sender,'typing',room,'1')['accepted']
+  relay_signal(sender,recipient)
+  assert pet(recipient,'thread')['typing'] and not pet(sender,'thread')['typing']
+  if sender==a:
+   assert pet(sender,'typing',room,'0')['accepted']
+   relay_signal(sender,recipient)
+  else:recipient.wait_for_timeout(4600)
+  assert not pet(recipient,'thread')['typing']
+ print('PASS two-way encrypted typing, stop and lost-stop expiry',flush=True)
  assert pet(a,'write',rb,'do not send').get('error')
  assert pet(a,'write',ra,'a'*241).get('error')
  assert pet(a,'emote',ra,'invalid').get('error')
@@ -319,6 +348,10 @@ with sync_playwright() as pl:
  assert set(peek)==set('paired online quiet room pending meowAt incomingId meowId meowTime meowCoat'.split())
  assert 'Hello partner' not in str(peek) and testimg not in str(peek)
  cl=pet(b,'thread')
+ brief=pet(b,'thread',rb,cl['tag'])
+ assert brief['unchanged'] and 'chats' not in brief and 'Hello partner' not in str(brief)
+ assert pet(b,'dismiss',rb)['accepted']
+ assert pet(b,'thread')['chats']==cl['chats']
  assert peek['incomingId']==cl['incomingId']==cl['chats'][-1]['id']
  assert pet(a,'peek')['incomingId']==''
  assert len(cl['chats'])==2 and cl['chats'][0]['text']=='Hello partner 📚' and not cl['chats'][0]['mine'] and cl['chats'][1]['image'].startswith('data:image/png')
@@ -388,6 +421,15 @@ with sync_playwright() as pl:
  assert pet(b,'thread')['chats'][0]['text']=='Older text'
  assert pet(b,'notes',rb)['notes']==before
  print('PASS existing and queued messages migrate out of Notes',flush=True)
+ gif='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='
+ b.evaluate("outgoing.length=0")
+ assert pet(b,'thread-send',rb,'',image=gif)['accepted']
+ flush(b)
+ relay_signal(b,a)
+ wait(a,"JSON.parse(localStorage.getItem('camp.together.1')).data.thread?.length===6")
+ assert pet(a,'thread')['chats'][-1]['image']==gif
+ assert gif not in a.evaluate('JSON.stringify(localStorage)')
+ print('PASS GIF delivery, realtime refresh and unchanged thread replies',flush=True)
  print('PASS sealed partner chat, pending, private meow, two-way emoji, photos and Morse isolation',flush=True)
  assert not any(k in inbox for k in ['tasks','secret','auth','code','profile'])
  print('PASS in-pet emote, meow cooldown, offline note, decode, reply, room validation and no window switch',flush=True)
@@ -499,7 +541,7 @@ with sync_playwright() as pl:
  assert standalone and pet(a,'thread-send',standalone,'Standalone test')['accepted']
  flush(a)
  sync(b)
- wait(b,"JSON.parse(localStorage.getItem('camp.together.1')).data.thread.length===6")
+ wait(b,"JSON.parse(localStorage.getItem('camp.together.1')).data.thread.length===7")
  assert pet(b,'thread')['chats'][-1]['text']=='Standalone test'
  assert pet(b,'opened',rb)['accepted']
  flush(b)

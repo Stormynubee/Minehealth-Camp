@@ -6,11 +6,13 @@ key='4'*32
 access=hashlib.sha256(('camp-cloud-access:'+key).encode()).hexdigest()
 ticket={}
 errors=[]
+reject=False
 def click(p,s):p.get_by_role('button',name=s,exact=True).click()
 def api(route):
  req=route.request
  if '/camp_boss_sync?' in req.url:
-  assert req.headers['x-camp-access']==access
+  if reject or req.headers['x-camp-access']!=access:
+   return route.fulfill(json=[],headers={'access-control-allow-origin':'*'})
   return route.fulfill(json=[{'revision':0}] if req.method=='GET' else [{'revision':req.post_data_json['revision']}],headers={'access-control-allow-origin':'*'})
  assert '/camp_phone_qr?' in req.url
  assert key not in (req.post_data or '')
@@ -78,7 +80,21 @@ with sync_playwright() as pl:
  phone.get_by_text('Camera unavailable.',exact=False).wait_for()
  click(phone,'Cancel')
  # Simulate an external camera opening the HTTPS link while Camp is running.
+ # A previously accepted code can be revoked. The installer now has the replacement.
+ reject=True
+ pc.get_by_label('Minehealth pairing code').fill('b'*32)
+ click(pc,'Save connection')
+ pc.get_by_text('Code rejected.',exact=False).first.wait_for()
+ reject=False
+ key='7'*32
+ access=hashlib.sha256(('camp-cloud-access:'+key).encode()).hexdigest()
+ pc.evaluate('v=>window.saved=v',key)
  click(pc,'Show pairing QR')
+ pc.get_by_text('Restore Device sync?').wait_for()
+ click(pc,'Cancel')
+ assert not ticket
+ click(pc,'Show pairing QR')
+ click(pc,'Use saved code & show QR')
  pc.locator('.qrPair canvas').wait_for()
  pic=pc.locator('.qrPair canvas').evaluate('el=>el.toDataURL()')
  reader=br.new_page(viewport={'width':390,'height':844})

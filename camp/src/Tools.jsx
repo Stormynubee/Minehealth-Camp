@@ -9,7 +9,7 @@ import {locationOf} from './travel'
 import {EmoteButton} from './Emotes'
 import {Pet,Motes} from './Scene'
 import {Card,Empty,Remove} from './components/Camp'
-import {seal,openBox,download,configure,prefs,status,watchSync,win,phone,sync,send,hasCloud} from './bridge'
+import {seal,openBox,download,configure,verifyPersonalCode,prefs,status,watchSync,win,phone,sync,send,hasCloud} from './bridge'
 import {Cloud,Lock,Cat,Save} from 'lucide-react'
 import {toast} from 'sonner'
 function Updates({service}){
@@ -31,7 +31,14 @@ export function Connect(){
  if(c.mode==='join'&&!/^[a-f0-9]{32}$/.test(c.pass||''))return toast.error('Enter the 32 characters shown on the PC.')
  if(c.mode==='join'&&!/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(c.ip||''))return toast.error('Use the private address shown on your PC.')
  if(c.mode==='cloud'&&(!/^https:\/\//.test(c.url||'')||!(c.pass?.length>=16&&c.token?.length>=32)||c.token===c.pass))return toast.error('Check HTTPS address and use separate token and encryption password.')
- try{await configure(c);reveal(false);toast('Connection preference saved')}catch(x){toast.error(x.message)}}
+ try{
+  wait(true)
+  if(c.mode==='paired')await verifyPersonalCode(c.pass)
+  await configure(c);reveal(false);toast('Connection preference saved')
+ }catch(x){
+  toast.error(x.message==='code'?'Code rejected. Use your personal Device sync code or pair by QR. Your connection settings are unchanged.':x.name==='AbortError'||x instanceof TypeError?'Could not verify the connection. Try again when online.':x.message)
+ }finally{wait(false)}
+ }
  async function backup(){
  if(pass.length<12)return toast.error('Use at least 12 characters for the backup password.')
  wait(true);try{download(await seal(snapshot(),pass))}finally{wait(false)}}
@@ -45,7 +52,7 @@ export function Connect(){
  <select aria-label="Connection" value={c.mode} onChange={e=>{let mode=e.target.value;set(mode===prefs().mode?prefs():mode==='host'?{mode,pass:uid()}:{mode});reveal(false)}}>
  <option value="off">Local only</option>{hasCloud&&<option value="paired">Internet sync (Supabase)</option>}{!phone&&<option value="host">Host on my private Wi-Fi</option>}{!win&&<option value="join">Pair with my PC</option>}<option value="cloud">Private HTTPS server</option></select>
  {c.mode==='paired'&&<>
- <div className="cloudNote"><b>Internet sync</b><p>Use the same private code on both devices. Your fight and personal Camp records merge through an encrypted cloud save. Mobile data works too. Keep the code private.</p>
+ <div className="cloudNote"><b>Internet sync</b><p>Use your personal Device sync code on both devices. Room codes only work in Room. Your fight and personal Camp records merge through an encrypted cloud save. Mobile data works too. Keep the code private.</p>
  </div>
  <label>Minehealth pairing code<input autoComplete="off" spellCheck="false" autoCapitalize="none" type={show?'text':'password'} value={show?(c.pass||'').match(/.{1,4}/g)?.join(' ')||'':c.pass||''} onChange={e=>set({...c,pass:e.target.value.toLowerCase().replace(/[\s-]/g,'')})}/></label>
  {prefs().mode==='paired'&&s.ok&&<a href="#Miso">Visit Miso’s den →</a>}</>}
@@ -53,7 +60,7 @@ export function Connect(){
  {c.mode==='join'&&<>{field('ip','PC address')}{field('pass','Pairing key',true)}<p>Keep both apps open during pairing. Your phone can save changes without the PC.</p></>}
  {c.mode==='cloud'&&<>{field('url','HTTPS server address')}{field('token','Server token',true)}{field('pass','Separate encryption password',true)}<p>Use your own Minehealth relay and the same credentials on both devices.</p></>}
  {c.mode!=='off'&&<><button type="button" onClick={()=>reveal(!show)}>{show?'Hide':'Show'} connection details</button><p>Encrypted sync includes health logs, alarms, tasks and locked journal entries. Keys stay in this device’s app storage. Sync runs while the app is open.</p></>}
- <button className="primary">Save connection</button>{prefs().mode!=='off'&&<button type="button" onClick={sync}>Sync now</button>}</form></Card>
+ <button className="primary" disabled={busy}>Save connection</button>{prefs().mode!=='off'&&<button type="button" onClick={sync}>Sync now</button>}</form></Card>
  <Card name="Backups" icon={Save}><p>Save an encrypted copy before reinstalling. Keep the password somewhere safe. Active timers sync too. Connection details stay on this device.</p>
  <label>Backup password<input type="password" value={pass} onChange={e=>password(e.target.value)} autoComplete="off"/></label>
  <button disabled={busy} onClick={backup}>Save encrypted backup</button><hr/>

@@ -9,7 +9,8 @@ namespace Miso {
 public partial class Cat {
  public class Mailbox {
   public string room="",error="",meowId="",incomingId;
-  public bool paired,online,quiet,accepted;
+  public bool paired,online,quiet,accepted,unchanged,typing;
+  public string tag="";
   public int pending,meowCoat;
   public long meowAt,meowTime;
   public ChatLine[] chats;

@@ -5,6 +5,7 @@ import {encode,decode} from './morse'
 import {emoteFor,validCoat} from './emoteCatalog'
 import {isChat,isNote,validImage,sealChat,readChat,appendChat,validThread,thread,migrateChat} from './roomChat'
 import cloud from './roomConfig'
+import {roomLive} from './roomLive'
 
 // A separate local store and separate endpoint. Never read the personal snapshot.
 const key='camp.together.1'
@@ -85,13 +86,23 @@ function refresh(){
  emit()
 }
 refresh()
+let live,tag='',decoded=new Map(),lastThread=0
+function resetLive(){
+ live?.close()
+ live=win&&state.paired&&state.secret&&cloud.url?roomLive(cloud,state,digest,schedule):null
+ decoded.clear()
+ tag=uid()
+}
 function save(next){
  localStorage.setItem(key,JSON.stringify(next))
- if(state.auth!==next.auth||state.secret!==next.secret)petHandle=uid()
+ const switched=state.auth!==next.auth||state.secret!==next.secret||state.paired!==next.paired
+ if(switched)petHandle=uid()
+ if(next.data!==state.data||next.queue!==state.queue)tag=uid()
  state=next
+ if(switched)resetLive()
  refresh()
 }
-function status(text,online=false){info={text,online};refresh()}
+function status(text,online=false){if(text===info.text&&online===info.online)return;info={text,online};refresh()}
 const observe=f=>{listeners.add(f);return()=>listeners.delete(f)}
 export const jointEnd=()=>view.focus?.end||0
 export const useDuo=()=>useSyncExternalStore(observe,()=>view)
@@ -235,7 +246,11 @@ export async function disconnect(){
   save(blank());status('')
  }catch(e){throw Error(explain(e))}finally{active=false}
 }
-function schedule(){clearTimeout(timer);timer=setTimeout(syncRoom,160)}
+let wakeAgain=false
+function schedule(){
+ clearTimeout(timer)
+ timer=setTimeout(()=>{if(syncing)wakeAgain=true;else syncRoom()},45)
+}
 export function change(kind,value){
  if(!state.paired)return
  if(state.queue.length>=80)throw Error('Reconnect before making more changes.')
@@ -257,7 +272,10 @@ export function change(kind,value){
 let syncing
 export function syncRoom(){
  if(!state.auth||active)return syncing
- syncing=exchangeRoom().finally(()=>{syncing=null})
+ syncing=exchangeRoom().finally(()=>{
+  syncing=null
+  if(wakeAgain){wakeAgain=false;schedule()}
+ })
  return syncing
 }
 async function exchangeRoom(){
@@ -281,6 +299,7 @@ async function exchangeRoom(){
    if(payload.length>1048576)throw Error('size')
    const w=await rpc('write',state,{expected:state.rev,payload})
    save({...state,rev:w.rev,data,queue:state.queue.slice(count)})
+   live?.signal('refresh')
    if(state.queue.length)schedule()
   }
   status(r.paired?'Connected':'Waiting for teammate',true)
@@ -304,10 +323,21 @@ async function petMail(r){
   info.incomingId=thread(state.data).filter(m=>m.by!==state.side).at(-1)?.id||''
  if(r.op==='thread'||r.op==='chat-list'){
   const pending=new Set(state.queue.filter(op=>isChat(op)||op.kind==='reaction').map(op=>op.value.id))
+  lastThread=Date.now()
+  Object.assign(info,{tag,typing:!!live?.typing,pending:pending.size})
+  if(paired&&r.room===petHandle&&r.value===tag)return {...info,unchanged:true}
   const data=state.queue.reduce(apply,state.data)
   const list=paired?thread(data):[]
+  // Bound the decrypted cache to exactly the visible conversation. Identical
+  // ciphertext survives a Room refresh, including reaction-only edits.
+  const cache=new Map()
+  for(const m of list){
+   const hit=decoded.get(m.id)
+   const same=m.body&&hit&&hit.body===m.body&&hit.by===m.by&&hit.time===m.time
+   cache.set(m.id,{body:m.body,by:m.by,time:m.time,result:same?hit.result:readChat(m,state.secret)})
+  }
   const other=state.side==='host'?'guest':'host'
-  const chats=await Promise.all(list.map(async m=>({id:m.id,mine:m.by===state.side,...await readChat(m,state.secret),time:m.time,pending:pending.has(m.id),
+  const chats=await Promise.all(list.map(async m=>({id:m.id,mine:m.by===state.side,...await cache.get(m.id).result,time:m.time,pending:pending.has(m.id),
    mineReaction:m[state.side+'Reaction']||'',otherReaction:m[other+'Reaction']||''})))
   const notice=data.opened?.[other]
   if(paired&&notice){
@@ -315,7 +345,8 @@ async function petMail(r){
    chats.splice(index<0?chats.length:index,0,{id:notice.id,system:true,time:notice.time,text:'Moonrise opened on the other PC'})
   }
   if(info.room!==petHandle&&paired)return {error:'Room changed.'}
-  return {...info,chats,pending:pending.size}
+  if(info.tag===tag)decoded=cache
+  return {...info,chats}
  }
  if(!paired)return info
  if(r.op==='peek'){
@@ -326,6 +357,14 @@ async function petMail(r){
  }
  if(r.op==='status')return info
  if(r.room!==petHandle)return {...info,error:'Room changed. Check your teammate before sending.'}
+ if(r.op==='dismiss'){
+  decoded.clear()
+  return {...info,accepted:true}
+ }
+ if(r.op==='typing'){
+  live?.signal(r.value==='1'?'typing':'stop')
+  return {...info,accepted:true}
+ }
  if(r.op==='opened'||r.op==='reaction'){
   if(state.queue.length>=80)return {...info,error:'Reconnect before sending more.'}
   const value={by:state.side,time:Date.now(),id:uid()}
@@ -391,9 +430,13 @@ async function petRequest(e){
 }
 
 export function startDuo(){
- if(win&&!petHandle){petHandle=uid();onNative(petRequest)}
+ if(win&&!petHandle){petHandle=uid();resetLive();onNative(petRequest)}
  syncRoom()
- setInterval(()=>{if(!document.hidden)syncRoom()},5000)
+ setInterval(()=>{
+  // Also drop plaintext after a companion crash or handoff with no dismiss event.
+  if(decoded.size&&Date.now()-lastThread>10000)decoded.clear()
+  if(!document.hidden)syncRoom()
+ },5000)
  if(win)onNative(e=>{if(e.type==='duo-poll'&&document.hidden)syncRoom()})
  window.addEventListener('online',syncRoom)
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRoom()})

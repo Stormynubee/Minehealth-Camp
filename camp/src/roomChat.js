@@ -5,11 +5,11 @@ const utf8=new TextEncoder()
 const legacy=m=>m.text!==undefined||m.image!==undefined
 export const isChat=op=>op.kind==='chat'||(op.kind==='message'&&legacy(op.value))
 export const isNote=m=>!legacy(m)
-export const validImage=s=>typeof s==='string'&&s.length<=200000&&(s===''||/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s))
+export const validImage=s=>typeof s==='string'&&s.length<=200000&&(s===''||/^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(s))
 function chatBody(text='',image='',replyTo=''){
  if(typeof text!=='string'||(!text.trim()&&!image))throw Error('Write a message or add an image.')
  if(text.length>2000)throw Error('Keep messages under 2000 characters.')
- if(!validImage(image))throw Error('Use a PNG, JPG or WEBP image.')
+ if(!validImage(image))throw Error('Use a PNG, JPG, GIF or WEBP image.')
  if(replyTo&&!/^[a-f0-9]{32}$/.test(replyTo))throw Error('Invalid reply.')
  return {text:text.trim(),image,replyTo}
 }
@@ -26,7 +26,13 @@ const params=(m,iv)=>({name:'AES-GCM',iv,additionalData:utf8.encode(JSON.stringi
 export async function sealChat(m,secret){
  const {id,by,time}=m
  const iv=crypto.getRandomValues(new Uint8Array(12))
- const data=await crypto.subtle.encrypt(params(m,iv),await key(secret),utf8.encode(JSON.stringify(chatBody(m.text,m.image,m.replyTo))))
+ const body=chatBody(m.text,m.image,m.replyTo)
+ // Older clients can still read the caption and the rest of the conversation.
+ if(body.image.startsWith('data:image/gif;')){
+  body.gif=body.image;body.image=''
+  if(!body.text){body.text='GIF';body.noCaption=true}
+ }
+ const data=await crypto.subtle.encrypt(params(m,iv),await key(secret),utf8.encode(JSON.stringify(body)))
  const bytes=new Uint8Array(12+data.byteLength)
  bytes.set(iv);bytes.set(new Uint8Array(data),12)
  let raw=''
@@ -37,8 +43,8 @@ export async function readChat(m,secret){
  if(!m.body)return chatBody(m.text,m.image,m.replyTo)
  const bytes=Uint8Array.from(atob(m.body),c=>c.charCodeAt(0))
  const plain=await crypto.subtle.decrypt(params(m,bytes.subarray(0,12)),await key(secret),bytes.subarray(12))
- const {text,image,replyTo}=JSON.parse(new TextDecoder().decode(plain))
- return chatBody(text,image,replyTo)
+ const {text,image,replyTo,gif,noCaption}=JSON.parse(new TextDecoder().decode(plain))
+ return chatBody(gif&&noCaption?'':text,gif||image,replyTo)
 }
 export function appendChat(list=[],m){
  if(list.some(x=>x.id===m.id))return list

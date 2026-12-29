@@ -33,6 +33,9 @@ public partial class Cat {
  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
  List<ChatLine> chats=new List<ChatLine>();
+ string threadTag="";
+ long typingAt;
+ bool otherTyping;
  string chatRoom="",partnerDraft="",pendingImage="",chatListKey="",chatError="";
  bool chatPaired,chatOnline,chatFetching,chatSending;
  int chatPending,chatSession;
@@ -79,6 +82,10 @@ public partial class Cat {
   emojiMap=new Dictionary<string,int>();emojiSprites=new Dictionary<string,CroppedBitmap>();
   try{
    emojiAtlas=Art("emoji");
+   for(int j=0;j<catTokens.Length;j++){
+    emojiMap[catTokens[j]]=-1-j;
+    emojiMaxKey=Math.Max(emojiMaxKey,catTokens[j].Length);
+   }
    foreach(string line in Store.Read("emojimap").Split('\n')){
     string[] p=line.TrimEnd('\r').Split('\t');
     int i;if(p.Length<2||!int.TryParse(p[1],out i))continue;
@@ -91,6 +98,7 @@ public partial class Cat {
   var cached=emojiSprites.ContainsKey(emoji)?emojiSprites[emoji]:null;
   if(cached!=null)return cached;
   int i;if(!emojiMap.TryGetValue(emoji,out i))return null;
+  if(i<0)return Frame((-1-i)%5,catPoses[-1-i],3);
   int x=(i%EmojiCols)*EmojiCell,y=(i/EmojiCols)*EmojiCell;
   if(y+EmojiCell>emojiAtlas.PixelHeight||x+EmojiCell>emojiAtlas.PixelWidth)return null;
   var crop=new CroppedBitmap(emojiAtlas,new Int32Rect(x,y,EmojiCell,EmojiCell));crop.Freeze();
@@ -108,7 +116,7 @@ public partial class Cat {
  }
  static bool TryEmojiAt(string text,int index,out string found){
   found=null;LoadEmoji();
-  if(emojiMap==null||emojiMap.Count==0)return false;
+  if(text[index]<0x2000||emojiMap==null||emojiMap.Count==0)return false;
   int max=Math.Min(emojiMaxKey,text.Length-index);
   for(int len=max;len>=1;len--){
    string s=text.Substring(index,len);
@@ -136,10 +144,15 @@ public partial class Cat {
   }
   flush();
  }
- static readonly string[] emojiNames={"All","Faces","Cats","Hearts","Night","Study","Snacks","Nature","Symbols"};
+ static readonly string[] emojiNames={"All","Cats","GIFs","Vibes","Chat","Hands","Arcade","Animals","Faces","Hearts","Night","Study","Snacks","Nature","Symbols"};
  static readonly string[][] emojiGroups={
+  new[]{"Vibes","💀","😭","🗿","🤡","💅","🫡","🫥","🫶","🫰","🫵","🥀","💯","🔥","🧢","🫦","🥶","😮‍💨","🤌","🤝","🙏","🧍","👁️","👄","👀","🧠","🗣️","🫨","🫩","🤨","🧐","🤓","🤯","🫤","🤫","🤠","🫟","🫠","🤷","🤦","🫴","🫳","🫸","🫷","💢","😈","🤖","👽","🛸","🫀","🪫","🫎"},
+  new[]{"Chat","😀","😃","😄","😁","😆","😅","🤣","😂","🙂","😉","😊","😇","🥰","😍","🤩","😘","😏","😛","😜","🤪","😝","🤑","🤔","😐","😑","😒","😬","🤥","🤤","😷","🤒","🤕","🤢","🤮","🤧","🥵","😵","🤐","🥴","🥳","🥸","😎","😕","😟","🙁","😮","😯","😲","😦","😧","😨","😰","😥","😱","😖","😣","😞","😩","😫","😡","😠","🤬","👿","☠️","💩","🫪"},
+  new[]{"Hands","👋","🖐️","✋","🖖","👌","🤏","✌️","🤞","🤟","🤘","🤙","👈","👉","👆","👇","☝️","👍","👎","✊","👊","🤛","🤜","👏","🙌","👐","🤲","✍️","💪","🫱","🫲","👂"},
+  new[]{"Arcade","🎮","🕹️","👾","🎲","🎯","🏆","🎉","🎊","🪩","🎤","🎹","🥁","🎸","🎨","📸","📱","📀","🔊","🔇","🔔","💬","🗯️","💭","💥","💦","💨","⚡","🚀","🌍","💎","👑","🦾","⚔️","🛡️","🧨","🧲","👍","✅","❌","💜","🆗","🆘","🌀","🔮","🚨","📈","📉","🥇","🥈","🥉","🏁"},
+  new[]{"Animals","🐯","🦁","🐶","🐕","🐩","🦝","🐺","🐻","🐨","🦦","🐭","🐹","🐰","🦔","🐀","🐸","🐣","🐥","🐤","🦆","🐷","🐮","🐵","🙈","🙉","🙊","🦄","🐙","🦈","🐬","🦇","🦖","🦕","🐉","🦜","🕊️","🦢","🐍","🐡","🐠","🐳","🦭","🦑","🦞","🦀","🦐","🪼","🦥","🦨","🦫","🐿️","🦘","🦙","🦌","🦛","🦧","🦍","🪿","🦤","🐲","🦎","🪲","🐞","🐛","🐜","🪱","🪳","🐽"},
   new[]{"Faces","😭","🥺","🫠","🥲","😌","😔","😴","😪","🥹","🫢","🤭","🫣","😳","😶","🌚","🌝","🙃","😵‍💫","😮‍💨","😤","😢","😓","🥱","🤗","🫂","😋","😗","😙","😚","💀","👻"},
-  new[]{"Cats","🐱","😺","😸","😹","😻","😼","😽","🙀","😿","😾","🐈","🐈‍⬛","🐾","🦋","🐝","🐌","🐢","🐦","🦉","🐇","🦊","🐼","🐧","🕊️","🐟","🧶","🪶"},
+  new[]{"Cats","🐱‍🌟","🐱‍💤","🐱‍🎵","🐱‍💗","🐱‍❓","🐱‍📚","🐱","😺","😸","😹","😻","😼","😽","🙀","😿","😾","🐈","🐈‍⬛","🐾","🦋","🐝","🐌","🐢","🐦","🦉","🐇","🦊","🐼","🐧","🕊️","🐟","🧶","🪶"},
   new[]{"Hearts","❤️","🩷","🧡","💛","💚","🩵","💙","💜","🖤","🤍","🤎","💔","❣️","💕","💞","💓","💗","💖","💘","💫","✨","⭐","🌟"},
   new[]{"Night","🌙","🌛","🌕","🌖","🌗","🌘","🌑","☁️","🌧️","⛈️","🌈","☀️","❄️","🌊","🫧","💤","🕯️","🌌","🪐","🌠","🌃"},
   new[]{"Study","📚","📖","📝","✏️","🖊️","📎","📌","🗂️","💻","🖥️","🎧","🎵","🎶","🪄","🕰️","⏳","🪞","🛏️","🪟","🧸","🎀","🪴"},
@@ -199,7 +212,7 @@ public partial class Cat {
  bool ChatVisible{get{return chat!=null&&chat.IsVisible;}}
  void MinimizeChat(){
   // Minimize to the pet instead of exposing a conversation thumbnail on the taskbar.
-  minimized=true;chatSession++;chat.Hide();
+  SetTyping(false);minimized=true;chatSession++;chat.Hide();
  }
  void MaximizeChat(){
   chat.WindowState=chat.WindowState==WindowState.Maximized?WindowState.Normal:WindowState.Maximized;
@@ -236,6 +249,7 @@ public partial class Cat {
   chat=GlassChat(w,h,true);
   chat.MinWidth=Math.Min(w,438);chat.MinHeight=Math.Min(h,480);
   chat.MaxWidth=wa.Width;chat.MaxHeight=wa.Height;
+  chat.Deactivated+=delegate{SetTyping(false);};
   chat.StateChanged+=delegate{
    if(maximize==null)return;
    bool full=chat.WindowState==WindowState.Maximized;
@@ -315,6 +329,7 @@ public partial class Cat {
  [DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr owner);
  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h,uint msg,IntPtr w,IntPtr l);
  void ClearThread(){
+  threadTag="";otherTyping=false;typingAt=0;
   chats.Clear();chatListKey="";chatRoom="";chatPaired=false;
   pendingImage=partnerDraft="";emojiCategory="All";SetReply(null);
   if(question!=null){question.Clear();question.IsUndoEnabled=false;question.IsUndoEnabled=true;}
@@ -322,11 +337,14 @@ public partial class Cat {
   reactionBar=null;
   if(draftEmoji!=null)draftEmoji.Children.Clear();
   if(messages!=null)messages.Children.Clear();
+  rendered.Clear();
   if(chatNotice!=null){chatNotice.Text="";chatNotice.Visibility=Visibility.Collapsed;}
   CloseShortcut();HideLightbox();HideEmojiSheet();UpdatePreview();
  }
  void HideChat(){
   if(!ChatVisible&&!minimized)return;
+  SetTyping(false);
+  if(!forestTest&&chatRoom!="")DismissThread(chatRoom);
   minimized=notifyOpen=false;
   chatSession++;
   if(pickingImage){
@@ -404,13 +422,13 @@ public partial class Cat {
  }
  void ShowLightbox(ImageSource img){
   if(lightbox==null)return;
-  lightboxImage.Source=img;lightbox.Visibility=Visibility.Visible;lightbox.Opacity=0;
+  lightboxImage.BeginAnimation(Image.SourceProperty,null);lightboxImage.Source=img;lightbox.Visibility=Visibility.Visible;lightbox.Opacity=0;
   if(SystemParameters.ClientAreaAnimation)lightbox.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(180)){EasingFunction=new QuadraticEase{EasingMode=EasingMode.EaseOut}});
   else lightbox.Opacity=1;
  }
- void HideLightbox(){if(lightbox!=null){lightbox.Visibility=Visibility.Collapsed;if(lightboxImage!=null)lightboxImage.Source=null;}}
+ void HideLightbox(){if(lightbox!=null){lightbox.Visibility=Visibility.Collapsed;if(lightboxImage!=null){lightboxImage.BeginAnimation(Image.SourceProperty,null);lightboxImage.Source=null;}}}
  UIElement BuildChatRoot(){
-  quickButtons.Clear();
+  quickButtons.Clear();rendered.Clear();
   messages=new StackPanel{Margin=new Thickness(6,4,12,10)};
   chatScroll=Scroll(messages);chatScroll.LayoutTransform=new ScaleTransform(zoom,zoom);chatScroll.Margin=new Thickness(12,4,4,2);
   var header=new Border{Height=76,CornerRadius=new CornerRadius(18,18,0,0),ClipToBounds=true,Background=new ImageBrush(Art("sunset")){Stretch=Stretch.UniformToFill}};
@@ -508,6 +526,7 @@ public partial class Cat {
   var inputGrid=new Grid();
   inputGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
   inputGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+  inputGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
   inputGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
   inputGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
   var attach=new Button{Content=ChatIcon("M2.5,3.5 H15.5 V14.5 H2.5 Z M2.5,11.5 L6.8,7.6 L10.5,10.6 L13.3,8.3 L15.5,10.3 M11.4,6.6 A1.1,1.1 0 1 1 11.41,6.6",19,ChatInk,1.5),Background=Brushes.Transparent,BorderThickness=new Thickness(0),Template=SoftHover,Width=38,Height=38,ToolTip="Send an image",Cursor=Cursors.Hand};
@@ -518,15 +537,22 @@ public partial class Cat {
   System.Windows.Automation.AutomationProperties.SetName(emojiButton,"Emoji");
   emojiButton.Click+=delegate{ToggleEmojiSheet();};
   Grid.SetColumn(emojiButton,1);inputGrid.Children.Add(emojiButton);
+  var gif=Btn("GIF",delegate{
+   if(emojiCategory=="GIFs"&&emojiSheet.Visibility==Visibility.Visible)HideEmojiSheet();
+   else{emojiCategory="GIFs";ShowEmojiSheet();}
+  },ChatSubtle,ChatAccent,28,11);
+  gif.Width=36;gif.Padding=new Thickness(0);gif.ToolTip="Cat loops and GIF files";
+  System.Windows.Automation.AutomationProperties.SetName(gif,"Choose GIF");
+  Grid.SetColumn(gif,2);inputGrid.Children.Add(gif);
   var textHost=new Grid{Margin=new Thickness(2,0,4,0)};
   chatHint=T("Write a message…",14,ChatDim);chatHint.Margin=new Thickness(8,0,0,0);chatHint.VerticalAlignment=VerticalAlignment.Center;chatHint.IsHitTestVisible=false;
   question=new TextBox{Text=partnerDraft,AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,MinLines=1,MaxLines=4,MaxHeight=98,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=C(ChatInk),FontSize=14.5,Padding=new Thickness(7,8,7,8),VerticalContentAlignment=VerticalAlignment.Center,CaretBrush=C(ChatInk)};
   question.FontSize=14.5*zoom;question.MaxLength=2000;
-  question.ToolTip="Enter sends • Shift + Enter adds a line";
+  question.ToolTip="Enter sends • Shift + Enter adds a line • Try :sob: :catjam: :skull:";
   System.Windows.Automation.AutomationProperties.SetName(question,"Message");
-  question.TextChanged+=delegate{partnerDraft=question.Text;if(chatHint!=null)chatHint.Visibility=question.Text.Length==0?Visibility.Visible:Visibility.Collapsed;UpdateChatControls();};
+  question.TextChanged+=delegate{partnerDraft=question.Text;SetTyping(!String.IsNullOrWhiteSpace(partnerDraft));if(chatHint!=null)chatHint.Visibility=question.Text.Length==0?Visibility.Visible:Visibility.Collapsed;UpdateChatControls();};
   question.GotFocus+=delegate{if(inputBorder!=null){inputBorder.BorderBrush=C(ChatAccent);inputBorder.BorderThickness=new Thickness(1.6);}};
-  question.LostFocus+=delegate{if(inputBorder!=null){inputBorder.BorderBrush=C(ChatEdge);inputBorder.BorderThickness=new Thickness(1.4);}};
+  question.LostFocus+=delegate{SetTyping(false);if(inputBorder!=null){inputBorder.BorderBrush=C(ChatEdge);inputBorder.BorderThickness=new Thickness(1.4);}};
   question.PreviewKeyDown+=delegate(object obj,KeyEventArgs ev){if(ev.Key==Key.Enter&&Keyboard.Modifiers==ModifierKeys.None){ev.Handled=true;SendPartner();}};
   textHost.Children.Add(question);
   draftEmoji=new Canvas{IsHitTestVisible=false,ClipToBounds=true};
@@ -546,13 +572,13 @@ public partial class Cat {
   editor.SelectionChanged+=delegate{paint();};
   editor.AddHandler(ScrollViewer.ScrollChangedEvent,new ScrollChangedEventHandler(delegate{paint();}));
   paint();
-  Grid.SetColumn(textHost,2);inputGrid.Children.Add(textHost);
+  Grid.SetColumn(textHost,3);inputGrid.Children.Add(textHost);
   var sendContent=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
   var arrow=ChatIcon("M2,9 H14.5 M9.5,4 L14.5,9 L9.5,14",15,ChatAction,1.7);arrow.Margin=new Thickness(0,0,6,0);
   sendContent.Children.Add(arrow);sendContent.Children.Add(T("Send",13,ChatAction,true));
   sendButton=Btn(sendContent,SendPartner,ChatAccent,ChatAction,38,13);sendButton.Width=78;sendButton.Margin=new Thickness(6,0,0,0);sendButton.ToolTip="Send (Enter)";
   System.Windows.Automation.AutomationProperties.SetName(sendButton,"Send");
-  Grid.SetColumn(sendButton,3);inputGrid.Children.Add(sendButton);
+  Grid.SetColumn(sendButton,4);inputGrid.Children.Add(sendButton);
   inputBorder.Child=inputGrid;composer.Children.Add(inputBorder);
   var root=new Grid();
   root.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
@@ -612,10 +638,15 @@ public partial class Cat {
   var stack=new StackPanel();
   if(!String.IsNullOrEmpty(m.image)){
    try{
-    var bmp=DecodeImage(m.image);
+    var clip=m.image.StartsWith(GifPrefix)?new GifClip(m.image):null;
+    var bmp=clip==null?(BitmapSource)DecodeImage(m.image):clip.poster;
     var img=new Image{Source=bmp,MaxWidth=286,MaxHeight=286,Stretch=Stretch.Uniform,SnapsToDevicePixels=true,HorizontalAlignment=HorizontalAlignment.Left,Cursor=Cursors.Hand,ToolTip="Click to enlarge"};
     RenderOptions.SetBitmapScalingMode(img,BitmapScalingMode.HighQuality);
-    img.MouseLeftButtonUp+=delegate(object s,MouseButtonEventArgs ev){ev.Handled=true;ShowLightbox(bmp);};
+    if(clip!=null){
+     clip.Bind(img);
+     if(bmp.PixelWidth==76&&bmp.PixelHeight==60){img.Width=152;RenderOptions.SetBitmapScalingMode(img,BitmapScalingMode.NearestNeighbor);}
+    }
+    img.MouseLeftButtonUp+=delegate(object s,MouseButtonEventArgs ev){ev.Handled=true;ShowLightbox(bmp);if(clip!=null)clip.Show(lightboxImage);};
     var frame=new Border{Child=img,CornerRadius=new CornerRadius(10),ClipToBounds=true,BorderBrush=C(ChatEdge),BorderThickness=new Thickness(1),Background=C(ChatSurface)};
     stack.Children.Add(frame);
    }catch{stack.Children.Add(T("Image unavailable",13,ChatInk));}
@@ -738,9 +769,22 @@ public partial class Cat {
   row.Margin=m.mine?new Thickness(15,4,0,3):new Thickness(0,4,15,3);
   messages.Children.Add(row);
  }
+ // Reuse layout, decoded photos and animations across appends and receipts.
+ sealed class RenderedLine {
+  internal ChatLine line;
+  internal UIElement node;
+  internal string quote;
+  internal bool Matches(ChatLine m,string snippet){
+   return quote==snippet&&line.pending==m.pending&&line.mine==m.mine&&line.system==m.system&&line.time==m.time&&
+    line.mineReaction==m.mineReaction&&line.otherReaction==m.otherReaction&&line.text==m.text&&line.image==m.image;
+  }
+ }
+ Dictionary<string,RenderedLine> rendered=new Dictionary<string,RenderedLine>();
  void RebuildChat(bool toEnd){
   if(messages==null)return;
+  if(reactionBar!=null&&reactionBar.Parent is Panel)((Panel)reactionBar.Parent).Children.Remove(reactionBar);
   reactionBar=null;messages.Children.Clear();
+  var previous=rendered;rendered=new Dictionary<string,RenderedLine>();
   string query=search.Text.Trim();
   DateTime last=DateTime.MinValue;
   foreach(var m in chats){
@@ -751,7 +795,15 @@ public partial class Cat {
     var label=T(day==DateTime.Today?"Today":day==DateTime.Today.AddDays(-1)?"Yesterday":day.ToString("ddd, d MMM yyyy"),12,ChatDim,true,true);
     label.Margin=new Thickness(0,12,0,10);messages.Children.Add(label);last=day;
    }
-   AddChatBubble(m);
+   string quote=String.IsNullOrEmpty(m.replyTo)?"":Snippet(chats.FirstOrDefault(x=>x.id==m.replyTo));
+   RenderedLine row;
+   if(previous.TryGetValue(m.id,out row)&&row.Matches(m,quote)){
+    messages.Children.Add(row.node);previous.Remove(m.id);
+   }else{
+    AddChatBubble(m);
+    row=new RenderedLine{line=m,node=messages.Children[messages.Children.Count-1],quote=quote};
+   }
+   rendered[m.id]=row;
   }
   if(messages.Children.Count==0){
    if(query!="")messages.Children.Add(T("No matches",14,ChatDim,false,true));
@@ -773,9 +825,17 @@ public partial class Cat {
   if(previewHost!=null)previewHost.Visibility=pendingImage!=""?Visibility.Visible:Visibility.Collapsed;
   RefreshChatStatus();
  }
+ async void DismissThread(string room){await MailCall("dismiss","","",room);}
+ async void SetTyping(bool typing){
+  if(forestTest||chatRoom==""||!ChatVisible)return;
+  long now=Engine.Now();
+  if(typing?now-typingAt<1600:typingAt==0)return;
+  typingAt=typing?now:0;
+  await MailCall("typing",typing?"1":"0","",chatRoom);
+ }
  void RefreshChatStatus(){
   if(chatStatus!=null){
-   chatStatus.Text=chatError=="Loading…"?"Connecting…":chatError!=""?"Check Room":!chatPaired?"Setup needed":!chatOnline?"Offline":chatPending>0?"Syncing…":"Up to date";
+   chatStatus.Text=chatError=="Loading…"?"Connecting…":chatError!=""?"Check Room":!chatPaired?"Setup needed":!chatOnline?"Offline":otherTyping?"Typing…":chatPending>0?"Syncing…":"Up to date";
    chatDot.Fill=C(chatPaired&&chatOnline&&chatError==""?Mint:Gold);
   }
   if(chatNotice!=null&&e.time>chatNoticeTo&&chatNotice.Visibility==Visibility.Visible)chatNotice.Visibility=Visibility.Collapsed;
@@ -787,10 +847,15 @@ public partial class Cat {
  }
  void UpdatePreview(){
   if(previewHost==null)return;
+  previewThumb.BeginAnimation(Image.SourceProperty,null);
   if(pendingImage==""){
    previewHost.Visibility=Visibility.Collapsed;if(previewThumb!=null)previewThumb.Source=null;return;
   }
-  try{previewThumb.Source=DecodeImage(pendingImage);previewHost.Visibility=Visibility.Visible;}catch{pendingImage="";previewHost.Visibility=Visibility.Collapsed;}
+  try{
+   if(pendingImage.StartsWith(GifPrefix))new GifClip(pendingImage).Show(previewThumb);
+   else previewThumb.Source=DecodeImage(pendingImage);
+   previewHost.Visibility=Visibility.Visible;
+  }catch{pendingImage="";previewHost.Visibility=Visibility.Collapsed;}
  }
  void ChatTell(string s){
   if(chatNotice!=null){chatNotice.Text=s;chatNotice.Visibility=Visibility.Visible;chatNoticeTo=Engine.Now()+5200;}
@@ -806,8 +871,8 @@ public partial class Cat {
    img.StreamSource=stream;img.EndInit();img.Freeze();return img;
   }
  }
- void AttachImage(){
-  var dia=new OpenFileDialog{Filter="Images|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All files|*.*",Title="Send an image"};
+ void AttachImage(bool gifs=false){
+  var dia=new OpenFileDialog{Filter=gifs?"Animated GIF|*.gif":"Images|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All files|*.*",Title=gifs?"Choose a GIF":"Send an image"};
   int session=chatSession;
   pickingImage=true;
   try{
@@ -818,6 +883,10 @@ public partial class Cat {
   try{
    var info=new FileInfo(path);
    if(!info.Exists||info.Length>25*1024*1024)throw new IOException();
+   if(String.Equals(info.Extension,".gif",StringComparison.OrdinalIgnoreCase)){
+    if(info.Length>149982){ChatTell("GIF too large. Choose a loop under 146 KB.");return;}
+    PickGif(GifPrefix+Convert.ToBase64String(File.ReadAllBytes(path)));return;
+   }
    using(var file=File.OpenRead(path)){
     var dec=BitmapDecoder.Create(file,BitmapCreateOptions.PreservePixelFormat,BitmapCacheOption.OnDemand);
     AttachBitmap(dec.Frames[0]);
@@ -852,7 +921,7 @@ public partial class Cat {
   int session=chatSession;
   chatFetching=true;
   try{
-   var box=await MailCall("thread");
+   var box=await MailCall("thread",threadTag,"",chatRoom);
    if(session==chatSession&&ChatVisible&&!exiting){
     ApplyChat(box);
     if(notifyOpen&&chatRoom!=""){
@@ -864,10 +933,16 @@ public partial class Cat {
   }finally{chatFetching=false;}
  }
  void ApplyChat(Mailbox box){
+  if(box.unchanged&&box.room==chatRoom&&box.tag==threadTag&&threadTag!=""&&String.IsNullOrEmpty(box.error)){
+   otherTyping=box.typing;chatOnline=box.online;chatPending=box.pending;
+   if(box.meowAt>a.meowAt){a.meowAt=box.meowAt;if(!forestTest)Save();}
+   RefreshChatStatus();return;
+  }
   if(box.paired&&box.chats==null&&String.IsNullOrEmpty(box.error))box.error="Update Minehealth to continue.";
   string room=box.paired&&String.IsNullOrEmpty(box.error)?box.room:"";
   bool changed=room!=chatRoom||chatError!=box.error||chatPaired!=box.paired;
   if(chatRoom!=""&&room!=chatRoom){chatSession++;ClearThread();}
+  threadTag=room==""?"":box.tag;otherTyping=box.typing;
   chatError=box.error??"";
   chatPaired=box.paired;chatOnline=box.online;chatPending=box.pending;chatRoom=room;
   if(box.meowAt>a.meowAt){a.meowAt=box.meowAt;if(!forestTest)Save();}
@@ -900,7 +975,8 @@ public partial class Cat {
  async void SendPartner(){
   if(chatSending)return;
   string raw=question.Text,img=pendingImage;
-  if(await SendChatValue(raw,img)){
+  SetTyping(false);
+  if(await SendChatValue(ExpandAliases(raw),img)){
    if(question.Text==raw)question.Clear();
    if(pendingImage==img)pendingImage="";
    UpdatePreview();UpdateChatControls();
@@ -931,7 +1007,7 @@ public partial class Cat {
   Shadow(sheet);
   var dock=new DockPanel{Margin=new Thickness(16,12,16,12)};
   var head=new DockPanel{};
-  var title=T("Emoji",16,ChatInk,true);
+  var title=T("Emoji & GIFs",16,ChatInk,true);
   var close=Btn("×",HideEmojiSheet,ChatSubtle,ChatInk,28,15);close.Width=32;close.ToolTip="Close emoji";
   DockPanel.SetDock(close,Dock.Right);head.Children.Add(close);head.Children.Add(title);
   DockPanel.SetDock(head,Dock.Top);dock.Children.Add(head);
@@ -940,7 +1016,6 @@ public partial class Cat {
   emojiWrap=new WrapPanel{};
   var scroll=Scroll(emojiWrap);dock.Children.Add(scroll);
   sheet.Child=dock;
-  DrawEmojiBoard();
   return sheet;
  }
  void DrawEmojiBoard(){
@@ -953,6 +1028,7 @@ public partial class Cat {
    emojiChips.Children.Add(chip);
   }
   emojiWrap.Children.Clear();
+  if(emojiCategory=="GIFs"){DrawGifBoard();return;}
   IEnumerable<string> list;
   if(emojiCategory=="All"){
    var seen=new HashSet<string>();
@@ -964,19 +1040,25 @@ public partial class Cat {
   foreach(var emo in list){
    string glyph=emo;
    var tile=new Button{Content=EmojiGlyph(glyph,36),Background=Brushes.Transparent,BorderThickness=new Thickness(0),Template=SoftHover,Width=54,Height=54,Cursor=Cursors.Hand,Focusable=true,Padding=new Thickness(0)};
-   System.Windows.Automation.AutomationProperties.SetName(tile,glyph);
+   string alias=aliases.FirstOrDefault(pair=>pair.Value==glyph).Key;
+   tile.ToolTip=alias??glyph;
+   System.Windows.Automation.AutomationProperties.SetName(tile,alias??glyph);
    tile.Click+=delegate{InsertEmoji(glyph);};
    emojiWrap.Children.Add(tile);
   }
  }
  void InsertEmoji(string emoji){
   if(question==null)return;
+  if(question.Text.Length-question.SelectionLength+emoji.Length>question.MaxLength)return;
   int at=question.SelectionLength>0?question.SelectionStart:question.CaretIndex;
   question.SelectedText=emoji;
   question.CaretIndex=at+emoji.Length;
   question.Focus();
  }
- void ToggleEmojiSheet(){if(emojiSheet!=null&&emojiSheet.Visibility==Visibility.Visible)HideEmojiSheet();else ShowEmojiSheet();}
+ void ToggleEmojiSheet(){
+  if(emojiCategory=="GIFs"){emojiCategory="All";ShowEmojiSheet();return;}
+  if(emojiSheet!=null&&emojiSheet.Visibility==Visibility.Visible)HideEmojiSheet();else ShowEmojiSheet();
+ }
  void ShowEmojiSheet(){
   CloseShortcut();HideLightbox();
   if(emojiSheet==null)return;
@@ -992,6 +1074,7 @@ public partial class Cat {
  void HideEmojiSheet(){
   if(emojiSheet!=null){emojiSheet.Visibility=Visibility.Collapsed;emojiSheet.BeginAnimation(UIElement.OpacityProperty,null);}
   if(emojiButton!=null)emojiButton.Background=Brushes.Transparent;
+  if(emojiWrap!=null)emojiWrap.Children.Clear();
  }
  Border BuildLightbox(){
   var grid=new Grid{Background=new SolidColorBrush(Color.FromArgb(214,57,37,60)),Cursor=Cursors.Hand};

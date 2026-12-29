@@ -1,5 +1,11 @@
 # Camp release history
 
+## Boss Trail 3.7.28 | Cat loops and live typing
+
+- Device sync verifies personal codes before saving. If an older code was rejected, **Show pairing QR** can restore a verified code from the original PC after confirmation. Android receives web build 16 on native 3.7.19.
+- Moonrise on Windows adds two-way typing, ten cat GIFs, animated file attachments, expanded color emoji and Discord-style shortcodes. Both PCs need the desktop update.
+- The live channel prompts a sync when a write finishes. The offline queue and periodic checks stay active. Unchanged polls skip message bodies, and unchanged rows reuse decoded images and animations.
+
 ## Boss Trail 3.7.27 | Standalone Moonrise
 
 - Miso now syncs the paired room without Camp running. Password-protected installations require explicit permission in Room. Both desktop cats offer Send meow and show a mint arrow for a Miso update. Camp shows an arrow on the settings gear.

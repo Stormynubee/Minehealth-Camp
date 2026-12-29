@@ -187,7 +187,6 @@ public partial class Cat {
  void Beat(){
    RoomBeat();CampCheck();ReadForest();
    if(counts%2==0)PollMail();
-   if(ChatVisible&&counts%2==0)PollChat();
    if(!forestTest&&counts%3==0)PollPeek();
   bool planting=a.mode=="focus";
   var prev=e.slot;string oldscope=e.Scope;
@@ -215,7 +214,7 @@ public partial class Cat {
    Save();MakeMini();MakeTray();CampCheck();ReadForest();Refresh();
    if(!forestTest){secretHook=new SecretHook(System.Windows.Threading.Dispatcher.CurrentDispatcher,ShowChat,()=>ChatVisible,HideChat,SecretMatcher.Load(a.shortcut));secretHook.Minimized=()=>minimized;secretHook.Start();}
    anim=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(210)};
-   anim.Tick+=delegate{frame=(frame+1)%12;Animate();};anim.Start();
+   anim.Tick+=delegate{frame=(frame+1)%12;Animate();if(ChatVisible&&frame%2==0)PollChat();};anim.Start();
    tick=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};tick.Tick+=delegate{Beat();};tick.Start();
    if(!signin){Open(0);if(first)Tell(Startup.Enabled?"Click the name tag to tuck the room away.":"Sign-in launch is optional in Settings.");}
 #if CAMP_UPDATES

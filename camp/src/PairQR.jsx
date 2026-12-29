@@ -3,7 +3,7 @@ import {QRCodeCanvas} from 'qrcode.react'
 import jsQR from 'jsqr'
 import {QrCode,ScanLine} from 'lucide-react'
 import {uid} from './store'
-import {configure,hasCloud,onNative,phone,prefs,seal,openBox,send,win} from './bridge'
+import {configure,verifyPersonalCode,hasCloud,onNative,phone,prefs,seal,openBox,send,win} from './bridge'
 import cloud from './cloud.json'
 const {url,publishableKey,table}=cloud
 import './pairQR.css'
@@ -149,16 +149,34 @@ export default function PairQR({connected}){
   const cfg={mode:'paired',pass}
   await configure(cfg);connected(cfg)
  }
- async function issue(){
+ async function issue(recover=false){
   if(pending.current)return
   pending.current=true;setMode('loading')
   try{
-   const pass=existing?prefs().pass:await savedCode()
+   const useCurrent=existing&&!recover
+   const pass=useCurrent?prefs().pass:await savedCode()
+   try{await verifyPersonalCode(pass)}
+   catch(e){
+    if(e.message==='code'&&useCurrent){
+     const saved=await savedCode()
+     if(saved!==pass){
+      await verifyPersonalCode(saved)
+      setMode('recover')
+      return
+     }
+    }
+    throw e
+   }
    const secret=uid()
    await relay('POST',secret,pass)
-   if(!existing)await connect(pass)
+   if(!useCurrent)await connect(pass)
    setKey(secret);setMode('show')
-  }catch{setMode('');notify('Could not create a QR code. Check internet access and save your Internet sync code on this PC first.')}
+  }catch(e){
+   setMode('')
+   notify(['code','No saved code'].includes(e.message)
+    ?'No working personal code found. Enter your Device sync code from the original PC, or choose private Wi-Fi. Room codes only work in Room.'
+    :'Could not create a QR code. Check your internet connection and try again.')
+  }
   finally{pending.current=false}
  }
  async function redeem(){
@@ -172,6 +190,7 @@ export default function PairQR({connected}){
     if(!valid(pass))throw Error('Invalid code')
     claimed.current=pass
    }
+   await verifyPersonalCode(claimed.current)
    await connect(claimed.current)
    claimed.current=null;setKey('');setMode('');notify('Code accepted. Check the connection status above.')
   }catch{setMode('retry')}
@@ -186,11 +205,15 @@ export default function PairQR({connected}){
  {mode==='show'&&<Display secret={key} close={close}/>}
  {mode==='scan'&&<Scanner found={value=>{setKey(value);setMode('confirm')}}/>}
  {mode==='loading'&&<p role="status">Connecting…</p>}
+ {mode==='recover'&&<>
+ <h2>Restore Device sync?</h2>
+ <p>The current code was rejected. The saved code on this PC works. Restoring it will merge your personal Camp records with the saved cloud account.</p>
+ <button type="button" className="primary" onClick={()=>issue(true)}>Use saved code &amp; show QR</button></>}
  {(mode==='setup'||mode==='confirm')&&<>
  <h2>{phone?'Pair with this PC?':'Enable internet sync?'}</h2>
  <p>{phone?'Only continue if you scanned your own PC.':'Use the saved internet pairing code on this PC and show a private QR for your phone.'}</p>
  <p>This switches to internet sync and merges your personal records, including battles, health logs and locked journal entries.</p>
- <button type="button" className="primary" onClick={phone?redeem:issue}>{phone?'Pair devices':'Connect & show QR'}</button></>}
+ <button type="button" className="primary" onClick={phone?redeem:()=>issue()}>{phone?'Pair devices':'Connect & show QR'}</button></>}
  {mode==='retry'&&<><p>Could not finish pairing. Check your connection and retry.</p><button type="button" onClick={redeem}>Retry pairing</button></>}
  {mode!=='loading'&&<button type="button" onClick={()=>close()}>{mode==='show'?'Hide code':'Cancel'}</button>}
  </dialog>}

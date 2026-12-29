@@ -1,0 +1,73 @@
+import {sealChat,readChat} from './roomChat'
+import {uid} from './store'
+
+// A relay hint can only wake the versioned sync or light a short-lived indicator.
+// The socket never carries drafts, room credentials, messages or media.
+export function roomLive(cloud,session,digest,wake){
+ const {secret,side}=session
+ const other=side==='host'?'guest':'host',signalKey='room-live/v1:'+secret
+ let socket,topic,beat,retry,closed=false,ready=false,delay=1000,ref=0,lastReply=0
+ let until=0,lastSignal=0,lastSent=0
+ function send(event,payload,channel=topic){
+  if(socket?.readyState===1)socket.send(JSON.stringify({topic:channel,event,payload,ref:String(++ref)}))
+ }
+ function reconnect(){
+  clearInterval(beat)
+  ready=false
+  until=0
+  if(closed)return
+  retry=setTimeout(connect,delay)
+  delay=Math.min(30000,delay*2)
+ }
+ function connect(){
+  if(closed)return
+  try{
+   socket=new WebSocket(cloud.url.replace(/^https:/,'wss:')+'/realtime/v1/websocket?apikey='+encodeURIComponent(cloud.publishableKey)+'&vsn=1.0.0')
+  }catch{return reconnect()}
+  socket.onopen=()=>{
+   lastReply=Date.now()
+   send('phx_join',{config:{broadcast:{ack:false,self:false},presence:{enabled:false},postgres_changes:[],private:false}})
+   beat=setInterval(()=>{
+    if(!ready||Date.now()-lastReply>55000)socket.close()
+    else send('heartbeat',{},'phoenix')
+   },24000)
+  }
+  socket.onclose=reconnect
+  socket.onmessage=async e=>{
+   if(closed||typeof e.data!=='string'||e.data.length>1800)return
+   try{
+    const msg=JSON.parse(e.data)
+    if(msg.event==='phx_reply'&&msg.payload.status==='ok'){
+     lastReply=Date.now()
+     if(msg.topic===topic){ready=true;delay=1000}
+     return
+    }
+    if(msg.topic!==topic)return
+    if(['phx_error','phx_close'].includes(msg.event)){socket.close();return}
+    if(!ready||msg.event!=='broadcast'||msg.payload.event!=='signal')return
+    const m=msg.payload.payload
+    if(m.by!==other||!Number.isSafeInteger(m.time)||Math.abs(Date.now()-m.time)>30000||!m.body)return
+    const {text}=await readChat(m,signalKey)
+    if(closed)return
+    if(text==='refresh')wake()
+    else if(m.time>lastSignal&&['typing','stop'].includes(text)){
+     lastSignal=m.time
+     until=text==='typing'?Date.now()+4500:0
+    }
+   }catch{} // Ignore malformed and unauthenticated broadcasts.
+  }
+ }
+ digest('camp-room-live:'+secret).then(value=>{topic='realtime:'+value;connect()}).catch(()=>{})
+ return {
+  get typing(){return until>Date.now()},
+  async signal(text){
+   if(!ready||closed)return
+   try{
+    lastSent=Math.max(lastSent+1,Date.now())
+    const payload=await sealChat({id:uid(),by:side,time:lastSent,text},signalKey)
+    if(ready&&!closed)send('broadcast',{type:'broadcast',event:'signal',payload})
+   }catch{} // Live hints are optional. The durable queue always works independently.
+  },
+  close(){closed=true;clearTimeout(retry);clearInterval(beat);socket?.close()}
+ }
+}
