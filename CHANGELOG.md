@@ -1,5 +1,11 @@
 # Camp release history
 
+## Miso 3.7.36 | Desktop playground
+
+- Stay here clears motion immediately. The pets keep their spots during visits from butterflies, grooming, naps and pointer reactions. Micro reduces the width and height of the sprites by a quarter from Mini.
+- Slower routines give the pets longer between activities. Miso, Pip and Mochi take turns with draggable yarn, meet before touching paws and walk up a screen edge in single file.
+- Dragging a roaming pet carries release velocity into a damped slide or landing. A careful drop stays gentle. The web client remains on build 23.
+
 ## Web build 23 and Miso 3.7.35 | Start and return
 
 - Answer from Home, then write a related problem. Forty new Maths, Physics and Chemistry questions include worked steps and partial self-marking. Guided work stays separate from independent marks.

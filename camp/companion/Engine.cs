@@ -68,7 +68,7 @@ public static class Store{
  }
  public static State Load(){
   try{State a=Json().Deserialize<State>(File.ReadAllText(FileOf("settings.json")));if(a==null)throw new Exception();
-  a.coat=Bound(a.coat,0,4);a.size=Bound(a.size,0,3);a.tone=Bound(a.tone,0,2);a.work=Bound(a.work,1,180);a.rest=Bound(a.rest,1,90);
+  a.coat=Bound(a.coat,0,4);a.size=Bound(a.size,0,4);a.tone=Bound(a.tone,0,2);a.work=Bound(a.work,1,180);a.rest=Bound(a.rest,1,90);
   if(a.appLimits==null)a.appLimits=new Dictionary<string,int>();
   a.videoLimit=Bound(a.videoLimit,1,30);a.discordLimit=Bound(a.discordLimit,1,30);a.socialLimit=Bound(a.socialLimit,1,30);
   a.browserLimit=Bound(a.browserLimit,1,30);a.otherLimit=Bound(a.otherLimit,1,30);

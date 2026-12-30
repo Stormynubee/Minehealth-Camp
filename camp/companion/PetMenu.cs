@@ -97,9 +97,9 @@ public partial class Cat {
    Shortcut(menu,"Preview","M2,2 H16 V12 H9 L5,16 V12 H2 Z M6,7 H12",()=>AskCoach(new Visit("youtube","YouTube",Activity.Video,a.videoLimit),true));
    Divide(menu);
   }
-  ToyCommand(menu,"Butterfly",Player.Wings()[3],()=>StartGame(Game.Stalk,a.showPip));
-  ToyCommand(menu,"Throw yarn",Player.Yarn(),()=>StartGame(Game.Chase,a.showPip));
-  ToyCommand(menu,"Play fight",Player.Paw(),()=>StartGame(Game.Meet,true));
+  ToyCommand(menu,"Butterfly",Player.Wings()[3],()=>StartGame(Game.Stalk));
+  ToyCommand(menu,"Throw yarn",Player.Yarn(),()=>StartGame(Game.Chase));
+  ToyCommand(menu,"Play fight",Player.Paw(),()=>StartGame(Game.Meet));
   Shortcut(menu,a.showPip?"Send Pip home":"Invite Pip","M2,14 L2,4 6,7 Q9,6 12,7 L16,4 16,14 Q9,18 2,14 Z M6,11 v1 M12,11 v1",
     ()=>SetCompanion(Pet.Pip,!a.showPip,true));
   Shortcut(menu,a.bunny?"Hide Mochi":"Invite Mochi","M5,8 C-1,-1 6,-2 8,7 L10,7 C12,-2 19,-1 13,8 C21,18 -3,18 5,8 Z M7,11 v1 M11,11 v1",
@@ -107,7 +107,7 @@ public partial class Cat {
   Shortcut(menu,a.roam?"Stay here":"Start roaming","M9,16 Q-2,3 9,2 Q20,3 9,16 Z M7,7 A2,2 0 1 1 11,7 A2,2 0 1 1 7,7",()=>{
    SetRoaming(!a.roam);
   });
-  Shortcut(menu,"Climb","M3,16 V2 M14,16 V2 M3,5 H14 M3,10 H14 M3,15 H14",()=>StartGame(Game.Climb,a.showPip));
+  Shortcut(menu,"Climb","M3,16 V2 M14,16 V2 M3,5 H14 M3,10 H14 M3,15 H14",()=>StartGame(Game.Climb));
   Divide(menu);
   Shortcut(menu,"AI study chat","M2,3 H16 V13 H8 L4,16 V13 H2 Z M6,8 h.2 M9,8 h.2 M12,8 h.2",()=>Open(1),true);
   Shortcut(menu,"Study room","M2,3 Q6,2 9,5 Q12,2 16,3 V14 Q12,13 9,16 Q6,13 2,14 Z M9,5 V15",()=>Open(0));

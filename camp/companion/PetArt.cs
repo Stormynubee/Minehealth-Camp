@@ -15,6 +15,27 @@ public partial class Cat {
   public bool second,rabbit;
   const int W=76,H=60;
   const double Tau=Math.PI*2;
+  // A saved desktop position is a perch, even halfway up a monitor.
+  double Clinging {get{return game==Game.Climb?Ease(pet.grip):0;}}
+  double Falling {get{return game==Game.Perch||pet.y<=0||pet.vy>=0?0:pet.fall*(1-Clinging);}}
+  double Still {get{return Yard.StillTime(t,rabbit?2:second?1:0);}}
+  double BugTime {get{return pet.visitor!=0?pet.visitor:Still;}}
+  double Visitor {get{return game==Game.Perch?Yard.Butterfly(BugTime)*(1-Ease(pet.rest)):0;}}
+  double FollowBug {get{return Visitor*Math.Sin((BugTime-10)*1.14);}}
+  void VisitorArt(){
+   double amount=Visitor;
+   if(amount<=0)return;
+   double phase=BugTime-10;
+   int x=R(38+FollowBug*30),y=R(6+3*Math.Sin(phase*2.28)+5*(1-amount));
+   int wing=R((1.8+1.2*Math.Sin(phase*9))*amount);
+   if(wing>0)for(int i=-1;i<=1;i+=2){
+    Oval(x+i*(wing+1),y-1,wing,3,Outline);
+    Oval(x+i*(wing+1),y-1,wing-1,2,0x52DFD0);
+    Oval(x+i*2,y+2,1,1,0x388BBD);
+    Dot(x+i*(wing+1),y-2,Ivory);
+   }
+   Bar(x,y-2,1,5,Outline);Dot(x,y,Sun);
+  }
   readonly uint[] pixels=new uint[W*H];
   readonly WriteableBitmap bitmap=new WriteableBitmap(W,H,96,96,PixelFormats.Bgra32,null);
   const uint Outline=0x352338,Cream=0xFFF6E4,Ivory=0xFFFCF3,Milk=0xF6D3BD,
@@ -104,7 +125,7 @@ public partial class Cat {
    double curl=angry?Math.Sin(time*7)*2:wave*3;
    double fold=1-Math.Abs(pet.facing);
    int tipX=R(11+curl+4*rest);
-   int tipY=R(20+Math.Sin(time*1.4)*3+rest*17+airborne*4+pet.grip*23-pet.fall*13);
+   int tipY=R(20+Math.Sin(time*1.4)*3+rest*17+airborne*4-Clinging*4-Falling*11);
    for(int layer=0;layer<2;layer++){
     for(int j=0;j<=24;j++){
      double u=j/24.0,v=1-u;
@@ -132,15 +153,13 @@ public partial class Cat {
    double walk=pet.pace*(1-air)*(1-rest);
    double dir=front?1:-1;
    int x=hip+(near?0:5)+R(Plant(phase)*Kitten.Stride*walk+dir*(rest*2+air*(near?6:1))+swat*22);
-   int foot=R(53-(near?0:2)-lift*5*walk-air*(near?5:8)-swat*(game==Game.Catch?5:11));
+   int foot=R(53-(near?0:2)-lift*5*walk-air*(near?5:8)-swat*(game==Game.Catch||game==Game.Chase?5:11));
    if(front){
     x+=R((px-x)*pose);foot+=R((py-foot)*pose);
     hip+=R(((near?46:29)-hip)*pose);
    }else{
-    double push=Math.Sin(Math.PI*pet.pull+(near?0:Math.PI))*pet.grip*(1-Ease(pet.hang/.4));
-    hip+=R((near?18:1)*(pet.grip+pet.fall));
-    x+=R((near?25:-4)*pet.grip+push*3+(near?25:-6)*pet.fall);
-    foot+=R(push*4+pet.grip*2);
+    hip+=R((near?13:1)*Falling);
+    x+=R((near?18:-4)*Falling);
    }
    int joint=R((hip+x)*.5-dir*(1.6+lift*walk*2)),knee=Math.Min(foot-2,y+6)+R(swat*5);
    if(front&&pose>0){
@@ -154,7 +173,7 @@ public partial class Cat {
     Stroke(joint,knee,x,foot-1,3-layer,c);
     Oval(x+1,foot,4-layer,3-layer,layer==0?Outline:near?Cream:Milk);
    }
-   if(front&&pose>.45){
+   if(front&&pose>.45&&foot<47){
     Oval(x,foot,5,4,Outline);Oval(x,foot,4,3,Cream);
     Oval(x,foot+1,2,1,Rose);
     Dot(x-3,foot-1,Rose);Dot(x,foot-2,Rose);Dot(x+3,foot-1,Rose);
@@ -172,9 +191,10 @@ public partial class Cat {
    }
   }
   void Body(int y,int depth){
-   Oval(34,y,18,depth,Outline);
-   Oval(34,y,17,depth-1,fur.shade);
-   Oval(34,y-1,16,depth-2,fur.main);
+   int center=38-R(4*Math.Abs(pet.facing));
+   Oval(center,y,18,depth,Outline);
+   Oval(center,y,17,depth-1,fur.shade);
+   Oval(center,y-1,16,depth-2,fur.main);
    Oval(37,y+3,12,depth-4,Milk);Oval(38,y+2,11,depth-4,Cream);
    Oval(25,y-3,6,depth-5,Patches?fur.stripe:fur.patch);
    for(int i=0;i<3;i++)Bar(29+4*i,y-depth+1,2,4-i,fur.stripe);
@@ -220,8 +240,8 @@ public partial class Cat {
   }
   void Face(int x,int y,double time,bool nap,bool happy,bool mad,double profile,double mouth,int gaze){
    int flick=(time%6.7<.54)?R(3*Math.Sin(time%6.7*11.6)):0;
-   Ear(x+15,y-20,1,mad?3:R(3*pet.fall),Patches?fur.stripe:fur.patch);
-   Ear(x-16,y-21,-1,mad?4:flick+R(3*pet.fall),fur.patch);
+   Ear(x+15,y-20,1,mad?3:R(3*Falling),Patches?fur.stripe:fur.patch);
+   Ear(x-16,y-21,-1,mad?4:flick+R(3*Falling),fur.patch);
    // Hand-stepped cheek silhouette. Keep the bib and muzzle light across coats.
    int shift=R(3*profile);
    for(int j=-15;j<=13;j++){
@@ -294,8 +314,8 @@ public partial class Cat {
   }
   // Each paw lifts, holds and returns before the other kitten answers.
   public static double Bat(double t,bool second){
-   double beat=t-(second?1.18:0);
-   return PoseWeight(beat,.7,1.04,1.19,1.62)+PoseWeight(beat,3.12,3.41,3.57,4.02);
+   double beat=t-(second?1.53:0);
+   return PoseWeight(beat,.75,1.21,1.42,1.98)+PoseWeight(beat,3.89,4.35,4.56,5.12);
   }
   // The wrist winds up beside the bell, sweeps out and curls under the chin.
   // Draw over the cheek so the pads stay visible on every coat.
@@ -344,16 +364,21 @@ public partial class Cat {
   }
   void Rabbit(){
    double age=pet.age,profile=Math.Abs(pet.facing);
-   double nap=Ease(pet.rest),walk=pet.pace*(1-nap);
-   double hop=pet.Hop;
-   double air=game==Game.Perch?0:Math.Max(hop,Ease(pet.y/20));
-   double bounce=Math.Sin(pet.land*Math.PI/Kitten.Landing);
-   double breathe=Math.Sin(age*2.4);
+   double nap=Ease(pet.rest),walk=game==Game.Perch?0:pet.pace*(1-nap);
+   double bat=game==Game.Perch?0:Math.Max(pet.bat,.81*pet.duck);
+   double response=pet.point*(1-nap);
+   double interest=Visitor+pet.attention;
+   double hop=game==Game.Perch?0:pet.Hop;
+   double air=game==Game.Perch?0:Math.Max(hop,Ease(pet.y/20)*(1-Clinging));
+   double bounce=game==Game.Perch?0:Math.Sin(pet.land*Math.PI/Kitten.Landing);
+   double breathe=Math.Sin(age*1.85);
    double pat=pet.pat>0?PoseWeight(3-pet.pat,0,.16,1.55,2.35):0;
-   double wash=PoseWeight(age%7,3.05,3.48,4.42,4.85)*(1-walk)*(1-nap)*(1-pat);
-   double sniff=PoseWeight(age%10,5.2,5.9,7.25,7.85)*(1-walk)*(1-nap)*(1-pat);
-   int body=R(44+2*nap+bounce*2-3*air+.5*breathe);
-   int x=R(38+profile*5+2*hop-2*wash),y=R(32+breathe*.75+6*nap+3*bounce-3*air+2*wash-3*sniff);
+   double free=(1-walk)*(1-nap)*(1-pat)*(1-air)*(1-interest)*(1-response)*(1-Clinging);
+   if(game!=Game.Perch&&game!=Game.Tricks&&game!=Game.Nap)free=0;
+   double wash=PoseWeight(age%19,3.05,3.95,6.25,7.1)*free;
+   double sniff=PoseWeight(age%19,10.2,11.3,14.3,15.5)*free;
+   int body=R(44+2*nap+bounce*2-3*air+.5*breathe+pet.skip*3+pet.duck*2);
+   int x=R(38+profile*5+2*hop-2*wash+FollowBug*4+pet.lean*3+bat*2),y=R(32+breathe*.75+6*nap+3*bounce-3*air+2*wash-3*sniff-2*interest+pet.skip*4+pet.duck*3);
    int hip=R(33-profile*4),tail=hip-15;
    int puff=body-2+R(Math.Sin(age*4)*1.3-hop*3);
    for(int layer=0;layer<2;layer++)for(int i=0;i<6;i++){
@@ -364,7 +389,8 @@ public partial class Cat {
    Oval(35,body,17,11,Outline);Oval(35,body,16,10,Apricot);Oval(35,body-1,15,9,Fluff);
    Oval(hip-2,body+1,9,8,Biscuit);Oval(hip-2,body,8,7,Apricot);
    Bar(hip-6,body-4,5,1,Fluff);Bar(hip-7,body-3,3,1,Fluff);
-   int heel=hip-1-R(6*air),foot=R(53-5*air);
+   int heel=hip-1-R(6*air)+R(Kitten.Stride*Plant(pet.step)*walk*Clinging);
+   int foot=R(53-5*air-4*Clinging*walk*Math.Sin(Math.PI*Fit((pet.step-.56)/.44,0,1)));
    Oval(heel,foot,7,3,Outline);Oval(heel,foot,6,2,Fluff);
    Bar(heel+2,foot,1,2,Milk);Bar(heel+4,foot,1,2,Milk);
    for(int s=-1;s<=1;s+=2){
@@ -398,7 +424,7 @@ public partial class Cat {
    int mid=x+R(2*profile);
    bool shut=nap>.48||wash>.4||(age+.2)%4.65<.14;
    for(int s=-1;s<=1;s+=2){
-    int eye=mid+s*8;
+    int eye=mid+s*8+R(1.6*FollowBug+response);
     if(shut||pat>.4){
      Bar(eye-3,y+1,7,1,Outline);Bar(eye-2,y+(pat>.4?0:2),5,1,Outline);
     }else{
@@ -413,16 +439,27 @@ public partial class Cat {
    Dot(mid,nose+2,Outline);Dot(mid-1,nose+3,Outline);Dot(mid+1,nose+3,Outline);
    if(pat>.4){Bar(mid-2,nose+3,5,3,Outline);Bar(mid-1,nose+4,3,2,Rose);}
    for(int s=-1;s<=1;s+=2){
-    double rub=wash*(12+2*Math.Sin(15*age+s)),wave=pat*(s>0?10+3*Math.Sin(age*13):5);
+    double rub=wash*(11+2*Math.Sin(7*age+s)),wave=pat*(s>0?8+2*Math.Sin(age*6):5);
     int px=x+s*6+R(air*4+wave*s*.7);
     int py=R(52-6*air-rub-wave+nap);
-    RabbitPaw(px,py,wave>6);
+    double gait=(pet.step+(s>0?.48:.98))%1;
+    px+=R(Kitten.Stride*Plant(gait)*walk*Clinging);
+    py-=R(5*Clinging*walk*Math.Sin(Math.PI*Fit((gait-.56)/.44,0,1)));
+    if(s>0){
+     px+=R(14*bat+(pet.pointX-px)*response);
+     py-=R((game==Game.Spar?11:3)*bat+(py-pet.pointY)*response);
+     if(response+bat>0){
+      Stroke(x+6,body,px,py,3,Outline);Stroke(x+6,body,px,py,2,Fluff);
+     }
+    }
+    RabbitPaw(px,py,wave>6||s>0&&response+bat>.5);
    }
    if(pat>.2){Heart(14,12+R(Math.Sin(age*4)));Spark(9,19,Shine);}
   }
   void Paint(){
    Array.Clear(pixels,0,pixels.Length);
    if(rabbit)Rabbit();else PaintCat();
+   VisitorArt();
    bitmap.WritePixels(new Int32Rect(0,0,W,H),pixels,W*4,0);
   }
   public int VisiblePixels(){
@@ -439,42 +476,36 @@ public partial class Cat {
    double wind=PoseWeight(beat,0,.2,.24,.39),reach=PoseWeight(beat,.24,.425,.49,.81);
    double lift=PoseWeight(beat,0,.22,.63,Kitten.SwipeDuration);
    bool mad=k.huff>0||k.swipe>.28,happy=k.pat>0||(game==Game.Truce&&!k.Reacting);
-   double air=game==Game.Perch?0:Ease(k.y/32);
-   // Stagger the close-up routines so the two cats do not mirror each other.
-   double idle=game==Game.Perch?(t+(second?12:0))%36:
-     game==Game.Tricks?(second?t+10:t):-1;
-   double free=(1-Ease(k.rest))*(1-air)*(k.Reacting?0:1);
-   if(game==Game.Tricks)free*=PoseWeight(t,0,.45,14.35,14.8);
-   double wave=free*PoseWeight(idle,.4,1.2,2.9,3.65);
-   double wash=free*PoseWeight(idle,4,4.8,7.4,8);
-   double yawn=free*PoseWeight(idle,8.1,8.8,9.12,9.85);
-   double knead=free*PoseWeight(idle,10.3,11,13.6,14.4);
-   double peek=free*PoseWeight(idle,15,15.9,17.6,18.5);
-   double bug=free*PoseWeight(idle,19,19.7,23.6,24.5);
-   double track=Math.Sin((idle-19)*1.38)*bug;
-   double grip=k.grip,drop=k.fall,hang=Ease(k.hang/.5);
-   double pull=Math.Sin(Math.PI*k.pull)*grip*(1-hang);
-   double pads=grip+drop;
-   double brace=PoseWeight(k.hang,1.3,1.8,1.85,2.3);
-   if(game!=Game.Climb)brace=0;
+   double air=game==Game.Perch?0:Ease(k.y/32)*(1-Clinging);
+   // Space out small, grounded actions with time to return to neutral.
+   // Neither the wave nor the full face-covering trick runs on a perch.
+   double idle=game==Game.Perch?Still:game==Game.Tricks?(t+(second?8:0))%21:-1;
+   double free=(1-Ease(k.rest))*(1-air)*(k.Reacting?0:1)*(1-k.point);
+   bool pinned=game==Game.Perch;
+   if(pinned)free*=1-Visitor;
+   if(game==Game.Tricks)free*=PoseWeight(t,0,.7,20,21);
+   double wave=pinned?0:free*PoseWeight(idle,.7,1.6,3.4,4.3);
+   double wash=free*(pinned?PoseWeight(idle,2,3.25,6.6,7.9):PoseWeight(idle,5,6,8.7,9.7));
+   double yawn=free*(pinned?PoseWeight(idle,32,33.3,34.5,36):PoseWeight(idle,10,11,11.7,12.7));
+   double knead=free*(pinned?PoseWeight(idle,22,23.5,27,28.5):PoseWeight(idle,13,14,16,17));
+   double peek=pinned?0:free*PoseWeight(idle,17.3,18.2,19.45,20.6);
+   double bug=Visitor,track=FollowBug;
+   double drop=Falling,pads=drop;
    double rest=Ease(k.rest)*(1-air);
-   double local=t-(second?.22:0);
-   double stretch=game==Game.Nap?PoseWeight(local,Yard.Wake+.4,10.35,10.85,11.7):0;
-   double watch=game==Game.Stalk?Ease(t/.9):game==Game.Leap?1-Ease((t-1.25)/1.1):0;
-   double crouch=game==Game.Stalk?Ease((local-1.35)/1.05):
-      game==Game.Leap?1-Ease(local/.16):0;
-   double swat=game==Game.Spar?Bat(t,second):
-     game==Game.Catch&&!second?.68*PoseWeight(t,0,.42,1.6,2.19):
-     game==Game.Leap?.52*PoseWeight(local,.04,.35,.49,.83):0;
-   double duck=game==Game.Spar?.65*Bat(t-.14,!second):0;
-   double nuzzle=game==Game.Truce?PoseWeight(local,.15,1.15,2.6,3.8):0;
+   double local=t-(second?.32:0);
+   double stretch=game==Game.Nap?PoseWeight(local,Yard.Wake+.45,15.7,16.4,17.5):0;
+   double watch=k.attention,crouch=k.skip;
+   // The partner raises a shorter, delayed blocking paw so that the two
+   // silhouettes actually meet at the top of the batting arc.
+   double swat=pinned?0:Math.Max(k.bat,.84*k.duck);
+   double duck=.68*k.duck,nuzzle=k.lean;
    if(k.Reacting)stretch=watch=crouch=swat=duck=nuzzle=0;
-   double land=Math.Sin(k.land*Math.PI/Kitten.Landing)*(1+k.impact*.38);
-   double rub=wash*(.5+.5*Math.Cos(8*(idle-4.8)));
-   double press=knead*Math.Sin(idle*7);
-   double hello=wave*Math.Sin(idle*6);
-   double shy=peek*PoseWeight(idle,16.4,16.8,17.1,17.5);
-   crouch+=knead*.52+peek*.45;
+   double land=pinned?0:Math.Sin(k.land*Math.PI/Kitten.Landing)*(1+k.impact*.38);
+   double rub=wash*(.5+.5*Math.Cos(5*(idle-3.25)));
+   double press=knead*Math.Sin(idle*4.2);
+   double hello=wave*Math.Sin(idle*4);
+   double shy=peek*PoseWeight(idle,18.5,18.85,19.05,19.35);
+   crouch+=knead*.38+peek*.45;
    watch+=bug;
    double bob=Math.Sin(2*Tau*k.step)*k.pace*(1-air);
    double breath=Math.Sin(time*1.85);
@@ -485,20 +516,21 @@ public partial class Cat {
    double profile=side*Fit(.38+k.pace*.62+air*.6+swat+watch*.5-.5*rest-(happy||mad?.5:0),0,1);
    int cx=R(38+6*side+5*profile+swat+Math.Sin(Tau*k.step)*k.pace*.65+stretch*4+4*nuzzle-duck*5);
    body+=R(2*wind-reach);head+=R(3*wind-2*reach);cx+=R(3*reach-4*wind);
-   body+=R(-3*grip+pull+2*drop);
-   head+=R(2*wash+2*rub+2*peek-2*yawn+grip+2*brace+drop);
+   body+=R(2*drop);
+   head+=R(2*wash+2*rub+2*peek-2*yawn+drop);
    head=Math.Max(21,head);
-   cx+=R(-9*grip-8*drop+2*pull-3*wave+rub*2+track*5-2*peek);
-   double near=wave+wash+knead+peek+pads,far=knead+peek+pads;
+   cx+=R(-8*drop-3*wave+rub*2+track*5-2*peek);
+   double point=k.point*(1-air)*(1-rest);
+   double near=wave+wash+knead+peek+pads+point,far=knead+peek+pads;
    double nx=65+4*hello,ny=27-4*hello;
    double fx=29,fy=51;
    if(wash>0){nx=cx+11-5*rub;ny=head+10-9*rub;}
    if(knead>0){nx=48;ny=50+press*3;fx=34;fy=50-press*3;}
    if(peek>0){nx=cx+8;ny=head+2+shy*7;fx=cx-8;fy=head+2;}
-   if(pads>0){
-    nx=60+drop*5;fx=12-drop*5;
-    ny=17-10*pull-11*hang+drop*(15+11*hang)+brace*5;
-    fy=17+10*pull-11*hang+drop*(15+11*hang);
+   if(pads>0){nx=60;fx=15;ny=fy=37;}
+   if(point>0){
+    double blend=point/near;
+    nx+=(k.pointX-nx)*blend;ny+=(k.pointY-ny)*blend;
    }
    Tail(time,body+2,rest,air,mad);
    Leg(22,body+2,false,false,air,rest,0);
@@ -507,7 +539,7 @@ public partial class Cat {
     Leg(42,body+2,true,false,air,rest,0,far,fx,fy);
     Leg(42,body+2,true,true,air,rest,0,near,nx,ny);
    }
-   Body(body,R(11-2*rest-crouch-land+3*grip));
+   Body(body,R(11-2*rest-crouch-land));
    Leg(22,body+2,false,true,air,rest,0);
    if(near==0&&swat<.45&&k.swipe==0)Leg(42,body+2,true,true,air,rest,swat+.38*stretch);
    Collar(cx-3,Math.Min(46,head+12),Math.Sin(Tau*k.step-.8)*k.pace*2-air*2);
@@ -516,21 +548,12 @@ public partial class Cat {
     Leg(42,body+2,true,true,air,rest,0,near,nx,ny);
    }
    Face(cx,head,time,rest>.5||stretch>.55||yawn>.45||rub>.55||land>1,
-     happy||wave>.65||knead>.7,mad,profile*(1-pads),Math.Max(yawn,.6*Math.Max(brace,drop)),R(track*2));
-   if(wash+peek+wave>0)Leg(42,body+2,true,true,air,rest,0,near,nx,ny);
+     happy||wave>.65||knead>.7,mad,profile*(1-pads),Math.Max(yawn,.6*drop),R(track*2+point));
+   if(wash+peek+wave+point>0)Leg(42,body+2,true,true,air,rest,0,near,nx,ny);
    if(peek>0)Leg(42,body+2,true,false,air,rest,0,far,fx,fy);
    if(wave>.6){Spark(70,14+R(hello*3),Shine);}
    if(k.hang>.4&&k.hang<1.05&&game==Game.Climb){
     Spark(10,14,Shine);Spark(66,9,Ivory);
-   }
-   if(bug>0){
-    int x=38+R(30*track),y=7+R(Math.Cos(idle*4)*3+9*(1-bug));
-    if(bug>.35){
-     int flap=R(2*Math.Abs(Math.Sin(idle*13)));
-     Oval(x-2,y-1,1,flap,0x79EAD5);Oval(x+2,y-1,1,flap,0x79EAD5);
-     Oval(x,y+1,2,2,Outline);
-    }
-    Oval(x,y+2,1,1,Sun);Dot(x,y+1,Shine);
    }
    if(drop>.15){
     for(int i=0;i<4;i++){
@@ -566,15 +589,24 @@ public partial class Cat {
     int y=15-R((time%3)*2);
     Bar(20,y,5,1,Outline);Bar(20,y+4,5,1,Outline);
     for(int j=1;j<4;j++)Dot(24-j,y+j,Outline);
-   }else if(swat>.7){Spark(71,36,Sun);Spark(67,31,Ivory);}
+   }else if(k.bat>.85&&game==Game.Spar){Spark(68,37,Sun);}
   }
   protected override void OnRender(DrawingContext d){
    if(pet==null)return;
    Paint();
    d.PushTransform(new ScaleTransform(ActualWidth/W,ActualHeight/H));
+   double tilt=Clinging;
+   if(tilt>0){
+    // Keep the planted toes at the window edge throughout the wall walk.
+    double scale=1-.19*tilt-.23*Math.Sin(Math.PI*tilt);
+    d.PushTransform(new TranslateTransform(16*pet.wall*tilt,0));
+    d.PushTransform(new RotateTransform(-90*pet.wall*tilt,W/2,H/2));
+    d.PushTransform(new ScaleTransform(scale,scale,W/2,H/2));
+   }
    if(pet.facing<0)d.PushTransform(new ScaleTransform(-1,1,W/2,H/2));
    d.DrawImage(bitmap,new Rect(0,0,W,H));
    if(pet.facing<0)d.Pop();
+   if(tilt>0){d.Pop();d.Pop();d.Pop();}
    d.Pop();
   }
  }
