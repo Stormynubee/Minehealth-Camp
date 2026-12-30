@@ -347,7 +347,7 @@ public partial class Cat {
       }
       if(duo)Require(direction*(yard.pal.x-yard.cat.x)>size*.62,"spacing "+yard.game+" "+yard.elapsed+" "+yard.cat.x+" "+yard.pal.x+" size "+size+" hz "+hz);
      }
-     Require(seen.Count==(duo?9:6),"full play cycle");
+     Require(seen.Count==(duo?11:8),"full play cycle");
     }
  }
  static void CheckPetChoices(){
@@ -405,7 +405,50 @@ public partial class Cat {
   }
   Draw(gallery,1368,720,"pet-reactions");
  }
+ static void CheckClimb(){
+  var sheet=new System.Windows.Controls.Primitives.UniformGrid{Columns=6,Rows=4,Background=C("#49465B")};
+  foreach(int hz in new[]{20,45,60}){
+   var yard=new Yard{friend=true};
+   yard.cat.x=180;yard.pal.x=350;yard.InviteBunny(900,700,152);
+   yard.Start(Game.Climb,900);
+   bool top=false,spread=false,landed=false,lag=false;
+   for(int i=0;i<18*hz&&yard.game==Game.Climb;i++){
+    yard.Step(1.0/hz,900,700,152);
+    var k=yard.cat;
+    Require(k.y>=0&&k.y<=700&&k.x==180&&yard.pal.x==350,"vertical climb");
+    top|=k.y==700&&k.hang>1;lag|=k.y>0&&yard.pal.y==0&&!top;
+    spread|=k.fall>.95;landed|=k.land>0&&k.impact>.9;
+    if(hz==20&&i%15==0&&sheet.Children.Count<12){
+     var pose=new Kitten{age=k.age,y=k.y,grip=k.grip,pull=k.pull,hang=k.hang,fall=k.fall,land=k.land,impact=k.impact};
+     sheet.Children.Add(new Player{pet=pose,game=Game.Climb,coat=0});
+    }
+   }
+   Require(top&&lag&&spread&&landed&&yard.game==Game.Tricks&&yard.pal.y==0,"climb, hang, fall and recover");
+   yard.Start(Game.Perch,900);yard.cat.y=220;yard.bunny.y=130;
+   yard.cat.TapAt(1);
+   double bx=yard.bunny.x;
+   for(int i=0;i<hz*80;i++){
+    yard.Step(1.0/hz,900,700,152);
+    Require(yard.cat.x==180&&yard.cat.y==220&&yard.pal.x==350&&yard.bunny.x==bx&&yard.bunny.y==130,"stay through pats and naps");
+   }
+   Require(yard.cat.age>80&&!yard.cat.Reacting,"pinned time advances");
+  }
+  foreach(double t in new[]{1.4,2.8,5,6.3,8.9,11.2,12.5,16,17,20,22,30})
+   sheet.Children.Add(new Player{pet=new Kitten{age=t,rest=t>26?1:0},game=Game.Perch,t=t,coat=1+sheet.Children.Count%4});
+  Draw(sheet,912,480,"climb");
+  // Check the actual pixel buffer, including the frames between key poses.
+  var scene=new Yard{friend=true};
+  scene.Start(Game.Climb,800);
+  var art=new Player{pet=scene.cat};
+  for(int frame=0;frame<1500;frame++){
+   if(frame==400)scene.Start(Game.Perch,800);
+   scene.Step(1.0/30,800,700,152);
+   art.game=scene.game;art.t=scene.elapsed;art.coat=frame%5;
+   Require(art.VisiblePixels()>800,"empty cat frame "+frame);
+  }
+ }
  static void CheckPlayground(){
+  CheckClimb();
   CheckPetChoices();
   CheckPetReactions();
   CheckTiming();
@@ -437,7 +480,7 @@ public partial class Cat {
   c.a.showPip=false;
   var menu=c.PetMenu(Pet.Miso);
   var commands=menu.Items.OfType<MenuItem>().ToList();
-  Require(commands.Count==17&&commands.All(m=>System.Windows.Automation.AutomationProperties.GetName(m)!=""),"pet menu commands");
+  Require(commands.Count==18&&commands.All(m=>System.Windows.Automation.AutomationProperties.GetName(m)!=""),"pet menu commands");
   menu.Measure(new Size(800,600));
   Draw(menu,(int)Math.Ceiling(menu.DesiredSize.Width),(int)Math.Ceiling(menu.DesiredSize.Height),"pet-menu");
   Require(commands.All(m=>m.ActualWidth>0)&&commands.Last().TranslatePoint(new Point(),menu).Y>300,"pet menu layout");
@@ -532,7 +575,16 @@ public partial class Cat {
   Require(!c.CanPlay(),"opt-in partner focus pause");
   c.a.pausePlayOnFocus=false;Require(c.CanPlay(),"partner timer permits play by default");
   c.e.Reset();c.campPlace="phone";Require(!c.CanPlay(),"phone travel");
-  c.campPlace="pc";c.a.roam=false;Require(!c.CanPlay(),"pinned");
+  c.campPlace="pc";c.SetRoaming(false);c.CheckPlay();c.Advance();
+  Require(c.playing&&c.yard.game==Game.Perch,"animate in place");
+  c.PetAction(4);Require(c.yard.cat.pat>0,"panel pat reaches live sprite");
+  c.PetAction(3);Require(c.yard.elapsed==26,"pinned nap");
+  c.PetAction(5);Require(c.yard.elapsed==0&&!c.a.roam,"pinned tricks");
+  c.SetCompanion(Pet.Pip,true);c.Advance();
+  c.Place(c.friendWindow,c.Bounds().Left+40,c.Bounds().Top+70);
+  c.Drop(c.friendWindow,Pet.Pip);c.StopPlay();c.BeginPlay(Game.Stroll);c.Advance();
+  Require(!c.a.roam&&Math.Abs(c.friendWindow.Top-c.Bounds().Top-70)<1,"restore Pip’s perch");
+  c.SetRoaming(true);Require(c.yard.game==Game.Stroll,"resume walking");
   c.bunnyWindow.Close();c.friendWindow.Close();c.toy.Close();c.mini.Close();
  }
  static async System.Threading.Tasks.Task CheckRoomRuntime(){

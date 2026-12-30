@@ -21,7 +21,41 @@ public partial class Cat {
   public double x,y,vx,vy,step,pat,huff,land,age,pace,rest;
   public double facing=1;
   public int face=1;
-  public const double Stride=26,Landing=.38;
+  public const double Stride=26,Landing=.56;
+  public double grip,pull,hang,fall,impact;
+  double climbTime;
+  bool released;
+  public void ResetClimb(){
+   climbTime=grip=pull=hang=0;released=false;
+  }
+  // Rise in alternating pulls. The paw cycle follows the same clock as
+  // the window, so the cat hangs between strokes even on a slow desktop.
+  public bool Climb(double dt,double delay,double width,double height,double unit){
+   Relax(false,dt);
+   if(released){
+    hang+=dt;
+    Move(dt,x,0,width,height,unit);
+    grip=(1-Ease((hang-1.83)/.43))*Ease(y/44);
+    fall=Math.Min(fall,1-grip);
+    return y==0&&land==0;
+   }
+   Move(dt,x,0,width,height,unit,false,true);
+   climbTime+=dt;
+   double t=climbTime-delay;
+   grip=Ease(t/.72);
+   if(t<.55)return false;
+   if(y<height&&hang==0){
+    double beat=Math.Min(dt,t-.55)/.52;
+    double old=pull;
+    pull+=beat;
+    double travel=beat-.82*(Math.Sin(2*Math.PI*pull)-Math.Sin(2*Math.PI*old))/(2*Math.PI);
+    y=Math.Min(height,y+travel*(36+17*unit));
+    if(y<height)return false;
+   }
+   y=height;hang+=dt;
+   if(hang>=1.83){released=true;vy=0;}
+   return false;
+  }
   public const double SwipeDuration=1.05;
   public double swipe;
   double lastTap;
@@ -38,17 +72,21 @@ public partial class Cat {
    lastTap=now;
    pat=huff=0;
    // Small bobs keep even the Mini sprite under a stationary fingertip.
-   if(taps==1){pat=3;vy=bunny?115:95;}
+   if(taps==1)Pat(bunny);
    else if(taps==2){huff=2.35;vy=115;}
    else{swipe=SwipeDuration;taps=0;vy=Math.Min(0,vy);}
   }
-  public void Relax(bool nap,double dt){
-   rest=Fit(rest+dt*(nap&&!Reacting&&y==0?.92:-1.5),0,1);
+  public void Pat(bool bunny=false){
+   if(swipe>0)return;
+   huff=0;pat=3;vy=bunny?115:95;
+  }
+  public void Relax(bool nap,double dt,bool pinned=false){
+   rest=Fit(rest+dt*(nap&&!Reacting&&(pinned||y==0)?.92:-1.5),0,1);
   }
   public void Look(int side){
    if(side!=0)face=side;
   }
-  public void Move(double dt,double target,double speed,double width,double height,double unit,bool hopping=false){
+  public void Move(double dt,double target,double speed,double width,double height,double unit,bool hopping=false,bool hold=false){
    age+=dt;swipe=Math.Max(0,swipe-dt);
    pat=Math.Max(0,pat-dt);huff=Math.Max(0,huff-dt);land=Math.Max(0,land-dt);
    double dx=Fit(target,0,width)-x;
@@ -66,14 +104,20 @@ public partial class Cat {
    double pixels=Math.Abs(x-old)/unit;
    if(y==0&&vy<=0)step=(step+pixels/(Stride+12*Fit((Math.Abs(vx)-65)/85,0,1)))%1;
    pace+=Fit(Math.Min(1,Math.Abs(vx)/54)-pace,-dt*4,dt*5);
+   if(hold){vy=0;fall=impact=land=0;return;}
    if(y>0||vy>0){
-    y+=vy*dt-405*dt*dt;vy-=810*dt;
+    impact=0;
+    // Let the paws come back under the body before impact, even on a
+    // tall monitor. Cap the descent so the final pose lasts several frames.
+    double next=Math.Max(-690,vy-810*dt);
+    y+=(vy+next)*.5*dt;vy=next;
+    fall=Ease((-vy-45)/265)*Ease(y/Math.Max(52,-vy*.25));
     if(y>=height){y=height;vy=Math.Min(0,vy);}
-    if(y<=0){y=vy=0;land=Landing;}
+    if(y<=0){impact=Ease((-vy-160)/460);y=vy=fall=0;land=Landing;}
    }
   }
  }
- enum Game{Stroll,Stalk,Leap,Nap,Meet,Spar,Truce,Chase,Catch}
+ enum Game{Stroll,Stalk,Leap,Nap,Meet,Spar,Truce,Chase,Catch,Climb,Perch,Tricks}
  sealed class Yard {
   public readonly Kitten cat=new Kitten();
   public Kitten pal=new Kitten{step=.32,age=1.4};
@@ -121,6 +165,7 @@ public partial class Cat {
      &&(bunny==null||bunny.y==0&&bunny.rest==1&&!bunny.Reacting);}}
   public void Start(Game next,double width){
    game=next;elapsed=0;
+   cat.ResetClimb();pal.ResetClimb();
    if(next==Game.Stroll||next==Game.Meet||next==Game.Chase||next==Game.Stalk){
     side=pal.x<cat.x?-1:1;
     if(heading==0)heading=cat.x>width*.5?-1:1;
@@ -145,7 +190,27 @@ public partial class Cat {
    double t=Flight;
    return 26+size*.78+36*(1-Ease(t/1.6))+9*Math.Sin(t*3)+86*Ease((t-2.3)/.75)+55*Ease((t-3.6)/1.3);
   }
+  static void Perch(Kitten k,double dt,double width,double height,double size,double clock){
+   k.x=Fit(k.x,0,width);k.y=Fit(k.y,0,height);
+   k.Relax(clock%36>26&&clock%36<34,dt,true);
+   k.Move(dt,k.x,0,width,height,size/76,false,true);
+  }
   public void Step(double dt,double width,double height,double size,bool watch=false){
+   if(game==Game.Perch){
+    elapsed+=dt;
+    Perch(cat,dt,width,height,size,elapsed);
+    if(friend)Perch(pal,dt,width,height,size,elapsed+12);
+    if(bunny!=null)Perch(bunny,dt,width,height,size,elapsed+6);
+    return;
+   }
+   if(game==Game.Climb){
+    elapsed+=dt;
+    bool done=cat.Climb(dt,0,width,height,size/76);
+    if(friend)done=pal.Climb(dt,.72,width,height,size/76)&&done;
+    Follow(dt,width,height,size,true);
+    if(done)Start(Game.Tricks,width);
+    return;
+   }
    if((watch&&game==Game.Stroll)||cat.Reacting||(friend&&pal.Reacting)||(bunny!=null&&bunny.Reacting)){
     // Hold the scene during a pat, but keep breathing and falling.
     cat.Relax(game==Game.Nap&&elapsed<Wake,dt);cat.Move(dt,cat.x,0,width,height,size/76);
@@ -178,8 +243,11 @@ public partial class Cat {
     case Game.Nap:
      if(elapsed>Sleep){
       turn++;
-      Start(turn%4==3?Game.Chase:friend&&turn%4==1?Game.Meet:Game.Stroll,width);
+      Start(turn%4==2?Game.Climb:turn%4==3?Game.Chase:friend&&turn%4==1?Game.Meet:Game.Stroll,width);
      }
+     break;
+    case Game.Tricks:
+     if(elapsed>14.8)Start(Game.Stroll,width);
      break;
     case Game.Meet:
      double dist=Math.Min(right-left,size*.73);
@@ -252,7 +320,7 @@ public partial class Cat {
   return null;
  }
  bool CanPlay(){
-  return a.roam&&!exiting&&(checkIn==null||playing)&&mini.IsVisible&&PlayBlock()==null
+  return !exiting&&(checkIn==null||playing)&&mini.IsVisible&&PlayBlock()==null
    &&(panel==null||!panel.IsVisible||page==2)&&(bubble==null||!bubble.IsVisible);
  }
  void StopPlay(){
@@ -274,7 +342,6 @@ public partial class Cat {
    yard.cat.facing=yard.cat.face=yard.cat.x>Range/2?-1:1;
    yard.cat.y=Math.Max(0,Bounds().Bottom-mini.Height-mini.Top);
    playing=true;
-   miniPet.Visibility=Visibility.Hidden;lead.Visibility=Visibility.Visible;
   }
   if(a.showPip&&!yard.friend){
    int side=yard.cat.x>Range/2?-1:1;
@@ -290,7 +357,17 @@ public partial class Cat {
   if(!a.showPip)yard.pal=new Kitten{step=.32,age=1.4};
   SyncBunny();
   if(yard.bunny!=null)yard.SeatBunny(Range,mini.Width);
+  if(!a.roam){
+   if(yard.friend){
+    if(a.pipLeft>=0)Anchor(yard.pal,a.pipLeft,a.pipTop);
+    else yard.pal.y=yard.cat.y;
+   }
+   game=Game.Perch;
+  }
   yard.Start(game,Range);
+  // Give WPF a complete first frame, even if a menu delays the first tick.
+  PaintPet(lead,yard.cat,mini,a.coat);
+  miniPet.Visibility=Visibility.Hidden;lead.Visibility=Visibility.Visible;
   if(playClock==null){
    playClock=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(22)};
    playClock.Tick+=delegate{Advance();};
@@ -303,9 +380,26 @@ public partial class Cat {
   if(!forestTest)Save();
   if(petChoicesChanged!=null)petChoicesChanged();
  }
+ void Anchor(Kitten k,double left,double top){
+  k.x=Fit(left-Bounds().Left,0,Range);k.y=Fit(Bounds().Bottom-mini.Height-top,0,Floor);
+ }
+ void RememberSpots(){
+  var area=Bounds();
+  a.left=area.Left+yard.cat.x;a.top=area.Bottom-mini.Height-yard.cat.y;
+  if(yard.friend){a.pipLeft=area.Left+yard.pal.x;a.pipTop=area.Bottom-mini.Height-yard.pal.y;}
+  if(yard.bunny!=null){a.mochiLeft=area.Left+yard.bunny.x;a.mochiTop=area.Bottom-mini.Height-yard.bunny.y;}
+ }
+ void SetRoaming(bool roam){
+  a.roam=roam;
+  if(!roam&&playing)RememberSpots();
+  if(playing){
+   if(roam&&yard.bunny!=null)yard.SeatBunny(Range,mini.Width);
+   yard.Start(roam?Game.Stroll:Game.Perch,Range);
+  }
+  SavePetChoices();CheckPlay();
+ }
  void SetCompanion(Pet who,bool on,bool shortcut=false){
   if(who==Pet.Pip)a.showPip=on;else a.bunny=on;
-  if(on)a.roam=true;
   SavePetChoices();
   string reason=PlayBlock();
   if(on&&reason!=null){Tell(reason);return;}
@@ -322,7 +416,13 @@ public partial class Cat {
    yard.bunny=null;
    if(bunnyWindow!=null&&bunnyWindow.IsVisible)bunnyWindow.Hide();
   }
-  else if(yard.bunny==null)yard.InviteBunny(Range,Floor,mini.Width);
+  else if(yard.bunny==null){
+   yard.InviteBunny(Range,Floor,mini.Width);
+   if(!a.roam){
+    if(a.mochiLeft>=0)Anchor(yard.bunny,a.mochiLeft,a.mochiTop);
+    else yard.bunny.y=yard.cat.y;
+   }
+  }
  }
  void CheckPlay(){
   if(!CanPlay()){if(playing)StopPlay();return;}
@@ -372,7 +472,8 @@ public partial class Cat {
   hoverTime=hover?hoverTime+dt:0;
   bool watch=hover&&hoverTime<1.2&&yard.elapsed>0&&yard.game==Game.Stroll&&yard.cat.y==0&&yard.pal.y==0
      &&!yard.cat.Reacting&&!yard.pal.Reacting;
-  yard.Step(dt,Range,Floor,mini.Width,watch);
+  // A common time scale keeps toy physics, footfalls and poses in sync.
+  yard.Step(dt*.76,Range,Floor,mini.Width,watch);
   PaintPet(lead,yard.cat,mini,a.coat);
   Companion(Pet.Pip,ref friendWindow,ref friendArt,ref pipUpdate);
   Companion(Pet.Mochi,ref bunnyWindow,ref bunnyArt,ref bunnyUpdate);
@@ -403,6 +504,14 @@ public partial class Cat {
    Place(toy,Bounds().Left+x-17,Bounds().Bottom-y-17);
    if(!toy.IsVisible)toy.Show();
   }else if(toy!=null&&toy.IsVisible)toy.Hide();
+ }
+ void PetAction(int pose){
+  if(!playing){Play(pose);return;}
+  if(pose==4){yard.cat.Pat();return;}
+  if(!a.roam){
+   // Seek to the wave or sleep section without moving anyone.
+   yard.elapsed=pose==3?26:0;
+  }else yard.Start(pose==3?Game.Nap:Game.Tricks,Range);
  }
  void StartGame(Game game,bool buddy){
   var reason=PlayBlock();
@@ -449,7 +558,8 @@ public partial class Cat {
    k.x=w.Left-Bounds().Left;k.y=Bounds().Bottom-w.Height-w.Top;
    k.vy=k.vx=k.pace=0;
    if(yard.bunny!=null)yard.SeatBunny(Range,mini.Width);
-   yard.Start(Game.Nap,Range);
+   if(!a.roam){RememberSpots();SavePetChoices();}
+   else yard.Start(Game.Nap,Range);
   }else if(who==Pet.Miso){a.left=mini.Left;a.top=mini.Top;Save();}
  }
 }

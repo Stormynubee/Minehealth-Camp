@@ -98,15 +98,15 @@ public partial class Cat {
       var sample=Pic(Frame(j,0,1),60,47);var bt=Btn(Stack(sample,T(coats[j],12,Ink,true,true)),()=>{a.coat=j;Update();Play(4);},a.coat==j?Gold:Light,Ink,73);bt.Padding=new Thickness(0);return (UIElement)bt;
   }).ToArray());
   var sizes=Row(new[]{3,0,1,2}.Select(j=>(UIElement)Btn(new[]{"Tiny","Regular","Big cat","Mini"}[j],()=>{a.size=j;ResizeCat();Update();},a.size==j?Mint:Light)).ToArray());
-  var walking=Check("Walk the screen edge",a.roam,on=>{a.roam=on;SavePetChoices();CheckPlay();});
+  var walking=Check("Stay here · animate in place",!a.roam,on=>SetRoaming(!on));
   var pip=Check("Bring Pip along",a.showPip,on=>SetCompanion(Pet.Pip,on));
   var bunny=Check("Bring Mochi the focus coach along",a.bunny,on=>SetCompanion(Pet.Mochi,on));
-  Action sync=()=>{walking.IsChecked=a.roam;pip.IsChecked=a.showPip;bunny.IsChecked=a.bunny;};
+  Action sync=()=>{walking.IsChecked=!a.roam;pip.IsChecked=a.showPip;bunny.IsChecked=a.bunny;};
   var p=Padded(Pair(name,save),Gap(13),T("Choose a coat",15,Ink,true),Gap(7),skins,Gap(10),sizes,Gap(13),
-    Row(Btn("Head pats",()=>Play(4),Blush),Btn("Yarn ball",()=>Play(5),Gold),Btn("Nap",()=>{Play(3);actionTo=Engine.Now()+12000;},Mint)),
+    Row(Btn("Head pats",()=>PetAction(4),Blush),Btn("Tricks",()=>PetAction(5),Gold),Btn("Nap",()=>PetAction(3),Mint)),
     Gap(10),T("Desktop playground",15,Ink,true),Gap(6),
-    Row(Btn("Chase yarn",()=>StartGame(Game.Chase,a.showPip),Gold),Btn("Play fight",()=>StartGame(Game.Meet,true),Blush)),
-    walking,pip,bunny,
+    Row(Btn("Chase yarn",()=>StartGame(Game.Chase,a.showPip),Gold),Btn("Play fight",()=>StartGame(Game.Meet,true),Blush),Btn("Climb",()=>StartGame(Game.Climb,a.showPip),Mint)),
+    walking,T("Drag each pet to its own spot. Starting a game turns roaming back on.",12,Muted),pip,bunny,
     Check("Pause play during focus",a.pausePlayOnFocus,on=>{a.pausePlayOnFocus=on;Save();CheckPlay();}),
     T("Double-tap Mochi for focus settings. Pat any pet or drag and drop. Double-tap a cat for a huff or triple-tap for a paw swipe. Click Miso’s name or timer to reopen the panel.",12,Muted),
     Gap(9),Btn("Send an emote",OpenEmotes,Ink,White,38,14),

@@ -53,6 +53,7 @@ public class State: Pocket {
  public bool starLit;
  public string[] hiddenChat=new string[0];
  public double left=-1,top=-1;
+ public double pipLeft=-1,pipTop=-1,mochiLeft=-1,mochiTop=-1;
 }
 public static class Store{
  public static JavaScriptSerializer Json(){return new JavaScriptSerializer{MaxJsonLength=4000000};}

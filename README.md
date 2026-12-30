@@ -194,14 +194,16 @@ Messages use the paired room and stay out of Notes, room badges, the desktop men
 
 The color emoji artwork uses Twemoji (CC BY 4.0). The two meows adapt [Dan Crosby’s recording of Silas](https://commons.wikimedia.org/wiki/File:Meow.ogg) under [CC BY-SA 3.0](camp/companion/res/meow-LICENSE.txt).
 
-Since 3.7.18 the cats walk about 29% slower and take a 12-second nap before stretching awake. Each cat turns, blinks and swishes its tail independently. Hover to catch up with a walking cat. The pair pause briefly and keep breathing while you decide whether to give them a pat.
+In Miso 3.7.33, desktop play runs at 76% of its previous speed. Walking, toys and reactions share the same clock. Each cat turns, blinks and swishes its tail independently. Hover to catch up with a walking cat. The pair pause briefly and keep breathing while you decide whether to give them a pat.
 
 Open **Miso-3.7.0.exe** from the latest Boss Trail Windows ZIP. Hide the study panel with the dash button. Miso walks along the bottom of your Windows work area, stalks butterflies and naps. Click the name tag to reopen the panel.
 
 - Choose **Invite Pip** or **Play fight** to bring in a second cat. They take turns batting and lean in for a truce. **Send Pip home** returns to one cat.
 - Choose **Butterfly** to see the cats follow one butterfly and pounce a beat apart. The preview above shows the desktop renderer on an illustrated background.
 - Choose **Throw yarn**, then click the ball to toss it again. Miso holds the yarn under one paw. Drag either cat and release to watch it land. One tap shows hearts. Two quick taps bring out a grumpy face. Three quick taps on the same roaming cat trigger a paw swipe.
-- Choose **Stay here** to pin Miso. Choose **Start roaming** to resume. Pip and Mochi the bunny join roaming by default in 3.7.31. Use **My cat → Bring Pip along** or **Bring Mochi the focus coach along** to hide or restore each pet. **Mini** shrinks all three below Tiny. Mochi hops, grooms and naps. Tap for a wave. Select **Pause play during focus** to keep the cats still during active timers. Paused timers allow play. A waiting partner note or a trip to Android still pauses play. Windows animation effects must be enabled for roaming.
+- Right-click any pet and choose **Stay here**, or check **Stay here · animate in place** under **Pet & phone**. Drag Miso, Pip and Mochi to their own spots. They remember their positions, keep breathing and still respond to taps. The cats wave, wash, yawn, knead, play peekaboo, follow a firefly and nap. **Head pats**, **Tricks** and **Nap** keep them in place.
+- Choose **Start roaming** or start a playground game to move again. **Climb** sends the cats up to the top of the Windows work area a beat apart. They hang on, let go, spread their paws and land. The climb also comes up automatically during roaming.
+- Pip and Mochi the bunny join by default. Use **My cat → Bring Pip along** or **Bring Mochi the focus coach along** to hide or restore each pet. **Mini** shrinks all three below Tiny. Mochi hops, grooms and naps. Tap for a wave. Select **Pause play during focus** to keep the cats still during active timers. Paused timers allow play. A waiting partner note or a trip to Android still pauses play. Windows animation effects must be enabled for roaming.
 
 On Windows and Android, open **Miso’s den → Butterfly** to watch Miso follow a visitor with their eyes. Turn on **Animate Miso and fireflies** in Camp appearance to see movement. The two roaming cats and bunny live on the Windows desktop.
 
