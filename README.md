@@ -78,7 +78,8 @@ Use Boss Trail web build 17. Open **Room** with the blue gem. Both Windows users
 
 #### Use both of your devices with one invite
 
-- **Started on your PC?** Choose **My phone → Create phone code**. In Room on Android, scan the QR and tap **Link this phone**. If hosting is already enabled, expand **Already connected on your PC?** first.
+- **One scan for your own phone** (web build 20 or later on both devices). On the Windows PC that started the Room, open **Device sync → Show pairing QR → Device sync + Room**. On Android, choose **Scan PC code**, leave Room checked and tap **Pair devices**. Look for **Phone linked to Room** near Quick access. You can also start from **Room → My phone → Pair both with one QR**.
+- **Room only, started on your PC?** Choose **My phone → Create phone code**. In Room on Android, scan the QR and tap **Link this phone**. If hosting is already enabled, expand **Already connected on your PC?** first.
 - **Started on your phone?** On your own PC, choose **Room → Join my phone’s room**. On Android, open **My PC**, scan the QR and select **Allow my PC**. On the PC click **Finish linking**.
 
 Your partner stays connected. **Unlink** removes only the extra device. **Disconnect** clears the shared room for both people. Only share DUO invites. Keep all device codes, QR images and personal sync credentials private.
@@ -168,7 +169,7 @@ Choose **I’m stuck** and tell Mochi what feels difficult. It will suggest a sh
 
 Right-click either cat to open the menu. The portrait matches the cat you clicked. The line below the name shows the timer or roaming status.
 
-**Moonrise on Android** uses the existing Room link. On the settings gear, enter `cookie` in **Quick access** and tap the arrow. If you only set up Device sync, link the phone once under **Room → My phone** on the host PC. The gold star on the gear clears when you open the conversation. The bell in Moonrise opts into a silent Android star with no message preview. Android can delay alerts while the app is suspended and cannot deliver them through a stopped app.
+**Moonrise on Android** uses the existing Room link. On the settings gear, enter `cookie` in **Quick access** and tap the arrow. If the phone needs a link, use **Device sync + Room** or the Room-only code under **Room → My phone** on the host PC. The gold star on the gear clears when you open the conversation. The bell in Moonrise opts into a silent Android star with no message preview. Android can delay alerts while the app is suspended and cannot deliver them through a stopped app.
 
 **After closing Moonrise** on either platform, the next normal opening shows only new activity on that device. Type 🍪🍪 together in an empty message box to reveal retained history until you exit. On Android you can also enter 🍪🍪 directly in Quick access. Back, the close arrow, Escape and the apostrophe dismiss the phone view. Minimizing on Windows keeps your draft. Closing clears the view and draft while the encrypted room retains messages. Use a device lock for access control.
 

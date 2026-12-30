@@ -176,7 +176,7 @@ export default function Together(){
  useTick()
  if(!d.configured)return <><Cover/><section className="panel linkMobile"><h2>Room unavailable</h2><p>The room server is not configured for this build. Use the same room-enabled edition as your teammate.</p></section></>
  if(!d.paired)return <><Cover/><RoomConnect d={d} Leave={Leave}/><Notes/></>
- return <><Cover paired/><div className="roomStatus"><i className={d.online?'lit':''}/><span role="status">{d.text}{d.pending?' · '+d.pending+' pending':''}</span>
+ return <><Cover paired/><div className="roomStatus"><i className={d.online?'lit':''}/><span role="status">{d.mobile&&phone?'Phone linked · ':''}{d.text}{d.pending?' · '+d.pending+' pending':''}</span>
  <button className="flat" aria-label="Refresh room" onClick={syncRoom}><RefreshCw size={15}/></button>
  {!d.mobile&&d.side==='host'&&<PocketLink/>}<Leave/></div>
  <div className={currentRound(d)==='active'?'duoGrid working':'duoGrid'}><div className="stack"><Tasks d={d}/><Round key={d.focus?.id} d={d}/></div><div className="stack"><Notes/><Stickers d={d}/><AfterExit/></div></div></>

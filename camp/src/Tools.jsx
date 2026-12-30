@@ -54,7 +54,7 @@ export function Connect(){
  <select aria-label="Connection" value={c.mode} onChange={e=>{let mode=e.target.value;set(mode===prefs().mode?prefs():mode==='host'?{mode,pass:uid()}:{mode});reveal(false)}}>
  <option value="off">Local only</option>{hasCloud&&<option value="paired">Internet sync (Supabase)</option>}{!phone&&<option value="host">Host on my private Wi-Fi</option>}{!win&&<option value="join">Pair with my PC</option>}<option value="cloud">Private HTTPS server</option></select>
  {c.mode==='paired'&&<>
- <div className="cloudNote"><b>Internet sync</b><p>Use your personal Device sync code on both devices. Room codes only work in Room. Your fight and personal Camp records merge through an encrypted cloud save. Mobile data works too. Keep the code private.</p>
+ <div className="cloudNote"><b>Internet sync</b><p>Use Show pairing QR on the host PC to include Room. A personal code alone syncs only your own records. Your fight and personal Camp records merge through an encrypted cloud save. Mobile data works too. Keep the code private.</p>
  </div>
  <label>Minehealth pairing code<input autoComplete="off" spellCheck="false" autoCapitalize="none" type={show?'text':'password'} value={show?(c.pass||'').match(/.{1,4}/g)?.join(' ')||'':c.pass||''} onChange={e=>set({...c,pass:e.target.value.toLowerCase().replace(/[\s-]/g,'')})}/></label>
  {prefs().mode==='paired'&&s.ok&&<a href="#Miso">Visit Miso’s den →</a>}</>}

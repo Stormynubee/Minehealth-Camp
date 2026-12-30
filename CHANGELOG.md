@@ -1,5 +1,11 @@
 # Camp release history
 
+## Web build 20 | Pair your phone in one scan
+
+- On the Windows Room host, choose **Device sync + Room** to create a single encrypted, one-use QR. Android accepts it in Device sync and Room. You can still pair each service separately.
+- Android shows the Room link above Quick access. If the Room request fails after personal sync is configured, retry it from the same dialog without scanning again.
+- This in-app update runs on both platforms. The native version remains 3.7.32.
+
 ## Boss Trail 3.7.32 | Mochi’s focus settings and faster releases
 
 - Double-tap Mochi to open the coach. Right-click for settings, a small goal or an offline preview. Check-ins and follow-ups now come from Mochi, with a direct settings button on her portrait. Existing schedules, monitoring choices and AI preferences carry over.

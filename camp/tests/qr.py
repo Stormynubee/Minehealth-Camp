@@ -6,10 +6,44 @@ key='4'*32
 access=hashlib.sha256(('camp-cloud-access:'+key).encode()).hexdigest()
 ticket={}
 errors=[]
+room={}
+claims=[]
+host='a'*64
+room_key='d'*32
+def room_api(route):
+ req=route.request
+ data=req.post_data_json
+ op,auth=data['op'],data['authkey']
+ assert room_key not in req.post_data and key not in req.post_data
+ def reply(**fields):
+  return route.fulfill(json=dict(rev=0,paired=True,**fields),headers={'access-control-allow-origin':'*'})
+ if req.url.endswith('camp_duo'):
+  assert op=='read' and auth==host
+  return reply()
+ if op=='issue':
+  assert auth==host and data['payload'].startswith('MH2.')
+  if room.get('linked'):return reply(error='paired')
+  room.update(ticket=data['ticket'],box=data['payload'])
+  return reply()
+ if op=='status':
+  assert auth==host
+  return reply(linked=bool(room.get('linked')))
+ if op=='claim':
+  assert data['ticket']==room['ticket'] and auth!=host
+  claims.append(auth)
+  if room.get('linked'):assert room['linked']==auth
+  room['linked']=auth
+  if room.pop('lose',False):return route.abort()
+  return reply(box=room['box'])
+ assert op in ('read','ack','write') and auth==room.get('linked'),op
+ if op=='write':assert data['payload'].startswith('MH2.')
+ return reply()
+
 reject=False
 def click(p,s):p.get_by_role('button',name=s,exact=True).click()
 def api(route):
  req=route.request
+ if '/rpc/' in req.url:return room_api(route)
  if '/camp_boss_sync?' in req.url:
   if reject or req.headers['x-camp-access']!=access:
    return route.fulfill(json=[],headers={'access-control-allow-origin':'*'})
@@ -18,6 +52,8 @@ def api(route):
  assert key not in (req.post_data or '')
  if req.method=='POST':
   assert req.headers['x-camp-access']==access
+  assert 'PHONE-' not in req.post_data and room_key not in req.post_data
+  assert len(req.post_data_json['box'])<=1024
   ticket.update(req.post_data_json)
   return route.fulfill(status=201,headers={'access-control-allow-origin':'*'})
  match=hashlib.sha256(req.headers['x-camp-claim'].encode()).hexdigest()==ticket.get('ticket')
@@ -34,9 +70,11 @@ with sync_playwright() as pl:
   def local(route):
    path=folder/(route.request.url.split('/')[-1] or 'index.html')
    if path.name=='app.js':
-    return route.fulfill(content_type='application/javascript',body=path.read_text().replace('{"url":"","publishableKey":""}','{"url":"https://example.supabase.co","publishableKey":"sb_publishable_test","table":"camp_boss_sync"}'))
+    js=path.read_text().replace('{"url":"","publishableKey":"","guestOnly":false}','{"url":"https://example.supabase.co","publishableKey":"sb_publishable_test","guestOnly":false}')
+    return route.fulfill(content_type='application/javascript',body=js.replace('{"url":"","publishableKey":""}','{"url":"https://example.supabase.co","publishableKey":"sb_publishable_test","table":"camp_boss_sync"}'))
    return route.fulfill(path=path)
   p.route(origin+'**',local)
+  p.add_init_script('window.WebSocket=class {close(){}}')
   p.route('https://*.supabase.co/**',api)
   if phone:
    p.add_init_script("window.CampAndroid={post:()=>{}}")
@@ -133,4 +171,74 @@ with sync_playwright() as pl:
  print('PASS external camera URL, browser fallback, Android handoff and confirmation')
  assert not errors,errors
  print('PASS QR creation, camera cleanup, decoding, confirmation, cloud settings and replay rejection')
+ # A paired Windows host can wrap a one-time invitation in the existing QR.
+ pc.evaluate("""([auth,secret])=>localStorage.setItem('camp.together.1',JSON.stringify({
+   auth,secret,side:'host',paired:true,rev:0,queue:[],seen:[],data:{messages:[],tasks:[],focus:null}
+ }))""",[host,room_key])
+ pc.reload()
+ pc.locator('.qrPair').wait_for()
+ click(pc,'Show pairing QR')
+ click(pc,'Device sync only')
+ pc.locator('.qrPair canvas').wait_for()
+ assert not room
+ click(pc,'Hide code')
+ def combined():
+  click(pc,'Show pairing QR')
+  click(pc,'Device sync + Room')
+  return pc.locator('.qrPair canvas').evaluate('el=>el.toDataURL()')
+ pic=combined()
+ # An opt-out must leave Room untouched, even with a combined QR.
+ phone.evaluate(Path(__file__).with_name('camera.js').read_text())
+ click(phone,'Scan PC code')
+ phone.get_by_text('Center the square',exact=False).wait_for()
+ phone.evaluate('src=>drawCode(src)',pic)
+ phone.get_by_role('checkbox',name='Link Room messages',exact=False).uncheck()
+ click(phone,'Pair devices')
+ phone.get_by_text('Your Room settings are unchanged.',exact=False).wait_for()
+ assert not claims
+ click(pc,'Hide code')
+ # Losing the response after the server claimed the Room must be retryable.
+ pic=combined()
+ room['lose']=True
+ scan()
+ phone.get_by_text('Device sync configured',exact=True).wait_for()
+ assert not ticket and len(claims)==1
+ click(phone,'Retry Room link')
+ phone.locator('.phoneLinked').wait_for()
+ assert len(claims)==2 and claims[0]==claims[1]
+ assert phone.evaluate("JSON.parse(localStorage.getItem('camp.together.1')).secret")==room_key
+ assert phone.get_by_label('Minehealth pairing code').input_value()==key
+ pc.get_by_text('Phone linked to Room.',exact=False).wait_for()
+ phone.get_by_label('Quick access',exact=True).fill('cookie')
+ click(phone,'Open quick access')
+ phone.locator('dialog.moonPhone[open]').wait_for()
+ click(phone,'Close Moonrise')
+ click(pc,'Show pairing QR')
+ click(pc,'Device sync + Room')
+ pc.get_by_text('Unlink the previous device first.',exact=False).wait_for()
+ assert not ticket
+ phone.close()
+ room.clear()
+ # The same QR can be generated and scanned from Room on either device.
+ pc.locator('.duoLink').click()
+ click(pc,'My phone')
+ click(pc,'Pair both with one QR')
+ click(pc,'Device sync + Room')
+ pic=pc.locator('.qrPair canvas').evaluate('el=>el.toDataURL()')
+ phone=page(True)
+ phone.set_viewport_size({'width':320,'height':720})
+ phone.locator('.duoLink').click()
+ click(phone,'Scan room QR')
+ phone.get_by_text('Center the square',exact=False).wait_for()
+ phone.evaluate('src=>drawCode(src)',pic)
+ assert phone.locator('.qrPair dialog').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+ click(phone,'Pair devices')
+ phone.locator('.roomStatus').get_by_text('Phone linked',exact=False).wait_for()
+ phone.locator('.settings').click()
+ phone.get_by_text('Minehealth cloud connected',exact=True).wait_for()
+ phone.locator('.phoneLinked').wait_for()
+ pc.get_by_text('Your phone is linked.',exact=False).wait_for()
+ assert len(claims)==3 and not ticket
+ assert not errors,errors
+ print('PASS combined QR from Sync and Room, opt-out, retry, linked status, existing device protection and chat access')
  br.close()

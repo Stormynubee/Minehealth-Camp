@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react'
 import {ArrowRight,Check,ClipboardPaste,Copy,LockKeyhole,Monitor,Plus,ScanLine,Smartphone,X} from 'lucide-react'
 import {QRCodeCanvas} from 'qrcode.react'
-import {Scanner} from './PairQR'
+import PairQR,{Scanner,pairingKey} from './PairQR'
 import {activateHost,issueHostCode,phoneLink,claimPhone,canHost,connect,validRoomCode,syncRoom} from './duo'
 import {phone} from './bridge'
 import {uid} from './store'
@@ -28,6 +28,7 @@ function PrivateCode({code}){
 }
 function ScanField({desk=false,ready=false,submit,busy}){
  const [code,set]=useState(''),[scan,show]=useState(false)
+ const [scanned,remember]=useState('')
  const accept=value=>desk?validRoomCode(value,'DESK'):validRoomCode(value,'PHONE')||(!ready&&validRoomCode(value,'HOST'))
  const action=desk?'Allow my PC':ready||validRoomCode(code,'PHONE')?'Link this phone':'Enable hosting'
  useEffect(()=>{
@@ -36,15 +37,20 @@ function ScanField({desk=false,ready=false,submit,busy}){
   return()=>document.removeEventListener('visibilitychange',hide)
  },[])
  if(scan)return <div className="roomCamera">
-  <Scanner accept={accept} found={value=>{show(false);set(value)}}/>
+  <Scanner accept={value=>accept(value)||(!desk&&!!pairingKey(value))} found={value=>{
+   show(false)
+   const key=pairingKey(value)
+   if(key)remember(key)
+   else set(value)
+  }}/>
   <button onClick={()=>show(false)}>Cancel scan</button>
  </div>
- return <form className="stack roomField" onSubmit={e=>{e.preventDefault();if(accept(code))submit(code.trim(),validRoomCode(code,'HOST'))}}>
-  <button type="button" disabled={busy} onClick={()=>show(true)}><ScanLine size={18}/>Scan room QR</button>
+ return <>{scanned&&<PairQR scanned={scanned}/>}<form className="stack roomField" onSubmit={e=>{e.preventDefault();if(accept(code))submit(code.trim(),validRoomCode(code,'HOST'))}}>
+  <button type="button" disabled={busy} onClick={()=>{remember('');show(true)}}><ScanLine size={18}/>Scan room QR</button>
   <input aria-label={desk?'PC link code':ready?'Phone invitation':'Phone setup or link code'} type="password" autoComplete="off" autoCapitalize="none" maxLength={64} placeholder={desk?'Or paste DESK-…':ready?'Or paste PHONE-…':'Or paste HOST-… or PHONE-…'} value={code} onChange={e=>set(e.target.value)}/>
   {code&&!accept(code)&&<small role="status">{/^duo-/i.test(code.trim())?'DUO invites belong on your teammate’s PC.':'Check the code type and copy the complete code.'}</small>}
   <button disabled={busy||!accept(code)} className="primary">{busy?'Connecting…':action}</button>
- </form>
+ </form></>
 }
 
 function DeviceSetup(){
@@ -82,8 +88,9 @@ export function PocketLink(){
  {status.code&&<PrivateCode code={status.code}/>}
  <div className="row"><small>Expires in {stamp(Date.parse(status.expires)-Date.now())}</small><button onClick={()=>request('status')}>Check link</button><button onClick={()=>request('revoke')}>Cancel link</button></div></>:phone?<><p>On your own host PC, open Room → Join my phone’s room. Only scan your own screen.</p>
  <ScanField desk busy={busy} submit={value=>request('issue',value)}/></>:<>
- <p>Link your phone to this room without inviting your teammate again. The private QR lasts 10 minutes.</p>
- <button className="primary" onClick={()=>request('issue')}>Create phone code</button></>}
+ <PairQR fromRoom onLinked={set}/>
+ <p>For Room only, create a private phone code. It lasts 10 minutes and keeps your existing Device sync settings.</p>
+ <button onClick={()=>request('issue')}>Create phone code</button></>}
  </section></dialog></>
 }
 

@@ -63,7 +63,7 @@ async function photo(file){
 }
 
 export default function PocketChat(){
- const {configured,paired}=useDuo()
+ const {configured,paired,mobile,online}=useDuo()
  const [code,setCode]=useState(''),[mode,open]=useState(''),[help,setHelp]=useState(false)
  useEffect(()=>{if(!paired)open('')},[paired])
  if(!configured)return null
@@ -76,12 +76,13 @@ export default function PocketChat(){
   setHelp(false);open(entry==='🍪🍪'?'history':'new')
  }
  return <div className="pocketAccess">
+  {paired&&mobile&&<small className="phoneLinked"><span aria-hidden="true">✓</span> Phone linked to Room{online?'':' · Reconnecting…'}</small>}
   <form onSubmit={go}>
    <input type="password" name="quick-entry" maxLength={16} aria-label="Quick access" placeholder="Quick access" autoComplete="off"
     autoCapitalize="none" spellCheck={false} value={code} onChange={e=>setCode(e.target.value)}/>
    <button type="submit" aria-label="Open quick access"><ArrowRight size={20}/></button>
   </form>
-  {help&&!paired&&<p>On your PC choose Room → My phone → Create phone code. On this phone, <a href="#Together">open Room</a> and scan the Room QR.</p>}
+  {help&&!paired&&<p>On your PC choose Show pairing QR → Device sync + Room. Tap Scan PC code below, or <a href="#Together">open Room</a> for a Room-only code.</p>}
   {mode&&paired&&<Conversation history={mode==='history'} close={()=>open('')}/>}
  </div>
 }
