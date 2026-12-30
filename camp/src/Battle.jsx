@@ -65,7 +65,7 @@ export default function Battle(){
    result:right?'clean':'missed',clue:'',tag:'',battle:stage}
   const reward=!next.hp&&!wins[stage]
   next.result={...next.result,index,reward}
-  const writes=[['boardtry/'+id,event]]
+  const writes=[['boardtry/'+id,event],['local/lastAttempt',at]]
   if(reward)writes.push(['victory/'+stage,{date:event.date,stage}])
   save(next,writes)
  }

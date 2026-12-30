@@ -3,7 +3,13 @@ import {signal,sprint} from './boardState'
 
 // A nudge must never discard a draft, cover a guard question or start a
 // second activity in the middle of a battle.
-export function openPractice(){
+let pending=''
+export function takeMethod(){
+ const method=pending
+ pending=''
+ return method
+}
+export function openPractice(method=''){
  if(location.hash==='#Practice'){
   window.dispatchEvent(new Event('practice-return'))
   return
@@ -19,5 +25,7 @@ export function openPractice(){
   toast('Finish or save this step first. Study one question is waiting in Camp.')
   return
  }
- location.hash=signal()||sprint()?.end>Date.now()?'Boards':'Practice'
+ if(signal()||sprint()?.end>Date.now()){location.hash='Boards';return}
+ pending=method
+ location.hash='Practice'
 }

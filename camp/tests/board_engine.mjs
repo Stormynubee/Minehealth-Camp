@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs'
 const mod=async file=>import('data:text/javascript;base64,'+readFileSync('src/'+file).toString('base64'))
 const {afterDay,boss,progress,nextCard,shuffled,dateKey}=await mod('boardEngine.js')
 const {quick}=await mod('rapid.js')
-const all=[...quick,...JSON.parse(readFileSync('src/practice.json','utf8'))]
+const all=[...quick,...JSON.parse(readFileSync('src/practice.json','utf8')),...JSON.parse(readFileSync('src/pcmPaper.json','utf8'))]
 const date='2026-12-26'
 assert.equal(new Set(all.map(q=>q.id)).size,all.length)
 for(const q of all){
@@ -64,7 +64,7 @@ assert.equal(danger({...initial,stage:3,hp:4}),2)
 assert.equal(resolveTurn({...heavy,hearts:1},0,false).hearts,0)
 console.log('Boss trail damage, power, guard, combo, victory and defeat passed.')
 
-const {pickPractice}=await mod('practiceEngine.js')
+const {pickPractice,transfer}=await mod('practiceEngine.js')
 const model=(log=[],deck=all)=>({deck,log,scheduled:[],...progress(log,date)})
 const guided={...correct(0,'Q0-1'),result:'guided',practice:true}
 const delayed=[guided,correct(1,'Q0-1',12)]
@@ -83,3 +83,14 @@ assert.equal(pickPractice(model([guided],[quick[0]])),null)
 assert.equal(pickPractice(model([],[{...quick[0],hidden:true}])),null)
 assert.equal(pickPractice(model([guided,correct(1),correct(2,'Q0-2')])).q.id,'Q0-1')
 console.log('Practice priority, review spacing, hidden items and guided attempts passed.')
+
+assert.equal(transfer(model(),quick[0]).q.id,'PCMP01')
+assert.equal(transfer(model([{...guided,qid:'PCMP01'}]),quick[0]),undefined)
+const history=[]
+for(const subject of ['Physics','Maths','Chemistry']){
+ for(let i=0;i<3;i++){
+  const {q}=pickPractice(model(history))
+  assert.equal(q.subject,subject)
+  history.unshift({...correct(history.length,q.id),subject,practice:true})
+ }
+}

@@ -4,7 +4,9 @@ import {toast} from 'sonner'
 import {batch,day,get,put,uid,useData} from './store'
 import {board,exam,signal,sprint} from './boardState'
 import {shuffled,subjects} from './boardEngine'
-import {pickPractice,setSize,usable} from './practiceEngine'
+import {pickPractice,setSize,usable,transfer,pcm} from './practiceEngine'
+import {takeMethod} from './practiceLink'
+import paperBank from './pcmPaper.json'
 import {firstStep} from './firstSteps'
 import Text from './QuestionText'
 import './practice.css'
@@ -16,16 +18,53 @@ function recommend(m,opts){
  return pickPractice(m,{target:timer?.id&&timer.phase==='focus'?timer.subject||'':'',
   minute:Math.floor((Date.now()+19800000)%86400000/60000),exam:exam()?.[1],...opts})
 }
-function current(m){
+function current(m,method){
  const saved=get(key)
  const q=saved?.date===day()&&m.deck.find(c=>c.id===saved.qid&&usable(c))
  if(q&&JSON.stringify(q)===saved.card)return {q,run:saved}
  const pick=recommend(m)
+ if(method==='paper'&&pick)return transfer(m,pick.q)||recommend(m,{paper:true})||pick
  return pick&&{...pick,run:null}
 }
 function start(m,{q,reason},subject='',results=[]){
  return {date:day(),id:uid(),at:Date.now(),qid:q.id,card:JSON.stringify(q),seed:m.log.length,
-  subject,reason,results,help:0,assisted:false,compare:false,done:null}
+  subject,reason,results,paper:!q.choices.length,help:0,assisted:false,compare:false,done:null}
+}
+function submission(run,q,right,index=null,marks){
+ const at=Date.now(),result=!right?'missed':run.assisted?'guided':run.guess?'guessed':'clean'
+ const event={id:run.id,at,date:day(),qid:q.id,subject:q.subject,secs:Math.max(1,Math.round((at-run.at)/1000)),
+  result,tag:'',clue:'',practice:true}
+ if(marks!=null)Object.assign(event,{marks,possible:q.marks,assisted:run.assisted||!!run.guess})
+ return [{...run,done:{result,index,marks},results:[...run.results,result]},[['boardtry/'+event.id,event],['local/lastAttempt',at]]]
+}
+
+function Instant({model,pick}){
+ const {q}=pick
+ const [run]=useState(()=>start(model,pick))
+ const busy=useRef(false)
+ async function answer(right,index){
+  if(busy.current)return
+  busy.current=true
+  try{
+   const [next,extra]=submission(run,q,right,index)
+   await batch([[key,next],...extra])
+  }catch{busy.current=false;toast.error('Could not save this answer. Try again.')}
+ }
+ return <div className="pInstant" aria-label="Answer from memory">
+  {shuffled(q,run.seed).map((v,i)=><button key={i} onClick={()=>answer(v.correct,i)}>{v.label}</button>)}
+ </div>
+}
+
+function MarkPaper({q,run,write,attempt}){
+ const checks=run.checks||[]
+ return <div className="pMarks">
+  <b>Tick only the steps on your page</b>
+  {q.answer.split('//').map((line,i)=><label key={i}>
+   <input type="checkbox" checked={checks.includes(i)} onChange={e=>write({...run,checks:e.target.checked?[...checks,i]:checks.filter(n=>n!==i)})}/>
+   <span>{line}</span>
+  </label>)}
+  <button className="pMain" onClick={()=>attempt(checks.length===q.marks,null,checks.length)}>Save {checks.length} of {q.marks} marks</button>
+ </div>
 }
 export function PracticeStart(){
  const version=useData()
@@ -38,12 +77,16 @@ export function PracticeStart(){
  const timer=get('clock/current')
  if(!q||activeBoard()||timer?.phase==='rest'&&timer.id||get('local/calm')?.end>Date.now())return null
  const {today,damage}=model.bossState
- return <a className="tryNow" href="#Practice">
+ const feedback=run?.done&&({clean:'Correct on your own. ',missed:'Check this step. ',guided:'With help. ',guessed:'Good guess. '}[run.done.result]+q.answer.replaceAll('//',' '))
+ const direct=!run&&q.choices.length===4&&pcm.includes(q.subject)
+ return <section className={'pStart'+(direct?' direct':'')}><a className="tryNow" href="#Practice">
   <div><small>{run?'Pick up here':reason} · {q.subject} · {q.chapter}</small>
-   <strong>{run?.done?'Review your answer and choose the next step':q.prompt.replaceAll('//',' ')}</strong>
+   <strong>{feedback||q.prompt.replaceAll('//',' ')}</strong>
    <span>{today?today+' tried today · '+damage+' solved without help':'Try one from memory. Get a hint if you need it.'}</span>
-  </div><b>{run?'Resume':'Study one question'} <ArrowRight size={18}/></b>
+  </div><b>{feedback?'Next step':run?'Resume':'Study one question'} <ArrowRight size={18}/></b>
  </a>
+ {direct&&<Instant key={JSON.stringify(q)+day()+model.log.length} model={model} pick={pick}/>}
+ </section>
 }
 
 // Keep recovery cues and unfinished work off the sync bus. Returning to the
@@ -52,6 +95,9 @@ function Reset({hint,onHint}){
  const [mode,set]=useState('')
  useEffect(()=>{
   let away=0
+  const offer=setTimeout(()=>{
+   if(!document.hidden&&document.hasFocus()&&!hint)set(m=>m||'stalled')
+  },75000)
   function back(){set(m=>m||'back')}
   function visibility(){
    if(document.hidden)away=Date.now()
@@ -60,10 +106,11 @@ function Reset({hint,onHint}){
   document.addEventListener('visibilitychange',visibility)
   window.addEventListener('practice-return',back)
   return ()=>{
+   clearTimeout(offer)
    document.removeEventListener('visibilitychange',visibility)
    window.removeEventListener('practice-return',back)
   }
- },[])
+ },[hint])
  const actions={
   'Too much': 'Leave the rest of the syllabus for later. Read the last sentence. Say what you need to find, even if you can’t solve it yet.',
   'I keep scrolling': 'Put the distracting screen out of reach or close that tab. If you reach for it again, read the question aloud and write one thing you know.',
@@ -71,7 +118,7 @@ function Reset({hint,onHint}){
  }
  if(!mode)return <button className="pPlain" onClick={()=>set('choose')}><RotateCcw size={15}/>I lost focus</button>
  return <div className="pReset">
-  <b>{mode==='back'?'Welcome back. Try one step.':mode==='choose'?'What’s in the way?':mode}</b>
+  <b>{mode==='stalled'?'Still thinking? Try writing just the given values.':mode==='back'?'Welcome back. Try one step.':mode==='choose'?'What’s in the way?':mode}</b>
   {actions[mode]&&<p>{actions[mode]}</p>}
   {mode==='choose'&&<div className="pRow">{Object.keys(actions).map(k=><button key={k} onClick={()=>set(k)}>{k}</button>)}</div>}
   <div className="pRow">{!hint&&<button onClick={()=>{onHint();set('')}}>Give me a first step</button>}
@@ -99,8 +146,10 @@ export default function Practice(){
  useData()
  const m=board()
  const [run,set]=useState(()=>{
-  const pick=current(m)
-  return pick&&(pick.run||start(m,pick))
+  const method=takeMethod(),pick=current(m,method)
+  if(!pick||pick.run)return pick?.run
+  const fresh=start(m,pick)
+  return method==='example'?{...fresh,help:2,assisted:true}:fresh
  })
  const busy=useRef(false)
  const [recall,cover]=useState(false)
@@ -128,21 +177,21 @@ export default function Practice(){
   <div className="pRow">{recommend(m)&&<button onClick={()=>write(start(m,recommend(m)))}>Pick a new question</button>}<a href="#Boards">Open Boards</a></div></div>
  const {help,done,results,assisted,compare}=run
  const order=shuffled(q,run.seed)
- const {hint,example}=firstStep(q)
- const attempt=(right,index=null)=>{
-  if(done||busy.current)return
-  const at=Date.now(),result=!right?'missed':assisted?'guided':run.guess?'guessed':'clean'
-  const event={id:run.id,at,date:day(),qid:q.id,subject:q.subject,secs:Math.max(1,Math.round((at-run.at)/1000)),
-   result,tag:'',clue:'',practice:true}
-  write({...run,done:{result,index},results:[...results,result]},[['boardtry/'+event.id,event]])
+ const original=paperBank.find(p=>p.id===q.id&&JSON.stringify(p)===JSON.stringify(q))
+ const {hint,example}=original||firstStep(q)
+ const attempt=(...args)=>{
+  if(!done&&!busy.current)write(...submission(run,q,...args))
  }
  const advance=(pick,subject=run.subject,history=results)=>write(start(m,pick,subject,history))
  const next=done&&recommend(m,{subject:run.subject,omit:q.id})
- const paper=done&&recommend(m,{subject:q.subject,omit:q.id,paper:true})
+ const linked=done&&q.choices.length>0&&transfer(m,q)
+ const paper=linked||done&&recommend(m,{subject:q.subject,omit:q.id,paper:true})
  const finished=results.length>=setSize
  const due=m.seen.get(q.id)?.review?.due
  const assist=n=>write({...run,help:n,assisted:true})
  const total=results.filter(r=>r==='clean').length
+ const scores=m.log.filter(a=>a.date===day()&&Number.isInteger(a.marks)&&Number.isInteger(a.possible)&&a.possible>0&&!a.assisted&&pcm.includes(a.subject))
+ const tally=k=>scores.reduce((sum,a)=>sum+a[k],0)
  const pin=get('local/openPractice',false)
  return <div className="oneDesk">
   <div className="pRow pHead"><small><BookOpen size={16}/> One question</small>
@@ -161,22 +210,25 @@ export default function Practice(){
    {recall?<Recall q={q} onClose={()=>cover(false)}/>:done?<div className="pResult" role="status">
     <b>{{clean:'Correct on your own',guided:'Correct with help',guessed:'Good guess. Try it later from memory.',missed:'Here’s how to work it out.'}[done.result]}</b>
     {done.result==='missed'&&done.index!==null&&<p>Your answer · {order[done.index]?.label}</p>}
+    {done.marks!=null&&<p>{done.marks} / {q.marks} self-marked · {assisted||run.guess?'With support':'Independent'}
+     {done.marks<q.marks&&' · Cover the solution and redo step '+(q.answer.split('//').findIndex((_,i)=>!run.checks?.includes(i))+1)}</p>}
     <Solution q={q}/>
     {due&&<small>{nextDate(due)}</small>}
     <div className="pRow">
      {done.result!=='clean'&&<button className="pMain" onClick={()=>cover(true)}>Cover and recall</button>}
-     {!finished&&next&&<button className={done.result==='clean'?'pMain':''} onClick={()=>advance(next)}>One more <ArrowRight size={16}/></button>}
+     {!finished&&linked&&<button className={done.result==='clean'?'pMain':''} onClick={()=>advance(linked,run.subject,[])}>Write it out · {linked.q.marks} marks</button>}
+     {!finished&&next&&<button className={!linked&&done.result==='clean'?'pMain':''} onClick={()=>advance(next)}>One more <ArrowRight size={16}/></button>}
      <button onClick={()=>write(null)}>Finish here</button>
     </div>
     {finished&&<div className="pFinish"><b>Three attempts · {total} correct on your own</b>
      <p>{paper?'Try '+paper.q.chapter+' on paper, or take a break. Show the steps you’d want the examiner to see.':'Take a break. When you return, explain one answer without looking.'}</p>
      <div className="pRow">
-      {paper&&<button onClick={()=>advance(paper,q.subject,[])}>Try a written question</button>}
+      {paper&&<button onClick={()=>advance(paper,run.subject,[])}>Try a written question</button>}
       {next&&<button onClick={()=>advance(next,run.subject,[])}>Another short set</button>}
      </div></div>}
    </div>:compare?<div className="pResult">
-    <b>Compare with your work</b><Solution q={q}/>
-    <div className="pRow"><button onClick={()=>attempt(true)}>I got it</button><button onClick={()=>attempt(false)}>Missed a step</button></div>
+    {original?<MarkPaper q={q} run={run} write={write} attempt={attempt}/>:<><b>Compare with your work</b><Solution q={q}/>
+    <div className="pRow"><button onClick={()=>attempt(true)}>I got it</button><button onClick={()=>attempt(false)}>Missed a step</button></div></>}
    </div>:<>
     {help>0&&<div className="pHint" role="status"><b>{help===1?'First step':'A different example'}</b>
      <p>{help===1?hint:example}</p>
@@ -186,14 +238,15 @@ export default function Practice(){
     </div>}
     {order.length?<div className="pAnswers">{order.map((v,i)=><button key={i} onClick={()=>attempt(v.correct,i)}>
      <span>{'ABCD'[i]}</span><span>{v.label}</span></button>)}</div>:
-     <><p>Write your answer on paper first. Include the reasoning.</p>
+     <><p>{q.marks} marks · Write on paper first. Show your reasoning.</p>
       <button className="pMain" onClick={()=>write({...run,compare:true})}>Compare my work</button></>}
     <div className="pRow pTools">{!help&&<button onClick={()=>assist(1)}><Lightbulb size={16}/>First step</button>}
      {assisted?<small>Guided · Try again later without help</small>:<label><input type="checkbox" checked={!!run.guess} onChange={e=>write({...run,guess:e.target.checked})}/> I’m guessing</label>}
     </div>
-    <Reset key={run.id} hint={help} onHint={()=>assist(1)}/>
+    {!!order.length&&<Reset key={run.id} hint={help} onHint={()=>assist(1)}/>}
    </>}
   </article>
+  {scores.length>0&&<small>Today · {tally('marks')} / {tally('possible')} independent written marks · self-checked</small>}
   <div className="pRow pFoot">
    <small>{results.length?results.length+' tried · '+total+' independent':'No countdown · Stop after one'}</small>
    <label><input type="checkbox" checked={pin} onChange={()=>batch([['local/openPractice',!pin],['local/openBoards',false]])}/> Open here on launch</label>

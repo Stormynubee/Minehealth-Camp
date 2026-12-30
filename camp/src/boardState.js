@@ -4,7 +4,8 @@ import {quick} from './rapid'
 import written from './practice.json'
 import {studyPlan} from './studyPlan'
 import {boss,dateKey,nextCard,progress} from './boardEngine'
-export const base=[...quick,...written]
+import paper from './pcmPaper.json'
+export const base=[...quick,...written,...paper]
 export const exam=()=>{
  const today=day(),minute=Math.floor((Date.now()+19800000)%86400000/60000)
  const next=studyPlan().find(d=>d.exam&&(d.date>today||d.date===today&&d.entries.some(b=>b.kind==='exam'&&b.end>minute)))

@@ -52,9 +52,13 @@ with sync_playwright() as pw:
         page.reload()
         click('Try a written question')
         click('Compare my work')
-        expect(page.get_by_role('button',name='Missed a step')).to_be_visible()
+        expect(page.locator('.pMarks label')).to_have_count(5)
+        page.locator('.pMarks input').first.click()
+        expect(page.locator('.pMarks input').first).to_be_checked()
         page.reload()
-        click('Missed a step')
+        click('Save 1 of 5 marks')
+        expect(page.locator('.pResult')).to_contain_text('redo step 2')
+        assert any(a.get('marks')==1 and a['possible']==5 and a['result']=='missed' for a in records())
         click('Finish here')
         page.locator('.tryNow').click()
         expect(question).to_contain_text('Two thin lenses')
@@ -88,6 +92,27 @@ with sync_playwright() as pw:
         page.close()
         print('Practice, recall, scoring, review, paper and resume passed',width,flush=True)
 
+    page=setup(browser,320,800,'#Camp')
+    page.locator('.pInstant button').filter(has_text='+0.40 m').click()
+    expect(page.locator('.tryNow')).to_contain_text('Correct on your own')
+    assert len(records())==1
+    page.locator('.tryNow').click()
+    click('Write it out · 3 marks')
+    expect(page.locator('.pQuestion h1')).to_contain_text('upright object')
+    fits()
+    click('First step')
+    expect(page.locator('.pHint')).to_contain_text('sign of u')
+    click('Compare my work')
+    expect(page.locator('.pMarks input')).to_have_count(3)
+    for item in page.locator('.pMarks input').all():
+        item.click()
+        expect(item).to_be_checked()
+    click('Save 3 of 3 marks')
+    expect(page.locator('.pResult')).to_contain_text('With support')
+    assert any(a['result']=='guided' and a.get('marks')==3 for a in records())
+    assert page.get_by_text('independent written marks',exact=False).count()==0
+    page.close()
+
     page=setup(browser,1200,820,'#Camp')
     page.add_init_script("""window.chrome=window.chrome||{}; window.sent=[];
       window.chrome.webview={addEventListener(){},postMessage(m){sent.push(m)}}""")
@@ -114,5 +139,27 @@ with sync_playwright() as pw:
     expect(page.locator('.pReset')).to_contain_text('Welcome back')
     assert not records()
     print('Mochi handoff, stale request, draft, focus timer and return passed',flush=True)
+    page.close()
+    for mode in ('paper','example'):
+        page=setup(browser,1200,820,'#Camp')
+        page.add_init_script('''window.chrome=window.chrome||{};window.sent=[];
+         window.chrome.webview={addEventListener(){},postMessage(m){sent.push(m)}}''')
+        page.reload()
+        page.wait_for_function("()=>sent.some(m=>m.cmd==='forest-frame')")
+        def method(name):
+            page.evaluate("name=>campEvent({type:'forest-command',action:{cmd:'practice-'+name,session:''}})",name)
+        method('reset')
+        assert page.url.endswith('#Camp')
+        method(mode)
+        if mode=='paper':
+            expect(page.locator('.pQuestion h1')).to_contain_text('upright object')
+            page.wait_for_function("()=>sent.some(m=>m.cmd==='forest-frame'&&JSON.parse(m.model).quietStudy)")
+        else:
+            expect(page.locator('.pHint')).to_contain_text('+7 D')
+            click('Cover and try')
+            page.locator('.pAnswers button').filter(has_text='+0.40 m').click()
+            expect(page.locator('.pResult')).to_contain_text('Correct with help')
+            page.wait_for_function("()=>sent.some(m=>m.cmd==='forest-frame'&&JSON.parse(m.model).attemptAt>0)")
+        page.close()
     assert not errors,errors
     browser.close()

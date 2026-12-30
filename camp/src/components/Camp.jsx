@@ -76,8 +76,8 @@ export function Home(){
  const greeting='Good '+part+(p.name?', '+p.name:'')+'!'
  return <><PracticeStart/><Scene><small><Item name={part==='night'?'moon':'sun'} size={22}/>{now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short',timeZone:'UTC'})} <span>·</span> {time()} IST</small>
  <h1 className={greeting.length>22?'long':''}>{greeting}</h1>
- <p>{t?.id?(t.phase==='rest'?'Break':t.subject||'Focus')+' · '+stamp(remaining(t))+(t.end?' left':' paused'):slot?<><b>{slot.shortName}</b> <span>·</span> {slot.end-n} min left{slot.keep?' · KEEP':slot.optional?' · Optional +':''}</>:'Ready for your next quest?'}</p>
- {!t?.id&&slot?.ref&&<div className="reference">{slot.ref}</div>}
+ <p>{t?.id?(t.phase==='rest'?'Break':t.subject||'Focus')+' · '+stamp(remaining(t))+(t.end?' left':' paused'):slot?.id.startsWith('example-')?'Example schedule · Use your own study plan':slot?<><b>{slot.shortName}</b> <span>·</span> {slot.end-n} min left{slot.keep?' · KEEP':slot.optional?' · Optional +':''}</>:'Ready for your next quest?'}</p>
+ {!t?.id&&slot?.ref&&!slot.id.startsWith('example-')&&<div className="reference">{slot.ref}</div>}
  <a className="primary" href={!t?.id&&slot?'#Focus/schedule':'#Focus'}>{t?.id?'Return to timer':slot?'Open schedule':'Open focus timer'} <ChevronRight size={17}/></a></Scene>
  <div className="meterrow">{[['focus','Focus today',minToday()+' min','Focus'],['flame','Streak',p.streak+(p.streak===1?' day':' days'),'Awards'],['clock','Next alarm',next?next.time:'Set alarm','Alarms']].map(([icon,label,value,dest])=><a key={label} href={'#'+dest}><Item name={icon} size={40}/><div className="grow"><small>{label}</small><strong>{value}</strong></div><ChevronRight size={17}/></a>)}<Water stat/></div>
  <BoardLink/><Shortcuts/><TravelKit><QuestList/><Habits/></TravelKit></>}

@@ -54,3 +54,13 @@
 .pBoardLinks{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px}
 .pBoardLinks a{flex:1 1 195px;display:flex;align-items:center;justify-content:center;gap:10px}
 .pBoardLinks a:first-child{background:#a2f2cf;border-radius:12px;color:#0b302d;font-weight:700;padding:12px}
+.pStart.direct{margin-bottom:18px;border-radius:17px;background:#14253b;border:1px solid #507486;overflow:hidden}
+.pStart.direct .tryNow{margin:0;border:none;border-radius:0;box-shadow:none}
+.pStart.direct strong{display:block;overflow:visible}
+.pInstant{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:12px clamp(14px,3vw,38px) 16px}
+.pInstant button{background:#203951;border:1px solid #47627e;color:#fff3d4;border-radius:10px;min-height:46px;padding:9px;cursor:pointer;font:600 16px/1.4 system-ui;overflow-wrap:anywhere}
+.pInstant button:hover,.pInstant button:focus-visible{border-color:#a2f2cf;color:#a2f2cf}
+.pMarks label{padding:12px;margin:8px 0;background:#101e35;border-radius:10px;color:#fff3d4;font-size:16px}
+.pMarks input{flex:none}
+.pMarks label:has(:checked){background:#18443f}
+@media(max-width:680px){.pInstant{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -1,5 +1,11 @@
 # Camp release history
 
+## Web build 23 and Miso 3.7.35 | Start and return
+
+- Answer from Home, then write a related problem. Forty new Maths, Physics and Chemistry questions include worked steps and partial self-marking. Guided work stays separate from independent marks.
+- Mochi can notice a missed start, recognise a return and change the next suggestion after another distraction. All-day coaching includes time spent building or customising the app. Break and paper controls silence coaching.
+- Optional Command Code coaching can choose a practice method. Local recovery still works offline. Windows and Android keep their 3.7.32 shells.
+
 ## Web build 22 and Miso 3.7.34 | Study one question
 
 - Start or resume one question from Camp, Boards, Focus or Mochi. Use a first-step cue, an example, a covered recall check or an optional short set. Launching directly into practice is a per-device choice.

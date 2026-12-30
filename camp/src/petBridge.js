@@ -1,7 +1,8 @@
-import {useEffect} from 'react'
+import {useEffect,useState} from 'react'
+import {studyPlan} from './studyPlan'
 import {openPractice} from './practiceLink'
 import {daily} from './daily'
-import {all,get,put,uid} from './store'
+import {all,get,put,uid,day} from './store'
 import {send,onNative,win} from './bridge'
 
 // A minimal local view. Deliberately excludes notes, targets, account details and app activity.
@@ -14,7 +15,24 @@ export function usePetBridge(d,g,shared,pulse){
  const session=t?.id||''
  const watch=phase==='focus'&&g.id===session
  const trees=all('focus').filter(x=>Number.isInteger(x.tree))
+ // Only coarse local state goes to the companion. No prompt, target,
+ // subject, answer or score is needed to suppress an interruption.
+ const [,tick]=useState(0)
+ useEffect(()=>{
+  if(!win)return
+  const id=setInterval(()=>tick(n=>n+1),15000)
+  return ()=>clearInterval(id)
+ },[])
+ const now=Date.now(),minute=Math.floor((now+19800000)%86400000/60000)
+ const slot=win&&studyPlan().find(d=>d.date===day())?.entries.find(b=>b.id.startsWith('custom-')&&b.start<=minute&&minute<b.end)
+ const run=get('local/practice')
+ const writing=location.hash==='#Practice'&&run&&!run.done&&run.paper&&now-run.at<1800000
+ const quietStudy=!!(writing||get('local/calm')?.end>now||slot?.kind==='break'||slot?.kind==='exam')
+ const latest=get('local/lastAttempt',0)
  const model=JSON.stringify({
+  recovery:true,quietStudy,working:['#Practice','#Boards','#Battle','#Study'].includes(location.hash),
+  blockEnd:slot?.kind==='study'&&!slot.optional&&!get('plan/'+slot.id)?Math.floor(now/60000)*60000+(slot.end-minute)*60000:0,
+  attemptAt:now-latest<300000?latest:0,
   totals:win&&get('local/sendTotals')?daily().wire:undefined,
   session,joint,phase,paired:!!d.paired,online:!!d.online,
   invited:!!(d.focus&&!d.focus.end&&d.focus.by!==d.side&&Date.now()<d.focus.time+900000),
@@ -29,7 +47,9 @@ export function usePetBridge(d,g,shared,pulse){
    if(e.type!=='forest-command'||!e.action)return
    const r=e.action
    if(r.session!==session)return
-   if(r.cmd==='practice'){send('board-open');openPractice();return}
+   if(['practice','practice-recall','practice-example','practice-paper'].includes(r.cmd)){
+    send('board-open');openPractice(r.cmd.split('-')[1]);return
+   }
    const now=Date.now(),active=phase==='focus'&&t?.end>now
    if(r.cmd==='leaf'&&active&&joint){pulse(d,'leaf');return}
    if(r.cmd==='start'&&!t&&[25,45,60,90].includes(r.minutes)&&[0,1,2,3].includes(r.tree)){

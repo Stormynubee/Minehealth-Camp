@@ -85,7 +85,7 @@ function Answer({learn,learning,skip,q,m,advance,toll,edit,run,paused,pausedTota
   const id=run&&!run.answered?run.id:uid()
   const event={id,at,secs,date:day(),qid:q.id,subject:q.subject,result,tag:'',clue:''}
   try{
-   const pairs=[['boardtry/'+id,event],['local/boardPage',null]]
+   const pairs=[['boardtry/'+id,event],['local/lastAttempt',at],['local/boardPage',null]]
    if(run&&!run.answered&&sprint()?.id===run.id)pairs.push(['boardlive/sprint',{...run,answered:true}])
    await batch(pairs)
    mark(event);pick(index);reveal(true)

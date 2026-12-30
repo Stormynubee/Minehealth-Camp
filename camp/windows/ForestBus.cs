@@ -7,6 +7,8 @@ public class View {
  public string session="",phase="idle"; public long end,left;
  public bool joint,watch,share,paired,online,invited;
  public int[] totals;
+ public bool recovery,working,quietStudy;
+ public long blockEnd,attemptAt;
  public int minutes,tree,total; public int[] recent=new int[0];
 }
 public class Request {

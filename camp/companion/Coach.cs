@@ -17,6 +17,40 @@ internal sealed class Visit {
   Key=key;Label=label;Kind=kind;Minutes=minutes;Page=page;
  }
 }
+// Session evidence stays in memory. A window switch is neither a lapse nor
+// a completed exercise. Require consecutive, recent samples in each direction.
+internal sealed class Recovery {
+ long last,started,drift,study,checkedAt,previousPrompt,olderPrompt;
+ bool returned,prompted,wasDrift;
+ internal void Begin(long now){
+  last=drift=study=checkedAt=0;started=now;returned=prompted=wasDrift=false;
+ }
+ internal void Notified(long now){
+  prompted=true;returned=false;drift=0;olderPrompt=previousPrompt;previousPrompt=now;
+ }
+ internal string Sample(long now,Visit v,bool trusted,bool available,long attempt,bool intensive){
+  if(attempt>=started&&attempt>checkedAt&&attempt<=now){
+   checkedAt=attempt;returned=true;drift=0;
+  }
+  long dt=now-last;last=now;
+  if(v==null||dt<=0||dt>5000){study=drift=0;wasDrift=false;if(v==null){last=0;return "";}}
+  bool detour=!trusted&&(v.Kind==Activity.Social||v.Kind==Activity.Video||
+    (intensive&&(v.Kind==Activity.Browser||v.Kind==Activity.App||v.Key=="code"||v.Key=="devenv")));
+  if(trusted||(!detour&&v.Kind==Activity.Study)){
+   study=study==0?now:study;
+   if(now-study>=60000)returned=true;
+  }else study=0;
+  if(!detour){drift=0;wasDrift=false;return "";}
+  if(wasDrift&&dt>0&&dt<=5000)drift+=dt;
+  wasDrift=true;
+  long threshold=returned?60000:v.Kind==Activity.Video||v.Kind==Activity.Social?90000:180000;
+  if(!available||drift<threshold||(!returned&&now-started<180000)||
+    (previousPrompt>0&&now-previousPrompt<300000)||(olderPrompt>0&&now-olderPrompt<900000))return "";
+  string cue=prompted?(returned?"again":"smaller"):returned?"resume":"start";
+  Notified(now);return cue;
+ }
+ internal static bool Method(string s){return s=="recall"||s=="example"||s=="paper";}
+}
 internal sealed class FocusCoach {
  static readonly string[] browsers={"msedge","chrome","brave","firefox","opera","vivaldi","arc","zen","thorium","librewolf","waterfox","opera_gx"};
  static readonly string[] tools={"onenote","onenotem","winword","powerpnt","excel","acrord32","acrobat","anki","obsidian","code","devenv","notion","sumatrapdf"};
@@ -103,6 +137,9 @@ internal sealed class FocusCoach {
  internal void Pause(){previous="";last=0;}
  internal void Reset(string session,long now){
   Pause();scope=session;spent.Clear();reached.Clear();approved.Clear();Due=now+Interval;FinishGoal();Used=OtherLimits=0;
+ }
+ internal bool Trusted(Visit v){
+  int page;return v!=null&&approved.TryGetValue(v.Key,out page)&&page==v.Page;
  }
  internal void Approve(Visit v){if(approved.Count>=40)approved.Clear();approved[v.Key]=v.Page;spent.Remove(v.Key);reached.Remove(v.Key);Pause();}
  internal void StartGoal(string task,int reason,long now){

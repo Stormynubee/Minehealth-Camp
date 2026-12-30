@@ -21,6 +21,7 @@ public partial class Cat {
  void CoachCheer(){
   if(playing&&yard.bunny!=null)yard.bunny.Tap(true);
  }
+ readonly Recovery recovery=new Recovery();
  readonly FocusCoach coach=new FocusCoach();
  Window checkIn;
  TextBlock coachStatus,goalStatus;
@@ -28,23 +29,25 @@ public partial class Cat {
  string coachScope="";
  int cardId;
  long cardUntil;
- bool previewCard;
+ bool previewCard,returnCard;
  bool CoachBusy {get{return checkIn!=null||coach.GoalEnd!=0;}}
  bool Coaching {get{return a.coaching&&a.monitor;}}
  string CoachSession(){
   if(!Coaching||exiting||campPlace!="pc"||a.snooze>e.time)return "";
   var v=Current();
+  if(Linked&&camp.quietStudy)return "";
   if(v.phase=="rest"||(v.phase=="focus"&&v.end<=e.time))return "";
   if(v.phase=="focus"&&v.end>e.time)return "focus:"+v.session;
-  if(v.phase=="idle"&&a.mode=="plan"&&a.watchAuto&&e.Kind=="study"&&!e.slot.optional&&!a.done.Contains(e.slot.id))return "plan:"+e.slot.id;
-  return a.casual&&e.Kind!="break"&&e.Kind!="exam"?"all":"";
+  if(Linked&&camp.recovery&&a.watchAuto&&camp.blockEnd>e.time&&camp.blockEnd<=e.time+86400000)return "plan:"+camp.blockEnd;
+  if(v.phase=="idle"&&a.mode=="plan"&&a.watchAuto&&e.Kind=="study"&&!e.slot.optional&&!e.slot.id.StartsWith("example-")&&!a.done.Contains(e.slot.id))return "plan:"+e.slot.id;
+  return a.casual&&((e.slot!=null&&e.slot.id.StartsWith("example-"))||(e.Kind!="break"&&e.Kind!="exam"))?"all":"";
  }
  string CoachState(){
   if(!Coaching)return "Off";
   if(a.snooze>e.time)return "Snoozed "+Engine.Stamp(a.snooze-e.time);
   if(coach.GoalEnd>e.time)return "Goal "+Engine.Stamp(coach.GoalEnd-e.time);
   if(CoachSession()=="")return "Resting";
-  return coach.Due<=e.time?"Check-in due":"Next in "+Engine.Stamp(coach.Due-e.time);
+  return coach.Due<=e.time?"Check-in due":"Regular check in "+Engine.Stamp(coach.Due-e.time);
  }
  void EndCard(){
   ++cardId;
@@ -52,7 +55,7 @@ public partial class Cat {
   if(w!=null)w.Close();
  }
  void ResetCoach(){
-  EndCard();coachScope=CoachSession();coach.Reset(coachScope,e.time);watch.Clear();
+  EndCard();coachScope=CoachSession();coach.Reset(coachScope,e.time);recovery.Begin(e.time);watch.Clear();
  }
  void CoachBeat(){
   string session=CoachSession();
@@ -63,7 +66,7 @@ public partial class Cat {
     a.snooze=0;
    }
   }
-  if(checkIn!=null&&e.time>=cardUntil)EndCard();
+  if(checkIn!=null&&(e.time>=cardUntil||(returnCard&&Linked&&camp.attemptAt>cardUntil-60000)))EndCard();
   if(coachStatus!=null)coachStatus.Text=CoachState();
   if(coachSleep!=null)coachSleep.Content=a.snooze>e.time?"Resume":"Snooze 30m";
   if(goalButton!=null)goalButton.Content=coach.GoalEnd==0?"Small goal":"End goal";
@@ -78,17 +81,67 @@ public partial class Cat {
    CheckGoal();
   }else{
    bool block=session!="all";
+   bool intensive=a.casual&&a.coachEarly;
+   bool trusted=coach.Trusted(visit)||(visit!=null&&a.appLimits.ContainsKey(visit.Key)&&a.appLimits[visit.Key]==0);
+   if(intensive&&visit!=null&&Linked&&camp.recovery&&!camp.working&&visit.Kind==Activity.Study&&
+     (visit.Key=="minehealth-boss-trail"||visit.Key.StartsWith("windows-"))&&!trusted)
+    visit=new Visit(visit.Key,"Camp",Activity.App,a.otherLimit);
+   if(a.coachEarly){
+    var cue=recovery.Sample(e.time,coach.GoalEnd==0?visit:null,trusted,free,Linked?camp.attemptAt:0,intensive);
+    if(cue!=""){coach.Due=e.time+FocusCoach.Interval;coach.Pause();Recover(visit,cue);return;}
+   }
    var due=coach.Sample(session,e.time,visit,free,a.coachEarly&&block);
-   if(due!=null)AskCoach(due,false);
+   if(due!=null){recovery.Notified(e.time);AskCoach(due,false);}
   }
  }
+ void QuietCoach(int minutes){
+  a.snooze=e.time+minutes*60000L;ResetCoach();Save();
+ }
+ async void Recover(Visit visit,string cue){
+  bool repeat=cue=="again"||cue=="smaller";
+  string method=repeat?"example":"recall";
+  var go=Choice("Start with recall",()=>StudyOne(false,method),Mint);
+  Action display=()=>go.Content=method=="example"?"See a worked example":method=="paper"?"Write on paper":"Start with recall";
+  display();
+  string question=cue=="again"?"Close the tempting tab. If you reach for it again, write the next line first.":
+    cue=="resume"?"Pick up where you left off. What does the question ask for?":
+    cue=="smaller"?"Make it smaller. Read one example, cover it and try its first step.":
+    "Ready for one question? Put your phone out of reach and try just the first line.";
+  ShowCard(cue=="start"?"FIRST ANSWER":repeat?"CHANGE THE APPROACH":"PICK UP HERE",question,
+   "An open question takes priority. Already working? Keep going.",
+   Stack(go,Gap(6),Row(Choice("For study",()=>{coach.Approve(visit);EndCard();},Light),
+     Choice("Paper 30m",()=>QuietCoach(30),Light),Choice("Rest 10m",()=>QuietCoach(10),Light))),false);
+  returnCard=true;
+  if(forestTest||!a.coachAI||!Linked||!camp.recovery||!coach.Request(e.time,false))return;
+  int ticket=cardId;string session=coachScope;
+  var reply=await Agent.Ask(Guid.NewGuid().ToString(),
+   "Choose a restart for Class XII exam study. Reply with exactly recall, example or paper. Prefer recall for a first start, example after difficulty and paper to leave a distracting screen.",
+   new[]{new Message("user",cue+" / "+visit.Kind)},false,true,a.useV4);
+  if(ticket!=cardId||!a.coachAI||session!=CoachSession()||Engine.Now()>=cardUntil||
+    reply.Error!=""||!Recovery.Method(reply.Text)||go.IsMouseOver||go.IsKeyboardFocused)return;
+  var current=FocusCoach.Read(a);
+  if(current==null||current.Key!=visit.Key||current.Page!=visit.Page)return;
+  method=reply.Text;display();go.Content="AI · "+go.Content;
+ }
  const string PracticeLabel="Study one question";
- void StudyOne(bool preview){
+ void StudyOne(bool preview,string method=""){
   EndCard();
-  if(preview||RequestCamp("practice"))return;
-  ShowCard("ON PAPER","Turn a heading into a question. Hide your notes, answer from memory, then check one detail.",
+  if(preview||RequestCamp(Linked&&camp.recovery&&Recovery.Method(method)?"practice-"+method:"practice"))return;
+  PaperPrompt((int)((e.time/60000)%3));
+ }
+ void PaperPrompt(int index){
+  string[] questions={"Maths · Differentiate x²eˣ. Write both terms before simplifying.",
+    "Physics · A 12 V battery drives a 6 Ω resistor. Find current and power.",
+    "Chemistry · A first-order reaction has a 10 min half-life. What fraction remains after 30 min?"};
+  string[] answers={"Use the product rule. 2xeˣ + x²eˣ = xeˣ(2 + x).",
+    "I = V/R = 2 A. P = VI = 24 W.",
+    "Three half-lives pass. (½)³ = ⅛ remains."};
+  ShowCard("ON PAPER",questions[index],
    (Linked?"Camp is busy. Try again in a moment.":"Open Minehealth Camp on this PC and wait for it to connect.")+" Then right-click Mochi and choose “Study one question”.",
-   Row(Choice("Use paper",EndCard,Mint),Choice("Retry Camp",()=>StudyOne(false),Light)),false);
+   Stack(Choice("Check my answer",()=>ShowCard("PAPER CHECK",answers[index],
+     "Cover the answer and try the part you missed. This exercise stays ungraded.",
+     Row(Choice("Another subject",()=>PaperPrompt((index+1)%3),Mint),Choice("Finish",EndCard,Light)),false),Mint),
+     Gap(6),Row(Choice("Use paper",()=>{if(Coaching)QuietCoach(30);else EndCard();},Light),Choice("Retry Camp",()=>StudyOne(false),Light))),false);
  }
  UIElement WithPractice(bool preview,UIElement choices){
   return Stack(Choice(PracticeLabel,()=>StudyOne(preview),Mint),Gap(6),choices);
@@ -111,7 +164,7 @@ public partial class Cat {
   return button;
  }
  TextBlock ShowCard(string label,string question,string detail,UIElement actions,bool preview){
-  EndCard();previewCard=preview;
+  EndCard();previewCard=preview;returnCard=false;
   // Hold the roaming scene in place while Mochi asks her question.
   var w=Glass(Math.Min(Bounds().Width,352),260,true);
   if(forestTest)w.Opacity=0;
@@ -169,7 +222,7 @@ public partial class Cat {
   string detail=study?"A short pause to recall it can help it stick.":v.Label+"   ·   "+(used==0?"<1":used.ToString())+" min of "+v.Minutes+" min"+(over?"   ·   Limit reached":"");
   if(!preview&&coach.OtherLimits>0)detail+="\n"+(coach.OtherLimits==1?"One other app reached its limit.":coach.OtherLimits+" other apps reached their limits.");
   var actions=Row(Choice(study?"On track":"For study",()=>{if(!preview&&!study)coach.Approve(v);EndCard();if(!preview)CoachCheer();},Light),
-   Choice("I’m stuck",ChooseReason,Gold),Choice("On break",EndCard,Light));
+   Choice("I’m stuck",ChooseReason,Gold),Choice("On break",()=>{if(preview)EndCard();else QuietCoach(10);},Light));
   bool early=!preview&&coach.Early;
   var copy=ShowCard(early?"RETURN   /   SOFT LIMIT":"30 MIN   /   CHECK-IN",question,detail,WithPractice(preview,actions),preview);
   if(!early)Refine(copy,v.Kind,-1,over);
@@ -208,7 +261,7 @@ public partial class Cat {
   });
   var all=Check("All day, except during breaks and pauses",a.casual,x=>{a.casual=x;ResetCoach();Save();});
   var ai=Check("Ask with AI using my Command Code credits",a.coachAI,x=>{a.coachAI=x;EndCard();Save();});
-  var early=Check("Check sooner at a limit during study",a.coachEarly,x=>{a.coachEarly=x;Save();});
+  var early=Check("Early limits and quick returns",a.coachEarly,x=>{a.coachEarly=x;ResetCoach();Save();Open(7);});
   all.IsEnabled=ai.IsEnabled=early.IsEnabled=Coaching;
   goalStatus=T("Pick what’s getting in the way for a step you can try now.",13,Muted);
   var goal=goalButton=Btn(coach.GoalEnd==0?"Small goal":"End goal",()=>{
@@ -243,8 +296,8 @@ public partial class Cat {
    custom.Children.Add(Gap(5));
    custom.Children.Add(Pair(T(key+"   ·   "+(rule.Value==0?"Study":rule.Value+" min"),13,Ink,true),Choice("Remove",()=>{a.appLimits.Remove(key);Save();redraw();},Blush)));
   }
-  return Padded(Choice(PracticeLabel,()=>StudyOne(false),Mint),Gap(8),hero,Gap(8),Box(Stack(active,T("Every 30 minutes during focus timers and scheduled study.",13,Muted),early,T("An early check replaces the next one. It stays on this PC.",13,Muted),all,T("Counts foreground time locally every 3 seconds using app names and browser titles. Skips idle time except full-screen YouTube. No screenshots or activity log.",13,Muted),Gap(4),ai,
-    T("AI receives a category, limit status and any preset answer. Local questions work offline. "+(Store.Key()==""?"Add a key in Settings for AI.":""),13,Muted)),White,11),Gap(9),
+  return Padded(Choice(PracticeLabel,()=>StudyOne(false),Mint),Gap(8),hero,Gap(8),Box(Stack(active,T("Every 30 minutes during focus timers and scheduled study.",13,Muted),early,T("After sustained video or social activity, try one step. Up to two rapid prompts per 15 minutes.",13,Muted),all,T("With quick returns, also checks time in editors, other apps and Camp outside study. Choose For study to keep working. Paper 30m silences checks.",13,Muted),T("Counts foreground time locally every 3 seconds using app names and browser titles. Skips idle time except full-screen YouTube. No screenshots or activity log.",13,Muted),Gap(4),ai,
+    T("AI can choose recall, an example or paper. It gets only category, reset type, limit status or preset answer. Local questions work offline. "+(Store.Key()==""?"Add a key in Settings for AI.":""),13,Muted)),White,11),Gap(9),
     Row(preview,goal,sleep),Gap(6),goalStatus,Gap(10),Box(limits),Gap(9),Box(custom),Gap(10),Btn("AI model and key settings",()=>{Open(3);body.ScrollToEnd();},Ink,White));
  }
 }

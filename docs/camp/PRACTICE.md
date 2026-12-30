@@ -2,6 +2,30 @@
 
 The aim is to get a first answer on the page and make it easy to return after an interruption. The short set is optional. A timer can keep running alongside it.
 
+## Getting the first answer down
+
+On Home, tap an answer under the question. If you need a cue, open **Study one question** first. Read the feedback and use **Write it out** for a new problem on the same topic. On paper, show the reasoning and units, then tap **Compare my work**. Tick only the steps you actually wrote. Redo the first missed step with the solution covered.
+
+The 40 new problems cover every distinct Physics, Maths and Chemistry topic label in the quick bank. Their 136 marking points are practice rubrics. A partial answer earns recorded practice marks and goes back for review. Only complete independent solutions deal boss damage. The daily written total covers these self-marked attempts, excludes hints and declared guesses, and includes repeat attempts. It cannot predict an exam score.
+
+Without an explicit subject, timer target, imported study block or upcoming exam, automatic practice concentrates on PCM. It gives short turns to less practised subjects, favours fresh questions on recent weak topics and gives core topics a small preference after the initial diagnostic. Ready reviews can interrupt this sequence. All subjects remain available in the selector.
+
+## When Mochi intervenes on Windows
+
+Enable the focus coach and **Early limits and quick returns**. **All day** adds timer-free checks, including editors, ordinary browsing and time in Camp outside study pages. This is useful if app development keeps taking over. Choose **For study** when a tool is helping, or set an app exception to zero. A browser title change can require a new correction.
+
+- In a monitored session, a first-start cue needs three minutes since session start and 90 seconds of sustained social or video activity. In all-day mode other possible distractions need three minutes of continuous activity. A configured soft limit may prompt earlier in a study block.
+- A local answer or one continuous minute in a recognised study tool makes a subsequent minute of distraction eligible for a return cue. Only the answer enters study history. Inactivity and missing samples interrupt the run. Full-screen YouTube retains the existing idle exception.
+- A repeat after a return suggests changing the environment. Without evidence of a return, Mochi offers a smaller step. Rapid prompts are separated by five minutes and limited to two per rolling 15 minutes. The usual 30-minute check is deferred. **Paper 30m** and **Rest 10m** silence coaching. Opening a written question in One question protects up to 30 minutes from its start while on that page.
+- Imported core study blocks, breaks and exams are read from the unlocked Camp app. A paused timer, quiet period or break suppresses coaching. Older clients can still open ordinary practice. With Camp disconnected, use the short ungraded paper questions in Mochi.
+- With Command Code AI enabled, the model may select recall, a worked example or paper. A fixed local action appears immediately. Only an exact supported reply for the current prompt can replace it. Open questions take priority, and a draft can prevent navigation. The app never changes windows on its own. AI cannot execute arbitrary commands or change permissions.
+
+## Using a board paper
+
+For CBSE Class XII, check your session against the [official curriculum](https://cbseacademic.nic.in/curriculum_2027.html) and [sample papers with marking schemes](https://cbseacademic.nic.in/SQP_CLASSXII_2026-27.html). Use the school syllabus if it differs. Start with a worked example, put it away, then write an unseen question under exam conditions. Mark it against the scheme and redo the missed step tomorrow. Try calculus and vectors in Maths, electricity and optics in Physics, and electrochemistry and kinetics in Chemistry. Unit allocations do not guarantee individual questions.
+
+[Duckworth and colleagues](https://doi.org/10.1037/edu0000062) studied changing the environment to support academic goals. [Stothart and colleagues](https://doi.org/10.1037/xhp0000100) found an attention cost from notifications. Those findings informed the suggestion to physically remove a distraction and the cap on reminders. The [NHS five-minute approach](https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/self-help-cbt-techniques/tackling-your-to-do-list/) is a practical way to begin. None establishes an optimal reminder interval or guarantees immediate focus.
+
 ## What counts
 
 - The home card shows an actual prompt. The picker checks unfinished work first. It prioritizes a selected subject, a subject or chapter named in a focus timer, an active imported study block and the next exam. Ready reviews in the chosen subject come first. The bundled example timetable supplies no exam deadline.

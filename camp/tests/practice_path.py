@@ -26,7 +26,7 @@ with sync_playwright() as pl:
    p.locator('.bGen summary').click()
    p.get_by_text('Generate one example').click()
    p.get_by_text('Draft ready.',exact=False).wait_for()
-   assert p.locator('textarea').first.input_value()=='Test prompt'
+   assert p.locator('.bDrawer textarea').first.input_value()=='Test prompt'
    assert sorted(p.evaluate('Object.keys(window.draft)'))==['chapter','cmd','id','marks','subject']
    p.get_by_role('button',name='Save & practise').click()
    p.locator('.bPrompt').get_by_text('Test prompt').wait_for()
