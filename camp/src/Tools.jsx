@@ -1,3 +1,4 @@
+import {reviewUpdate} from './autoUpdate'
 import NativeStatus from './NativeStatus'
 import PairQR from './PairQR'
 import PocketChat from './PocketChat'
@@ -18,7 +19,7 @@ function Updates({service}){
  return <Card name="App updates" icon={Cloud}>
  <p role="status">Web build {revision} · {message}</p>
  <p>Updates download automatically. Camp refreshes after 30 seconds of inactivity. Finish edits and leave the question screen to let it update.</p>
- {pending?<button onClick={()=>{if(confirm('Reopen Camp now? Finish any unsaved edits first.'))location.reload()}}>Apply now · build {pending}</button>
+ {pending?<button onClick={reviewUpdate}>Review updates</button>
  :<button disabled={busy} onClick={service.check}>Check for web updates</button>}
  <NativeStatus/>
  </Card>
@@ -47,7 +48,7 @@ export function Connect(){
  wait(true);try{const text=await file.text()
  let count=text.trim().startsWith('MH2.')?await merge(await openBox(text,pass)):await importOld(JSON.parse(text))
  toast.success(count+' records merged')}catch{toast.error('Check the file and backup password.')}finally{wait(false)}}
- return <>{phone&&window.campUpdates&&<Updates service={window.campUpdates}/>}{phone&&<PocketChat/>}<a className="tile profileLink" href="#Profile">My profile, daily goals &amp; device lock →</a><div className="cols"><Card name="Device sync" icon={Cloud}><p>{s.text} {s.ip&&' · '+s.ip}</p>
+ return <>{phone&&window.campUpdates&&<Updates service={window.campUpdates}/>}{phone&&<PocketChat/>}<a className="tile profileLink" href="#Profile">My profile, daily goals &amp; device lock →</a><div className="cols" aria-busy={busy}><Card name="Device sync" icon={Cloud}><p>{s.text} {s.ip&&' · '+s.ip}</p>
  <PairQR connected={cfg=>{set(cfg);reveal(false)}}/>
  <form className="stack" onSubmit={apply}>
  <select aria-label="Connection" value={c.mode} onChange={e=>{let mode=e.target.value;set(mode===prefs().mode?prefs():mode==='host'?{mode,pass:uid()}:{mode});reveal(false)}}>

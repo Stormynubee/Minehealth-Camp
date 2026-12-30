@@ -12,13 +12,14 @@ import javax.crypto.spec.*;
 final class NativeFeed {
     static final String BASE = "https://raw.githubusercontent.com/Stormynubee/Minehealth-Camp/camp-updates/native-android";
     static final int CURRENT = @VERSION@;
-    static final long CHECK_INTERVAL_MS = 5 * 60 * 1000L;
+    static final long CHECK_INTERVAL_MS = 60 * 1000L;
 
     static byte[] fetch(String suffix, int max) throws IOException {
         HttpURLConnection c = (HttpURLConnection)new URL(BASE+suffix).openConnection();
         c.setInstanceFollowRedirects(false);
-        c.setConnectTimeout(30000);
-        c.setReadTimeout(90000);
+        c.setUseCaches(false);
+        c.setConnectTimeout(max<=4096 ? 15000 : 30000);
+        c.setReadTimeout(max<=4096 ? 15000 : 90000);
         try {
             if (c.getResponseCode()!=200 || c.getContentLengthLong()>max) throw new IOException();
             try (InputStream in = c.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {

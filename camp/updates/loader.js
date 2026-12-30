@@ -5,6 +5,7 @@
   const decode = value => Uint8Array.from(atob(value), c => c.charCodeAt(0))
   const listeners = new Set()
   let state = {revision:config.revision,message:'Automatic updates enabled'}
+  const interval = 60000
   let lastCheck = 0, db
   function status(changes) {
     state = {...state,...changes}
@@ -12,7 +13,7 @@
   }
   window.campUpdates = {
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn) },
-    snapshot:() => state, check:() => check(true)
+    snapshot:() => state, check, interval
   }
 
   function open() {
@@ -61,8 +62,8 @@
     } finally { clearTimeout(timer) }
   }
   const failed = 'camp.failed.'+platform
-  async function manifest(fresh) {
-    const suffix = fresh ? '.json?check='+Date.now() : '.json'
+  async function manifest() {
+    const suffix = '.json?check='+Date.now()
     const release = JSON.parse(new TextDecoder().decode(await download(suffix,4096)))
     await authenticate(release)
     return release
@@ -72,12 +73,12 @@
     release.bytes = await download('.bin?v='+release.digest,8*1024*1024)
     await unpack(release)
   }
-  async function check(manual=false) {
+  async function check() {
     if (state.busy || state.pending) return
     lastCheck = Date.now()
     status({busy:true,message:'Checking for updates…'})
     try {
-      let release = await manifest(manual===true)
+      let release = await manifest()
       if (release.revision <= state.revision) return status({message:'Up to date'})
       if (release.revision <= Number(localStorage.getItem(failed)))
         return status({message:'Skipped a build that failed to start'})
@@ -86,7 +87,7 @@
       } catch (error) {
         // A CDN may still serve the previous manifest as a new bundle arrives.
         // Only retry a strictly newer signed release, and verify it normally.
-        const newer = await manifest(true)
+        const newer = await manifest()
         if (newer.revision <= release.revision) throw error
         await downloadRelease(newer)
         release = newer
@@ -123,11 +124,11 @@
     ready(error)
     if (error) return
     const resume = () => {
-      if (!document.hidden && Date.now()-lastCheck >= 5*60*1000) check()
+      if (!document.hidden && Date.now()-lastCheck >= interval) check()
     }
     document.addEventListener('visibilitychange',resume)
     window.addEventListener('online',check)
-    setInterval(resume,5*60*1000)
+    setInterval(resume,interval)
     check()
   }
   const script = document.createElement('script')

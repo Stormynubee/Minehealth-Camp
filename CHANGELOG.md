@@ -1,5 +1,12 @@
 # Camp release history
 
+## Boss Trail 3.7.31 | Focus coach, Mochi and update prompts
+
+- Windows Miso can check in every 30 minutes during study or all day. Set per-app time goals, identify study videos, or choose a reason for feeling stuck and start a short goal. AI questions are optional. No apps are blocked.
+- Pip and Mochi join the desktop by default. Previous versions saved the same value for an untouched default and a hidden Pip, so older installations show Pip once on upgrade. Both pets can be toggled independently. Mini fits all three pets and triple-tapping either roaming cat triggers a paw swipe.
+- Minehealth shows current and available versions at home. Select the arrow over any pet for Miso’s update dialog. Automatic checks run every minute while the Windows apps are running or Android is in the foreground. Later postpones automatic installation for ten minutes.
+- Windows, Miso and Android use build 30731 with web build 18.
+
 ## Boss Trail 3.7.30 | Windows sign-in
 
 - Miso Settings can start both Minehealth and Miso at Windows sign-in. Each app can also be enabled or disabled separately for the current Windows account.

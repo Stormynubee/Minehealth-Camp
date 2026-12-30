@@ -67,8 +67,9 @@ public final class NativeUpdate extends BroadcastReceiver {
             start(activity,true,false);
     }
 
-    static void manual(Camp activity,boolean install) {
+    static void manual(Camp activity,boolean install,int target) {
         if (!activity.hasWindowFocus()) return;
+        if (install && (!downloaded || target!=targetVersion || target<=NativeFeed.CURRENT)) return;
         // Checking alone must never install an APK, even if one is cached.
         start(activity,install,true);
     }
@@ -78,16 +79,17 @@ public final class NativeUpdate extends BroadcastReceiver {
         schedule(NativeFeed.CHECK_INTERVAL_MS);
         downloaded=false;
         automatic=false;
+        int expected=installCached ? targetVersion : 0;
         targetVersion=0;
         checked=System.currentTimeMillis();
         phase="checking";
         new Thread(() -> {
-            try { check(activity,installCached,manual); }
+            try { check(activity,expected,manual); }
             catch (Exception ex) { schedule(60000); phase="error"; android.util.Log.w("Minehealth","Native update unavailable",ex); }
             finally { busy.set(false); }
         },"Camp update").start();
     }
-    private static void check(Camp activity,boolean installCached,boolean manual) throws Exception {
+    private static void check(Camp activity,int expected,boolean manual) throws Exception {
         File file=new File(activity.getCacheDir(),"native-update.apk");
         File meta=new File(activity.getCacheDir(),"native-update.txt");
         String[] fields=null;
@@ -100,7 +102,7 @@ public final class NativeUpdate extends BroadcastReceiver {
         }
         if (fields==null) {
             file.delete(); meta.delete();
-            byte[] manifest=NativeFeed.fetch(manual ? ".txt?check="+checked : ".txt",2048);
+            byte[] manifest=NativeFeed.fetch(".txt?check="+checked,2048);
             fields=new String(manifest,StandardCharsets.UTF_8).split("\n");
             targetVersion=NativeFeed.verify(fields);
             if (targetVersion<=NativeFeed.CURRENT) { phase="current"; return; }
@@ -126,7 +128,7 @@ public final class NativeUpdate extends BroadcastReceiver {
             || info.versionCode<=here.versionCode || here.signatures==null || !Arrays.equals(here.signatures,info.signatures)) {
             file.delete(); meta.delete(); phase="error"; return;
         }
-        if (!installCached) { automatic=!manual; downloaded=true; phase="ready"; return; }
+        if (expected!=targetVersion) { automatic=!manual; downloaded=true; phase="ready"; return; }
         if (!activity.hasWindowFocus()) { phase="ready"; nextCheck=0; return; }
         if (!pm.canRequestPackageInstalls()) {
             downloaded=true;

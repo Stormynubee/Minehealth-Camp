@@ -14,15 +14,33 @@ public partial class Cat {
  static double PoseWeight(double t,double start,double peak,double release,double end){
   return Ease((t-start)/(peak-start))*(1-Ease((t-release)/(end-release)));
  }
+ // Keep the original saved indices for Tiny, Regular and Big cat.
+ static double PetScale(int size){return new[]{1.3,2,2.8,1.0}[size];}
+ enum Pet {Miso,Pip,Mochi}
  sealed class Kitten {
   public double x,y,vx,vy,step,pat,huff,land,age,pace,rest;
   public double facing=1;
   public int face=1;
   public const double Stride=26,Landing=.38;
-  public bool Reacting {get{return pat+huff>0;}}
-  public void Tap(){
-   if(pat>2.35||huff>0){huff=2.35;pat=0;vy=198;}
-   else{pat=3;vy=145;}
+  public const double SwipeDuration=1.05;
+  public double swipe;
+  double lastTap;
+  int taps;
+  public bool Reacting {get{return pat+huff+swipe>0;}}
+  public double Hop {get{return pace*(1-Ease(rest))*Math.Pow(Math.Sin(Math.PI*step),2);}}
+  public void Tap(bool bunny=false){
+   // Count per animal, using real time even if the mouse is held or play pauses.
+   TapAt(Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency,bunny);
+  }
+  public void TapAt(double now,bool bunny=false){
+   if(swipe>0)return;
+   taps=bunny||now-lastTap>.6?1:taps+1;
+   lastTap=now;
+   pat=huff=0;
+   // Small bobs keep even the Mini sprite under a stationary fingertip.
+   if(taps==1){pat=3;vy=bunny?192:95;}
+   else if(taps==2){huff=2.35;vy=115;}
+   else{swipe=SwipeDuration;taps=0;vy=Math.Min(0,vy);}
   }
   public void Relax(bool nap,double dt){
    rest=Fit(rest+dt*(nap&&!Reacting&&y==0?.92:-1.5),0,1);
@@ -30,16 +48,16 @@ public partial class Cat {
   public void Look(int side){
    if(side!=0)face=side;
   }
-  public void Move(double dt,double target,double speed,double width,double height,double unit){
-   age+=dt;
+  public void Move(double dt,double target,double speed,double width,double height,double unit,bool hopping=false){
+   age+=dt;swipe=Math.Max(0,swipe-dt);
    pat=Math.Max(0,pat-dt);huff=Math.Max(0,huff-dt);land=Math.Max(0,land-dt);
    double dx=Fit(target,0,width)-x;
-   double accel=speed>90?490:210;
+   double accel=hopping?640:speed>90?490:210;
    // Plant the feet and turn through the front view before striding away.
    if(speed>0&&Math.Abs(dx)>1)Look(Math.Sign(dx));
    facing+=Fit(face-facing,-dt*4,dt*4);
    double want=Math.Sign(dx)*Math.Min(speed,Math.Sqrt(2*accel*Math.Abs(dx)));
-   if(facing*face<.6)want=0;
+   if(!hopping&&facing*face<.6)want=0;
    if(Reacting||speed==0)vx=0;
    else vx+=Fit(want-vx,-accel*dt,accel*dt);
    double old=x;
@@ -60,6 +78,36 @@ public partial class Cat {
   public readonly Kitten cat=new Kitten();
   public Kitten pal=new Kitten{step=.32,age=1.4};
   public bool friend;
+  public Kitten bunny;
+  int bunnySide;
+  public Kitten Animal(Pet who){return who==Pet.Mochi?bunny:who==Pet.Pip?pal:cat;}
+  double Margin(double width,double size){
+   return bunny==null?0:Math.Min(size*.92,width/(friend?2:1));
+  }
+  double Edge(int direction){
+   return !friend?cat.x:direction<0?Math.Min(cat.x,pal.x):Math.Max(cat.x,pal.x);
+  }
+  public void SeatBunny(double width,double size){
+   // Prefer the side chosen by the drop, unless only the other side has room.
+   double left=Edge(-1),right=width-Edge(1);
+   if(bunny==null||Math.Min(left,right)<Margin(width,size))bunnySide=left>right?-1:1;
+   else bunnySide=bunny.x<(Edge(-1)+Edge(1))*.5?-1:1;
+  }
+  public void InviteBunny(double width,double height,double size){
+   SeatBunny(width,size);
+   bunny=new Kitten{age=.8,face=-bunnySide,facing=-bunnySide,y=Math.Min(height,75)};
+   bunny.x=Fit(Edge(bunnySide)+bunnySide*Margin(width,size),0,width);
+  }
+  void Follow(double dt,double width,double height,double size,bool hold){
+   if(bunny==null)return;
+   // Leave a space outside the pair, even as they turn, meet or chase yarn.
+   double target=Edge(bunnySide)+bunnySide*Margin(width,size);
+   bool nap=game==Game.Nap&&elapsed>1.5&&elapsed<Wake;
+   double speed=hold||bunny.Reacting?0:Math.Min(175,Math.Abs(target-bunny.x)*9);
+   if(speed<4){speed=0;bunny.Look(-bunnySide);}
+   bunny.Relax(nap&&speed==0,dt);
+   bunny.Move(dt,target,speed,width,height,size/76,true);
+  }
   public Game game;
   public double elapsed,goal,ball,ballHeight,velocity,rise,spin;
   public const double Watch=2.65,Sleep=12,Wake=9.2;
@@ -69,17 +117,18 @@ public partial class Cat {
   public int side=1;
   public bool Watching {get{return game==Game.Stalk||game==Game.Leap;}}
   public bool Quiet {get{return game==Game.Nap&&elapsed>2.5&&elapsed<Wake-.5
-     &&cat.y+pal.y==0&&!cat.Reacting&&!pal.Reacting;}}
+     &&cat.y+pal.y==0&&!cat.Reacting&&!pal.Reacting
+     &&(bunny==null||bunny.y==0&&bunny.rest==1&&!bunny.Reacting);}}
   public void Start(Game next,double width){
    game=next;elapsed=0;
    if(next==Game.Stroll||next==Game.Meet||next==Game.Chase||next==Game.Stalk){
     side=pal.x<cat.x?-1:1;
     if(heading==0)heading=cat.x>width*.5?-1:1;
-    double left=friend?Math.Min(cat.x,pal.x):cat.x;
-    double right=friend?Math.Max(cat.x,pal.x):cat.x;
+    double left=Edge(-1),right=Edge(1);
+    if(bunny!=null){left=Math.Min(left,bunny.x);right=Math.Max(right,bunny.x);}
     if(left<150||right>width-150)heading=left<width-right?1:-1;
     goal=Fit(cat.x+heading*(next==Game.Stroll?320+turn%3*45:106),0,width);
-    origin=heading>0?right:left;
+    origin=Edge(heading);
    }
    if(next==Game.Chase){
     ball=cat.x;spin=0;ballHeight=24;rise=295;velocity=cat.x>width*.5?-256:256;
@@ -97,16 +146,19 @@ public partial class Cat {
    return 26+size*.78+36*(1-Ease(t/1.6))+9*Math.Sin(t*3)+86*Ease((t-2.3)/.75)+55*Ease((t-3.6)/1.3);
   }
   public void Step(double dt,double width,double height,double size,bool watch=false){
-   if((watch&&game==Game.Stroll)||cat.Reacting||(friend&&pal.Reacting)){
+   if((watch&&game==Game.Stroll)||cat.Reacting||(friend&&pal.Reacting)||(bunny!=null&&bunny.Reacting)){
     // Hold the scene during a pat, but keep breathing and falling.
     cat.Relax(game==Game.Nap&&elapsed<Wake,dt);cat.Move(dt,cat.x,0,width,height,size/76);
     if(friend){pal.Relax(game==Game.Nap&&elapsed<Wake,dt);pal.Move(dt,pal.x,0,width,height,size/76);}
+    Follow(dt,width,height,size,true);
     return;
    }
    elapsed+=dt;
-   double gap=friend?Math.Min(size*.96,width):0;
+   double margin=Margin(width,size);
+   double left=bunnySide<0?margin:0,right=width-(bunnySide>0?margin:0);
+   double gap=friend?Math.Min(size*.96,right-left):0;
    double x=cat.x,b=pal.x,speed=0;
-   double min=side<0?gap:0,max=side>0?width-gap:width;
+   double min=side<0?left+gap:left,max=side>0?right-gap:right;
    double end=Fit(goal,min,max);
    switch(game){
     case Game.Stroll:
@@ -130,8 +182,8 @@ public partial class Cat {
      }
      break;
     case Game.Meet:
-     double dist=Math.Min(width,size*.73);
-     double center=Fit((cat.x+pal.x)/2,dist/2,width-dist/2);
+     double dist=Math.Min(right-left,size*.73);
+     double center=Fit((cat.x+pal.x)/2,left+dist/2,right-dist/2);
      x=center-side*dist/2;b=center+side*dist/2;speed=108;
      if(Math.Abs(cat.x-x)+Math.Abs(pal.x-b)<2&&cat.y+pal.y<1)Start(Game.Spar,width);
      break;
@@ -171,12 +223,14 @@ public partial class Cat {
    }
    cat.Move(dt,x,speed,width,height,size/76);
    if(friend)pal.Move(dt,b,speed,width,height,size/76);
+   Follow(dt,width,height,size,false);
   }
  }
 
  Yard yard=new Yard();
- Window friendWindow,toy;
- Player lead,friendArt;
+ Window friendWindow,bunnyWindow,toy;
+ Border bunnyUpdate;
+ Player lead,friendArt,bunnyArt;
  Image toyArt;
  ImageSource yarn;
  ImageSource[] wings;
@@ -198,12 +252,13 @@ public partial class Cat {
   return null;
  }
  bool CanPlay(){
-  return a.roam&&!exiting&&mini.IsVisible&&PlayBlock()==null
+  return a.roam&&!exiting&&checkIn==null&&mini.IsVisible&&PlayBlock()==null
    &&(panel==null||!panel.IsVisible||page==2)&&(bubble==null||!bubble.IsVisible);
  }
  void StopPlay(){
   if(playClock!=null)playClock.Stop();
   if(friendWindow!=null&&friendWindow.IsVisible)friendWindow.Hide();
+  if(bunnyWindow!=null&&bunnyWindow.IsVisible)bunnyWindow.Hide();
   if(toy!=null&&toy.IsVisible)toy.Hide();
   if(lead!=null)lead.Visibility=Visibility.Collapsed;
   if(miniPet!=null)miniPet.Visibility=Visibility.Visible;
@@ -220,13 +275,20 @@ public partial class Cat {
    playing=true;
    miniPet.Visibility=Visibility.Hidden;lead.Visibility=Visibility.Visible;
   }
-  if(a.buddy&&!yard.friend){
-   yard.pal.x=Fit(yard.cat.x+(yard.cat.x>Range/2?-230:230),0,Range);
+  if(a.showPip&&!yard.friend){
+   int side=yard.cat.x>Range/2?-1:1;
+   if(yard.bunny!=null){
+    int free=yard.bunny.x<yard.cat.x?1:-1;
+    if((free>0?Range-yard.cat.x:yard.cat.x)>=mini.Width*.96)side=free;
+   }
+   yard.pal.x=Fit(yard.cat.x+side*Math.Min(230,mini.Width*1.25),0,Range);
    yard.pal.facing=yard.pal.face=yard.cat.face;
    yard.pal.y=Math.Min(110,Floor);
   }
-  yard.friend=a.buddy;
-  if(!a.buddy)yard.pal=new Kitten{step=.32,age=1.4};
+  yard.friend=a.showPip;
+  if(!a.showPip)yard.pal=new Kitten{step=.32,age=1.4};
+  SyncBunny();
+  if(yard.bunny!=null)yard.SeatBunny(Range,mini.Width);
   yard.Start(game,Range);
   if(playClock==null){
    playClock=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(22)};
@@ -234,15 +296,68 @@ public partial class Cat {
   }
   hoverTime=0;playback.Restart();playClock.Start();
  }
+ // Keep an open My cat panel in sync with a pet’s right-click menu.
+ event Action petChoicesChanged;
+ void SavePetChoices(){
+  if(!forestTest)Save();
+  if(petChoicesChanged!=null)petChoicesChanged();
+ }
+ void SetCompanion(Pet who,bool on,bool shortcut=false){
+  if(who==Pet.Pip)a.showPip=on;else a.bunny=on;
+  if(on)a.roam=true;
+  SavePetChoices();
+  string reason=PlayBlock();
+  if(on&&reason!=null){Tell(reason);return;}
+  if(shortcut&&on&&!playing&&page!=2){
+   Hide();
+   if(bubble!=null)bubble.Hide();
+  }
+  if(!CanPlay()||(!playing&&!on))return;
+  if(who==Pet.Pip||!playing)BeginPlay(who==Pet.Pip&&on?Game.Meet:Game.Stroll);
+  else SyncBunny();
+ }
+ void SyncBunny(){
+  if(!a.bunny){
+   yard.bunny=null;
+   if(bunnyWindow!=null&&bunnyWindow.IsVisible)bunnyWindow.Hide();
+  }
+  else if(yard.bunny==null)yard.InviteBunny(Range,Floor,mini.Width);
+ }
  void CheckPlay(){
   if(!CanPlay()){if(playing)StopPlay();return;}
   if(clicked||menuOpen)return;
-  if(playing&&yard.friend!=a.buddy)BeginPlay(a.buddy?Game.Meet:Game.Stroll);
-  else if(!playing&&actionTo<Engine.Now())BeginPlay(Game.Stroll);
+  if(playing&&yard.friend!=a.showPip)BeginPlay(a.showPip?Game.Meet:Game.Stroll);
+  else if(playing)SyncBunny();
+  else if(actionTo<Engine.Now())BeginPlay(Game.Stroll);
  }
  void PaintPet(Player art,Kitten k,Window w,int coat){
   art.coat=coat;art.pet=k;art.t=yard.elapsed;art.game=yard.game;art.InvalidateVisual();
-  Place(w,Bounds().Left+k.x,Bounds().Bottom-w.Height-k.y);
+  double hop=art.rabbit?k.Hop*mini.Width*.08:0;
+  Place(w,Bounds().Left+k.x,Bounds().Bottom-w.Height-k.y-hop);
+ }
+ void Companion(Pet who,ref Window w,ref Player art,ref Border update){
+  Kitten pet=yard.Animal(who);
+  if(pet==null||(who==Pet.Pip&&!yard.friend)){
+   if(w!=null&&w.IsVisible)w.Hide();
+   return;
+  }
+  bool rabbit=who==Pet.Mochi;
+  if(w==null){
+   w=Glass(mini.Width,mini.Height,a.onTop);w.Title=rabbit?"Mochi • Study bunny":"Pip • Study cat";
+   w.ShowActivated=false;if(forestTest)w.Opacity=0;
+   art=new Player{second=!rabbit,rabbit=rabbit,Cursor=Cursors.Hand,
+     ToolTip=rabbit?"Mochi · pat me for a happy hop":"Pip · pat, double-tap for a huff or triple-tap for a paw swipe"};
+   var scene=new Grid();scene.Children.Add(art);scene.Children.Add(update=UpdateMark());
+   update.Visibility=misoUpdate.Visibility;
+   w.Content=scene;
+   if(!rabbit)TrackStar(w);
+   BindDrag(w,who,null);
+   w.MouseRightButtonUp+=delegate{Menu(who);};
+  }
+  w.Width=mini.Width;w.Height=mini.Height;w.Topmost=a.onTop;
+  art.Height=lead.ActualHeight>0?lead.ActualHeight:mini.Height-26;art.VerticalAlignment=VerticalAlignment.Top;
+  PaintPet(art,pet,w,(a.coat+2)%5);
+  if(!w.IsVisible)w.Show();
  }
  void Advance(){
   if(!CanPlay()){StopPlay();return;}
@@ -252,27 +367,14 @@ public partial class Cat {
   playClock.Interval=TimeSpan.FromMilliseconds(yard.Quiet?110:22);
   // Give the pointer a moment to catch a moving cat, without freezing a new
   // game or leaving a hidden friend waiting for the mouse to move.
-  bool hover=mini.IsMouseOver||(friendWindow!=null&&friendWindow.IsMouseOver);
+  bool hover=mini.IsMouseOver||(friendWindow!=null&&friendWindow.IsMouseOver)||(bunnyWindow!=null&&bunnyWindow.IsMouseOver);
   hoverTime=hover?hoverTime+dt:0;
   bool watch=hover&&hoverTime<1.2&&yard.elapsed>0&&yard.game==Game.Stroll&&yard.cat.y==0&&yard.pal.y==0
-     &&yard.cat.pat+yard.cat.huff+yard.pal.pat+yard.pal.huff==0;
+     &&!yard.cat.Reacting&&!yard.pal.Reacting;
   yard.Step(dt,Range,Floor,mini.Width,watch);
   PaintPet(lead,yard.cat,mini,a.coat);
-  if(yard.friend){
-   if(friendWindow==null){
-    friendWindow=Glass(mini.Width,mini.Height,a.onTop);friendWindow.Title="Pip • Study cat";friendWindow.ShowActivated=false;if(forestTest)friendWindow.Opacity=0;
-    friendArt=new Player{second=true,Cursor=Cursors.Hand,ToolTip="Pip · pat me or double-tap to tease"};
-    var scene=new Grid();scene.Children.Add(friendArt);scene.Children.Add(pipUpdate=UpdateMark());
-    friendWindow.Content=scene;
-    TrackStar(friendWindow);
-    BindDrag(friendWindow,true,null);
-    friendWindow.MouseRightButtonUp+=delegate{Menu(true);};
-   }
-   friendWindow.Width=mini.Width;friendWindow.Height=mini.Height;friendWindow.Topmost=a.onTop;
-   friendArt.Height=lead.ActualHeight>0?lead.ActualHeight:mini.Height-26;friendArt.VerticalAlignment=VerticalAlignment.Top;
-   PaintPet(friendArt,yard.pal,friendWindow,(a.coat+2)%5);
-   if(!friendWindow.IsVisible)friendWindow.Show();
-  }else if(friendWindow!=null&&friendWindow.IsVisible)friendWindow.Hide();
+  Companion(Pet.Pip,ref friendWindow,ref friendArt,ref pipUpdate);
+  Companion(Pet.Mochi,ref bunnyWindow,ref bunnyArt,ref bunnyUpdate);
   if(yard.Watching||yard.game==Game.Chase||yard.game==Game.Catch){
    if(toy==null){
     toy=Glass(34,34,a.onTop);toy.ShowActivated=false;toy.Cursor=Cursors.Hand;
@@ -304,11 +406,11 @@ public partial class Cat {
  void StartGame(Game game,bool buddy){
   var reason=PlayBlock();
   if(reason!=null){Tell(reason);return;}
-  a.roam=true;a.buddy=buddy;if(!forestTest)Save();Hide();
+  a.roam=true;a.showPip=buddy;SavePetChoices();Hide();
   if(bubble!=null)bubble.Hide();
   BeginPlay(game);
  }
- void BindDrag(Window w,bool pip,Border pill){
+ void BindDrag(Window w,Pet who,Border pill){
   bool tag=false;
   w.MouseLeftButtonDown+=delegate(object sender,MouseButtonEventArgs ev){
    tag=pill!=null&&pill.IsMouseOver;
@@ -323,9 +425,9 @@ public partial class Cat {
   w.MouseLeftButtonUp+=delegate{
    if(!clicked||!w.IsMouseCaptured)return;
    clicked=false;w.ReleaseMouseCapture();
-   if(moving){Drop(w,pip);return;}
+   if(moving){Drop(w,who);return;}
    if(playing&&!tag){
-    (pip?yard.pal:yard.cat).Tap();
+    yard.Animal(who).Tap(who==Pet.Mochi);
     playClock.Interval=TimeSpan.FromMilliseconds(22);
     return;
    }
@@ -333,12 +435,14 @@ public partial class Cat {
   };
   w.LostMouseCapture+=delegate{clicked=false;};
  }
- void Drop(Window w,bool pip){
+ void Drop(Window w,Pet who){
   if(playing){
-   var k=pip?yard.pal:yard.cat;
+   var k=yard.Animal(who);
    k.x=w.Left-Bounds().Left;k.y=Bounds().Bottom-w.Height-w.Top;
-   k.vy=k.vx=k.pace=0;yard.Start(Game.Nap,Range);
-  }else if(!pip){a.left=mini.Left;a.top=mini.Top;Save();}
+   k.vy=k.vx=k.pace=0;
+   if(yard.bunny!=null)yard.SeatBunny(Range,mini.Width);
+   yard.Start(Game.Nap,Range);
+  }else if(who==Pet.Miso){a.left=mini.Left;a.top=mini.Top;Save();}
  }
 }
 }

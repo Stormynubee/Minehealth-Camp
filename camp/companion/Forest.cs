@@ -48,6 +48,7 @@ public partial class Cat {
    if(Linked&&campPlace=="pc")Bus.Send(Bus.Ready,"here");else Bus.Clear(Bus.Ready);
   }
   string effect=Bus.Read(Bus.Effect,8,true);
+  if(effect=="local"&&Coaching)return;
   if(effect=="reaction"||effect=="drift"||effect=="leaf"||effect=="local")Petal(effect);
  }
  bool RequestCamp(string command){
@@ -95,11 +96,12 @@ public partial class Cat {
    oldPhase=v.phase;oldSession=v.session;
    if(lastScope!=e.Scope){lastScope=e.Scope;watch.Clear();}
    bool controlled=focus&&v.watch;
-   if(!Following&&controlled&&a.snooze<=e.time&&campPlace=="pc"){
+   if(!Coaching&&!Following&&controlled&&a.snooze<=e.time&&campPlace=="pc"){
     localGuard.Set(v.end,v.session,a.extra??"",a.allBrowsers);
     if(localGuard.Poll()!="")Petal("local");
    }else localGuard.Set(0,"","",false);
-   if(!controlled&&e.OnDuty){
+   CoachBeat();
+   if(!a.coaching&&!controlled&&e.OnDuty){
      string app=watch.Sample(e,Watch.Foreground());
      if(app!="")Nudge(app);
    }else watch.Clear();

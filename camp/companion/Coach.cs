@@ -1,0 +1,150 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace Miso {
+// The sampler discards the title before returning. No activity is written to State.
+internal enum Activity { App, Browser, Video, Social, Study }
+internal sealed class Visit {
+ internal readonly string Key,Label;
+ internal readonly Activity Kind;
+ internal readonly int Minutes,Page;
+ internal Visit(string key,string label,Activity kind,int minutes,int page=0){
+  Key=key;Label=label;Kind=kind;Minutes=minutes;Page=page;
+ }
+}
+internal sealed class FocusCoach {
+ static readonly string[] browsers={"msedge","chrome","brave","firefox","opera","vivaldi","arc","zen","thorium","librewolf","waterfox","opera_gx"};
+ static readonly string[] tools={"onenote","onenotem","winword","powerpnt","excel","acrord32","acrobat","anki","obsidian","code","devenv","notion","sumatrapdf"};
+ static readonly string[] social={"discord","discordptb","discordcanary","telegram","instagram","tiktok","reddit","whatsapp","snapchat","facebook","twitch"};
+ static readonly Regex learning=new Regex(@"\b(lecture[s]?|revision|tutorial|classroom|chapter|syllabus|lesson[s]?|homework|study with me|khan academy|google (docs|sheets|slides|scholar)|ncert|neet|jee|calculus|algebra|physics|chemistry|biology|practice problems|flashcards|quizlet|coursera|edx)\b",RegexOptions.IgnoreCase);
+ static readonly Regex video=new Regex(@"\byoutube\b",RegexOptions.IgnoreCase);
+ static readonly Regex feed=new Regex(@"\b(instagram|discord|reddit|facebook|tiktok|twitch|whatsapp)\b",RegexOptions.IgnoreCase);
+ static readonly Regex shorts=new Regex(@"\bshorts\b",RegexOptions.IgnoreCase);
+ internal static string ProcessKey(string raw){
+  string key=Regex.Replace((raw??"").Trim().ToLowerInvariant(),@"\.exe$","");
+  return Regex.IsMatch(key,@"^[\p{L}\d_][\p{L}\d ._()+-]{0,62}$")&&!Store.LooksPrivate(key)?key:"";
+ }
+ internal static Visit Classify(State a,string proc,string title){
+  if(String.IsNullOrEmpty(proc)||proc=="lockapp"||proc=="logonui"||proc=="explorer"||proc=="searchhost"||proc=="shellexperiencehost"||proc=="startmenuexperiencehost"||proc=="applicationframehost")return null;
+  int minutes=0;
+  bool custom=a.appLimits!=null&&a.appLimits.TryGetValue(proc,out minutes);
+  bool browser=browsers.Contains(proc);
+  if(browser)title=title??"";
+  else title="";
+  int page=title.GetHashCode();
+  if(custom)return new Visit(proc,proc,minutes==0?Activity.Study:Activity.App,Store.Bound(minutes,0,30),page);
+  bool yt=proc=="youtube"||video.IsMatch(title);
+  if((!yt||!shorts.IsMatch(title))&&(learning.IsMatch(title)||tools.Contains(proc)||proc=="minehealth-boss-trail"||Regex.IsMatch(proc,@"^windows-\d{5,}$")))
+   return new Visit(proc,"Study tools",Activity.Study,0,page);
+  if(yt)return new Visit("youtube","YouTube",Activity.Video,a.videoLimit,page);
+  if((proc.StartsWith("discord",StringComparison.Ordinal)&&social.Contains(proc))||Regex.IsMatch(title,@"\bdiscord\b",RegexOptions.IgnoreCase))
+   return new Visit("discord","Discord",Activity.Social,a.discordLimit,page);
+  var site=feed.Match(title);
+  if(site.Success)return new Visit(site.Value.ToLowerInvariant(),site.Value,Activity.Social,a.socialLimit,page);
+  if(social.Contains(proc))return new Visit(proc,proc,Activity.Social,a.socialLimit);
+  return new Visit(proc,browser?"Browser":proc,browser?Activity.Browser:Activity.App,browser?a.browserLimit:a.otherLimit,page);
+ }
+
+ [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+ [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h,StringBuilder title,int count);
+ [StructLayout(LayoutKind.Sequential)] struct Input {public uint size,tick;}
+ [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref Input input);
+ [StructLayout(LayoutKind.Sequential)] struct Area {public int left,top,right,bottom;}
+ [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h,out Area rect);
+ static bool Fullscreen(IntPtr h){
+  Area rect;
+  var screen=System.Windows.Forms.Screen.FromHandle(h).Bounds;
+  return GetWindowRect(h,out rect)&&rect.left<=screen.Left&&rect.right>=screen.Right&&rect.top<=screen.Top&&rect.bottom>=screen.Bottom;
+ }
+ internal static bool CountIdleVideo(string proc,string title,bool fullscreen){
+  return fullscreen&&(proc=="youtube"||(browsers.Contains(proc)&&video.IsMatch(title)));
+ }
+ static readonly int self=Process.GetCurrentProcess().Id;
+ internal static Visit Read(State a){
+  try{
+   var input=new Input{size=8};
+   if(!GetLastInputInfo(ref input))return null;
+   bool idle=unchecked((uint)Environment.TickCount-input.tick)>120000;
+   IntPtr h=GetForegroundWindow();uint id;GetWindowThreadProcessId(h,out id);
+   if(id==0||id==self||(idle&&!Fullscreen(h)))return null;
+   using(var p=Process.GetProcessById((int)id)){
+    var proc=p.ProcessName.ToLowerInvariant();
+    string title="";
+    if(browsers.Contains(proc)){
+     var buf=new StringBuilder(512);GetWindowText(h,buf,buf.Capacity);title=buf.ToString();
+    }
+    // A full-screen lecture or video often runs without input for an entire interval.
+    if(idle&&!CountIdleVideo(proc,title,true))return null;
+    return GetForegroundWindow()==h?Classify(a,proc,title):null;
+   }
+  }catch{return null;}
+ }
+
+ // Count local foreground time, then ask once per interval, never on an app switch.
+ // No catch-up bursts after sleep. A delayed check waits for active input.
+ internal const long Interval=30*60000L;
+ readonly Dictionary<string,long> spent=new Dictionary<string,long>();
+ readonly HashSet<string> reached=new HashSet<string>();
+ readonly Dictionary<string,int> approved=new Dictionary<string,int>();
+ string previous="",scope="";
+ long last,nextQuestion,nextGoal;
+ bool studying;
+ internal long Due,GoalEnd;
+ internal string Goal="";
+ internal int Used,OtherLimits;
+ internal void Pause(){previous="";last=0;}
+ internal void Reset(string session,long now){
+  Pause();scope=session;spent.Clear();reached.Clear();approved.Clear();Due=now+Interval;Goal="";GoalEnd=0;Used=OtherLimits=0;
+ }
+ internal void Approve(Visit v){if(approved.Count>=40)approved.Clear();approved[v.Key]=v.Page;spent.Remove(v.Key);reached.Remove(v.Key);Pause();}
+ internal void StartGoal(string task,int mins,long now){
+  Goal=task;GoalEnd=now+mins*60000L;Pause();
+ }
+ internal void FinishGoal(){Goal="";GoalEnd=0;}
+ internal bool Request(long now,bool goal){
+  if(goal){if(now<nextGoal)return false;nextGoal=now+300000;}
+  else{if(now<nextQuestion)return false;nextQuestion=now+Interval;}
+  return true;
+ }
+ internal Visit Sample(string session,long now,Visit v,bool canPrompt){
+  if(scope!=session||Due==0||Due>now+Interval)Reset(session,now);
+  if(v==null||session==""){Pause();return null;}
+  int allowed;
+  bool focus=v.Kind==Activity.Study||(approved.TryGetValue(v.Key,out allowed)&&allowed==v.Page);
+  long elapsed=now-last;
+  if(elapsed<=0||elapsed>5000||previous=="")elapsed=0;
+  long used;
+  spent.TryGetValue(v.Key,out used);
+  if(!focus&&previous==v.Key&&!studying)spent[v.Key]=used+=elapsed;
+  if(!focus){
+   if(used>=v.Minutes*60000L)reached.Add(v.Key);
+   else reached.Remove(v.Key);
+  }
+  previous=v.Key;last=now;studying=focus;
+  if(!canPrompt||now<Due||GoalEnd!=0)return null;
+  Due=now+Interval;Used=(int)Math.Min(30,used/60000);
+  if(!focus)reached.Remove(v.Key);
+  OtherLimits=reached.Count;reached.Clear();spent.Clear();
+  if(focus)return new Visit("study","Study tools",Activity.Study,0);
+  return v;
+ }
+ internal static readonly string[] Reasons={"Too much","Low energy","Unsure how","Lost focus"};
+ internal static readonly string[] Steps={"Pick one problem and write down what it asks.","Read one paragraph and underline the key idea.","Find a worked example and copy its first step.","Return to your notes and write one fact from memory."};
+ internal static readonly int[] Durations={3,2,5,4};
+ internal static string Prompt(Activity kind,int reason,bool overLimit){
+  if(reason>=0)return "The student chose "+Reasons[reason]+". Suggest one concrete study action that fits in "+Durations[reason]+" minutes. Start with a verb.";
+  if(kind==Activity.Study)return "Study tools are active. Encourage the student and ask one question ending in ? about what they learned or their next step.";
+  return "Activity category: "+kind+". "+(overLimit?"Above the soft time goal. ":"Allow for breaks. ")+"Ask ONE kind question ending in ? about whether this activity matters for their study goal right now.";
+ }
+ internal const string Instructions="Help the student stay focused on studying. Respect free time. Respect useful research, fatigue and breaks. Never shame, guilt, demand an answer, tell them to block or close apps, or claim to see content. Reply with a single plain English sentence of at most 95 characters. No markup, links, names or emojis.";
+ internal static bool Usable(string text,bool question){
+  return !String.IsNullOrWhiteSpace(text)&&text.Length<=110&&!Store.LooksPrivate(text)&&!Regex.IsMatch(text,@"[<>\r\n*#]|https?://|www\.",RegexOptions.IgnoreCase)&&(!question||text.EndsWith("?"));
+ }
+}
+}

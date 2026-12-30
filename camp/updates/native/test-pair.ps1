@@ -9,10 +9,15 @@ $hash=[Security.Cryptography.SHA256]::Create()
 function Digest([byte[]]$bytes){[BitConverter]::ToString($hash.ComputeHash($bytes)).Replace('-','').ToLowerInvariant()}
 $entry=@'
 class PairTest {
+ public static int payloads,manifests;
  public static int Main(string[] args) {
   string mode=args[0];
   if(mode=="notice")NativeUpdate.NoticeInstall(null);
   else NativeUpdate.Check(null);
+  if(mode=="stage"){
+   NativeUpdate.Check(null);
+   if(payloads!=2||manifests!=4)throw new Exception("Second check must read fresh manifests only");
+  }
   int expected=mode=="reject"?0:2;
   if(NativeUpdate.Pending!=expected)throw new Exception("Unexpected target "+NativeUpdate.Pending);
   if(mode=="reject"&&NativeUpdate.InstalledDesktop(args[1]=="miso")!=null)throw new Exception("Invalid shortcut target");
@@ -31,7 +36,7 @@ try{
  $source=Get-Content -Raw -LiteralPath "$PSScriptRoot\NativeUpdate.cs"
  $source=$source.Replace('@XML@',$rsa.ToXmlString($false)).Replace('@VERSION@','1').Replace('@KEY@',[Convert]::ToBase64String($aes.Key))
  $source=$source -replace '(?s)string Root = Path.Combine\(.*?;','string Root = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,Channel);'
- $source=$source -replace '(?s)static byte\[\] FetchFor\(.*?static byte\[\] Decode\(', 'static byte[] FetchFor(string channel,string suffix,int limit){return File.ReadAllBytes("feed/"+channel+suffix.Split((char)63)[0]);} static byte[] Decode('
+ $source=$source -replace '(?s)static byte\[\] FetchFor\(.*?static byte\[\] Decode\(', 'static byte[] FetchFor(string channel,string suffix,int limit){if(suffix.StartsWith(".txt?check="))PairTest.manifests++;else if(suffix.StartsWith(".bin?v="))PairTest.payloads++;return File.ReadAllBytes("feed/"+channel+suffix.Split((char)63)[0]);} static byte[] Decode('
  $source=$source.Replace('static void Check(object','internal static void Check(object').Replace('static void NoticeInstall(object','internal static void NoticeInstall(object')
  $source=$source.Replace('Minehealth.Desktop.Update.',"Test.$([guid]::NewGuid()).")
  if($source.Contains('Environment.GetFolderPath') -or $source.Contains('WebRequest.Create')){throw "Isolation failed"}

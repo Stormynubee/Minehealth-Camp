@@ -1,0 +1,22 @@
+dialog.updatePrompt {
+ width:min(400px,calc(100vw - 28px));max-width:none;max-height:calc(100% - 32px);
+ margin:auto;padding:clamp(16px,5vw,24px);border:2px solid #fff9d6;border-radius:22px;
+ background:linear-gradient(150deg,#fff1bc,#fffcf4 45%,#e1fff0);color:#262641;
+ box-shadow:0 5px #b59868,0 24px 80px #050d23a6;font:500 15px/1.45 'Segoe UI',system-ui,sans-serif;
+}
+.updatePrompt::backdrop{background:#08152d99}
+.updatePrompt header,.updatePrompt footer,.updateVersions{display:flex;align-items:center;gap:12px}
+.updatePrompt h2{font:800 clamp(19px,5vw,24px)/1.22 system-ui;color:#252544;margin:3px 0 0;letter-spacing:-.03em}
+.updatePrompt small{display:block;font-size:12px;color:#48546b;text-align:center;margin-top:12px}
+.updatePrompt header small{text-align:left;color:#82501a;letter-spacing:.04em;font-weight:700;margin:0}
+.updateVersions{margin:20px 0 0;gap:5px;justify-content:space-evenly;text-align:center;color:#405474}
+.updateVersions div{flex:1;background:white;border:1px solid #e3dfcd;border-radius:12px;font-size:13px;padding:9px 3px}
+.updateVersions div:last-child{background:#a5f5d1;color:#115042;border-color:#6ed7a9}
+.updateVersions strong{display:block;font-weight:800;font-size:18px;overflow-wrap:anywhere}
+.updatePrompt p{font:inherit;color:#334158;margin:14px 0 18px}
+.updatePrompt footer button{flex:1;min-height:46px;padding:10px 6px;border:none;border-radius:11px;background:#e3e9ef;color:#25304a;font-weight:700;box-shadow:none}
+.updatePrompt footer button:last-child{flex:1.6;color:white;background:#17644f;box-shadow:0 3px #0a4031}
+.updatePrompt button:focus-visible{outline:3px solid #4566bf;outline-offset:2px}
+.bar .settings{padding:0;place-items:stretch}
+.bar .settings>a{display:grid;place-items:center;color:inherit}
+.settings button.updateMark{width:23px;min-height:23px;right:-4px;top:-2px;padding:0;border:0}

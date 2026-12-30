@@ -50,9 +50,9 @@ if (mode==='prepare') {
     ['<application ', '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n<uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>\n<application '],
     ['</application>', '<receiver android:name="org.minehealth.camp.NativeUpdate" android:exported="false"><intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter></receiver>\n</application>'])
   edit(dir+'/Camp.java',[' protected void onResume()', ' public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused)NativeUpdate.resume(this);}\n protected void onResume()'])
-  edit(dir+'/Camp.java',['case "pair-check":',`case "native-check":NativeUpdate.manual(this,false);event("native-status",NativeUpdate.status(this));break;
+  edit(dir+'/Camp.java',['case "pair-check":',`case "native-check":NativeUpdate.manual(this,false,0);event("native-status",NativeUpdate.status(this));break;
  case "native-apply":NativeUpdate.apply(this,m.optInt("target"));break;
- case "native-install":NativeUpdate.manual(this,true);event("native-status",NativeUpdate.status(this));break;
+ case "native-install":NativeUpdate.manual(this,true,m.optInt("target"));event("native-status",NativeUpdate.status(this));break;
  case "native-status":event("native-status",NativeUpdate.status(this));break;
  case "pair-check":`])
   edit(dir+'/build.ps1',['android/Camp.java','android/NativeFeed.java android/NativeUpdate.java android/Camp.java'])

@@ -12,7 +12,7 @@ public partial class Cat {
   public Game game;
   public int coat;
   public double t;
-  public bool second;
+  public bool second,rabbit;
   const int W=76,H=60;
   const double Tau=Math.PI*2;
   readonly uint[] pixels=new uint[W*H];
@@ -275,12 +275,141 @@ public partial class Cat {
    double beat=t-(second?1.18:0);
    return PoseWeight(beat,.7,1.04,1.19,1.62)+PoseWeight(beat,3.12,3.41,3.57,4.02);
   }
+  // The wrist winds up beside the bell, sweeps out and curls under the chin.
+  // Draw over the cheek so the pads stay visible on every coat.
+  void Swipe(int body,double beat,double wind,double reach,double lift){
+   int x=R(43-5*wind+22*reach+4*lift),y=R(53-11*lift-13*reach+wind);
+   int elbow=R(41+11*reach-5*wind),joint=R(body+9-5*lift-2*reach);
+   int radius=4+R(2*lift);
+   for(int layer=0;layer<2;layer++){
+    uint arm=layer==0?Outline:fur.main;
+    Stroke(42,body+2,elbow,joint,4-layer,arm);
+    Stroke(elbow,joint,x,y,3-layer,arm);
+    Oval(x,y,radius-layer,radius-layer,layer==0?Outline:Cream);
+   }
+   Bar(x-2,y-radius+1,5,1,Ivory);
+   if(lift>.35){
+    Oval(x,y+1,2,1,Berry);Bar(x-1,y,3,2,Rose);
+    for(int i=-1;i<=1;i++)Bar(x+3*i-1,y-4+Math.Abs(i),2,2,Rose);
+   }
+   if(beat>.3&&beat<.52){
+    int trail=x-9;
+    Bar(trail-3,y+5,6,1,Ivory);Bar(trail-6,y+7,7,1,Shine);Bar(trail-1,y+9,4,1,Peach);
+   }
+   if(beat>.37&&beat<.59){Spark(71,20,Sun);Spark(65,16,Ivory);}
+  }
+
+  const uint Fluff=0xFFF9EE,Biscuit=0xEAAA73,Apricot=0xFAD6AE;
+  // Each ear has its own flexible centreline. The tips follow each landing
+  // a little later than the brow and the far ear leans forward for a listen.
+  void RabbitEar(int x,int y,int side,double bend,double fold){
+   for(int layer=0;layer<3;layer++){
+    for(int j=0;j<=20;j++){
+     double u=j/20.0;
+     int cx=x+side*R(u*3+bend*u*u);
+     int cy=y-R((19-11*fold)*u+2*Math.Sin(Math.PI*u));
+     int r=4+(j>=6&&j<=17?1:0);
+     if(layer==0)Oval(cx,cy,r,r,Outline);
+     else if(layer==1)Oval(cx,cy,r-1,r-1,side<0&&j>13?Biscuit:Fluff);
+     else if(j<17)Oval(cx,cy,r-3,r-3,j>12?0xF38990u:0xFFB2B2u);
+    }
+   }
+  }
+  void RabbitPaw(int x,int y,bool pads){
+   Oval(x,y,4,4,Outline);Oval(x,y,3,3,Apricot);Oval(x,y-1,3,2,Fluff);
+   if(pads){Bar(x-1,y,3,2,Rose);Dot(x-2,y-1,Rose);Dot(x,y-2,Rose);Dot(x+2,y-1,Rose);}
+   else{Dot(x-1,y+2,Biscuit);Dot(x+1,y+2,Biscuit);}
+  }
+  void Rabbit(){
+   double age=pet.age,profile=Math.Abs(pet.facing);
+   double nap=Ease(pet.rest),walk=pet.pace*(1-nap);
+   double hop=pet.Hop;
+   double air=Math.Max(hop,Ease(pet.y/20));
+   double bounce=Math.Sin(pet.land*Math.PI/Kitten.Landing);
+   double breathe=Math.Sin(age*2.4);
+   double pat=pet.pat>0?PoseWeight(3-pet.pat,0,.16,1.55,2.35):0;
+   double wash=PoseWeight(age%7,3.05,3.48,4.42,4.85)*(1-walk)*(1-nap)*(1-pat);
+   int body=R(44+2*nap+bounce*2-3*air+.5*breathe);
+   int x=R(38+profile*5+2*hop-2*wash),y=R(32+breathe*.75+6*nap+3*bounce-3*air+2*wash);
+   int hip=R(33-profile*4),tail=hip-15;
+   int puff=body-2+R(Math.Sin(age*4)*1.3-hop*3);
+   for(int layer=0;layer<2;layer++)for(int i=0;i<6;i++){
+    double a=Tau*i/6;
+    Oval(tail+R(3*Math.Sin(a)),puff-R(3*Math.Cos(a)),4-layer,4-layer,layer==0?Outline:Apricot);
+   }
+   Oval(tail,puff-1,5,4,Ivory);Oval(tail-4,puff,2,2,Ivory);
+   Oval(35,body,17,11,Outline);Oval(35,body,16,10,Apricot);Oval(35,body-1,15,9,Fluff);
+   Oval(hip-2,body+1,9,8,Biscuit);Oval(hip-2,body,8,7,Apricot);
+   Bar(hip-6,body-4,5,1,Fluff);Bar(hip-7,body-3,3,1,Fluff);
+   int heel=hip-1-R(6*air),foot=R(53-5*air);
+   Oval(heel,foot,7,3,Outline);Oval(heel,foot,6,2,Fluff);
+   Bar(heel+2,foot,1,2,Milk);Bar(heel+4,foot,1,2,Milk);
+   for(int s=-1;s<=1;s+=2){
+    double tick=(age+(s<0?.38:0))%5.4;
+    double flick=PoseWeight(tick,.08,.23,.29,.62);
+    double fold=Fit(.87*nap+.32*air+.24*bounce+.24*flick,0,1);
+    double bend=(s<0?3:-1)+1.2*Math.Sin(age*2.5+s)+12*fold+4*flick+3*pat;
+    RabbitEar(x+s*8,Math.Max(24,y-7),s,bend,fold);
+   }
+   // The reaching foreleg passes behind the chin, in front of the chest.
+   int wrist=x+6+R(air*4),wristY=R(52-6*air);
+   if(air>0){
+    Stroke(x+1,body,wrist,wristY,3,Outline);Stroke(x+1,body,wrist,wristY,2,Fluff);
+   }
+   // A knotted mint neckerchief peeks out below the cheeks.
+   Oval(x-4,y+11,11,4,Outline);Oval(x-4,y+11,10,3,0x298C85);Bar(x-12,y+12,16,1,0x77EAC2);
+   int knot=x-14;
+   Oval(knot,y+13,3,3,Outline);Oval(knot,y+13,2,2,0x58DAB0);Dot(knot-1,y+12,Ivory);
+   Oval(x,y,18,13,Outline);Oval(x,y,17,12,Apricot);Oval(x,y-1,17,11,Fluff);
+   for(int s=-1;s<=1;s+=2){
+    Oval(x+12*s,y+3,7,7,Outline);Oval(x+12*s,y+3,6,6,Apricot);Oval(x+12*s,y+2,6,6,Fluff);
+   }
+   Oval(x,y+2,15,9,Fluff);
+   // Tiny daisy tucked behind one ear.
+   int flower=x-13,fy=y-9;
+   for(int layer=0;layer<2;layer++)for(int i=0;i<5;i++){
+    double a=Tau*i/5;
+    Oval(flower+R(4*Math.Sin(a)),fy-R(4*Math.Cos(a)),3-layer,3-layer,layer==0?Outline:Ivory);
+   }
+   Oval(flower,fy,3,3,Ivory);Oval(flower,fy,2,2,0xF49436);Bar(flower-1,fy-1,3,2,Shine);
+   int mid=x+R(2*profile);
+   bool shut=nap>.48||wash>.4||(age+.2)%4.65<.14;
+   for(int s=-1;s<=1;s+=2){
+    int eye=mid+s*8;
+    if(shut||pat>.4){
+     Bar(eye-3,y+1,7,1,Outline);Bar(eye-2,y+(pat>.4?0:2),5,1,Outline);
+    }else{
+     Oval(eye,y,4,5,Outline);Oval(eye,y,3,4,0x53354A);
+     Bar(eye-2,y+3,5,1,0xC07762);Bar(eye-1,y+4,3,1,Biscuit);
+     Bar(eye-2,y-3,3,3,Ivory);Dot(eye+2,y+1,Ivory);Dot(eye+1,y+1,Ivory);
+    }
+    Oval(eye+s*3,y+6,3,1,0xFFA5A3);Bar(eye+s*3-1,y+5,3,1,Peach);
+   }
+   int nose=y+4+R(Math.Sin(age*11)*.56);
+   Bar(mid-2,nose,5,1,Berry);Bar(mid-1,nose,3,1,Rose);Bar(mid-1,nose+1,3,1,Berry);
+   Dot(mid,nose+2,Outline);Dot(mid-1,nose+3,Outline);Dot(mid+1,nose+3,Outline);
+   if(pat>.4){Bar(mid-2,nose+3,5,3,Outline);Bar(mid-1,nose+4,3,2,Rose);}
+   for(int s=-1;s<=1;s+=2){
+    double rub=wash*(12+2*Math.Sin(15*age+s)),wave=pat*(s>0?10+3*Math.Sin(age*13):5);
+    int px=x+s*6+R(air*4+wave*s*.7);
+    int py=R(52-6*air-rub-wave+nap);
+    RabbitPaw(px,py,wave>6);
+   }
+   if(pat>.2){Heart(14,12+R(Math.Sin(age*4)));Spark(9,19,Shine);}
+  }
   void Paint(){
+   Array.Clear(pixels,0,pixels.Length);
+   if(rabbit)Rabbit();else PaintCat();
+   bitmap.WritePixels(new Int32Rect(0,0,W,H),pixels,W*4,0);
+  }
+  void PaintCat(){
    var k=pet;
    fur=coats[coat];
-   Array.Clear(pixels,0,pixels.Length);
    double time=k.age;
-   bool mad=k.huff>0,happy=k.pat>0||(game==Game.Truce&&!mad);
+   double beat=Kitten.SwipeDuration-k.swipe;
+   double wind=PoseWeight(beat,0,.2,.24,.39),reach=PoseWeight(beat,.24,.425,.49,.81);
+   double lift=PoseWeight(beat,0,.22,.63,Kitten.SwipeDuration);
+   bool mad=k.huff>0||k.swipe>.28,happy=k.pat>0||(game==Game.Truce&&!k.Reacting);
    double air=Ease(k.y/32);
    double rest=Ease(k.rest)*(1-air);
    double local=t-(second?.22:0);
@@ -303,16 +432,18 @@ public partial class Cat {
    double side=Math.Abs(k.facing);
    double profile=side*Fit(.38+k.pace*.62+air*.6+swat+watch*.5-.5*rest-(happy||mad?.5:0),0,1);
    int cx=R(38+6*side+5*profile+swat+Math.Sin(Tau*k.step)*k.pace*.65+stretch*4+4*nuzzle-duck*5);
+   body+=R(2*wind-reach);head+=R(3*wind-2*reach);cx+=R(3*reach-4*wind);
    Tail(time,body+2,rest,air,mad);
    Leg(22,body+2,false,false,air,rest,0);
    Leg(42,body+2,true,false,air,rest,0);
    Body(body,R(11-2*rest-crouch-land));
    Leg(22,body+2,false,true,air,rest,0);
-   if(swat<.45)Leg(42,body+2,true,true,air,rest,swat+.38*stretch);
+   if(swat<.45&&k.swipe==0)Leg(42,body+2,true,true,air,rest,swat+.38*stretch);
    Collar(cx-3,Math.Min(46,head+12),Math.Sin(Tau*k.step-.8)*k.pace*2-air*2);
    Face(cx,head,time,rest>.5||stretch>.55,happy,mad,profile);
    if(swat>=.45)Leg(42,body+2,true,true,air,rest,swat+.38*stretch);
-   if(rest>.5){
+   if(k.swipe>0)Swipe(body,beat,wind,reach,lift);
+   if(rest>.5&&k.swipe==0){
     for(int i=0;i<2;i++){
      int paw=37+i*10;
      Oval(paw,53,5,3,Outline);Oval(paw,53,4,2,Cream);
@@ -330,7 +461,6 @@ public partial class Cat {
     Bar(20,y,5,1,Outline);Bar(20,y+4,5,1,Outline);
     for(int j=1;j<4;j++)Dot(24-j,y+j,Outline);
    }else if(swat>.7){Spark(71,36,Sun);Spark(67,31,Ivory);}
-   bitmap.WritePixels(new Int32Rect(0,0,W,H),pixels,W*4,0);
   }
   protected override void OnRender(DrawingContext d){
    if(pet==null)return;

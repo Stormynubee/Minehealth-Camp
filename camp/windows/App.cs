@@ -324,7 +324,7 @@ string text=await w.ExecuteScriptAsync("document.body.innerText");File.WriteAllT
   if(!Boot.Test&&!exit&&!generating&&Enabled&&(mailReply==null||mailReply.Task.IsCompleted)&&NativeUpdate.Apply(Convert.ToInt32(m["target"]),!Visible||WindowState==FormWindowState.Minimized)){
    exit=true;
    BeginInvoke(new Action(Close));
-  }
+  }else if(m.ContainsKey("explicit")&&object.Equals(m["explicit"],true))Emit(new{type="native-retry"});
   break;
 #endif
  case "internet-code":

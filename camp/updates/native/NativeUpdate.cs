@@ -8,8 +8,8 @@ using System.Diagnostics;
 
 internal static class NativeUpdate {
     const string Channel = "@CHANNEL@";
-    const int Current = @VERSION@;
-    internal const int CheckIntervalMs = 5 * 60 * 1000;
+    internal const int Current = @VERSION@;
+    internal const int CheckIntervalMs = 60 * 1000;
     const string Base = "https://raw.githubusercontent.com/Stormynubee/Minehealth-Camp/camp-updates/native-";
     static readonly string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "MinehealthCamp", "native", Channel);
@@ -19,14 +19,14 @@ internal static class NativeUpdate {
     static readonly string PairLock=@"Local\Minehealth.Desktop.Update."+System.Security.Principal.WindowsIdentity.GetCurrent().User.Value;
     static int busy;
     internal static volatile int Pending;
-    internal static volatile bool Available;
+    internal static volatile int Available;
     internal static bool Resuming { get; private set; }
     internal static bool InTray { get; private set; }
     static volatile object snapshot = new { current=Current, manual=true, phase="idle" };
     internal static object Status() { return snapshot; }
     static void Report(string phase,int target=0) {
         long timestamp = (DateTime.UtcNow.Ticks-621355968000000000L)/10000;
-        Available = target>Current && (phase=="downloading" || phase=="ready");
+        Available = target>Current && (phase=="downloading" || phase=="ready") ? target : 0;
         Pending = phase=="ready" ? target : 0;
         snapshot = new { current=Current, manual=true, auto=true, phase, target, @checked=timestamp };
     }
@@ -112,11 +112,11 @@ internal static class NativeUpdate {
         int version=LocalVersion(channel,dir);
         return version==0?null:Path.Combine(dir,channel+"-"+version+".exe");
     }
-    static void Stage(string channel,bool fresh) {
+    static void Stage(string channel) {
         bool own=channel==Channel;
         string dir=own?Root:Path.Combine(Path.GetDirectoryName(Root),channel);
         if (!own&&!Directory.Exists(dir)) return;
-        string suffix=fresh?".txt?check="+DateTime.UtcNow.Ticks:".txt";
+        string suffix=".txt?check="+DateTime.UtcNow.Ticks;
         var fields=Encoding.UTF8.GetString(FetchFor(channel,suffix,2048)).Split('\n');
         int version=VerifyFor(channel,fields);
         if (own&&version<=Current) return;
@@ -152,7 +152,7 @@ internal static class NativeUpdate {
                 if (owns) {
                     try {
                         foreach(string channel in new[]{Channel,Channel=="windows"?"miso":"windows"}) {
-                            try { Stage(channel,object.Equals(manual,true)); }
+                            try { Stage(channel); }
                             catch(Exception ex) { failed=true;Trace.WriteLine(ex.Message); }
                         }
                     } finally { gate.ReleaseMutex(); }
@@ -193,7 +193,7 @@ internal static class NativeUpdate {
         } catch (Exception ex) { Trace.WriteLine(ex.Message); }
         Report("error",target);
         Interlocked.Exchange(ref busy,0);
-        poll.Change(300000,CheckIntervalMs);
+        poll.Change(CheckIntervalMs,CheckIntervalMs);
         return false;
     }
     static bool WaitForPrevious(string[] args) {

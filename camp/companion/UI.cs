@@ -114,7 +114,7 @@ public partial class Cat {
   if(roomPet!=null)roomPet.Source=Frame(a.coat,p,frame);
  }
  UIElement Page(int n){
-  ResetGardenRefs();ResetPartner();page=n;roomPet=null;clock=null;aiChatTitle=null;aiMessages=null;aiQuestion=null;
+  goalButton=null;coachStatus=goalStatus=null;ResetGardenRefs();ResetPartner();page=n;roomPet=null;clock=null;aiChatTitle=null;aiMessages=null;aiQuestion=null;
   var h=Btn("—",Hide,Light,Ink,30,16);h.Width=36;h.ToolTip="Back to desktop cat";
   var right=Btn("⋯",Menu,Light,Ink,30,17);right.Width=36;right.Margin=new Thickness(0,0,7,0);right.ToolTip="Quick actions";
   var left=Stack(T(a.name,19,Ink,true),subtitle=T("Your study cat",12,Muted));
@@ -127,7 +127,7 @@ public partial class Cat {
   nav.Margin=new Thickness(13,0,13,10);
   var head=Stack(title,nav);
   notice=T("",13,Teal,true,true);notice.Visibility=Visibility.Collapsed;notice.Margin=new Thickness(12,0,12,8);head.Children.Add(notice);
-  var content=n==0?FocusPage():n==1?ChatPage():n==2?PetPage():n==3?SettingsPage():n==5?ForestPage():n==6?PartnerPage():PlanPage();
+  var content=n==0?FocusPage():n==1?ChatPage():n==2?PetPage():n==3?SettingsPage():n==5?ForestPage():n==6?PartnerPage():n==7?CoachPage():PlanPage();
   DockPanel dock=new DockPanel();DockPanel.SetDock(head,Dock.Top);dock.Children.Add(head);
   if(n==1||n==6)dock.Children.Add(content);
   else{body=Scroll(content);dock.Children.Add(body);}
@@ -158,7 +158,7 @@ public partial class Cat {
   var main=Box(Stack(dial,Gap(12),controls,Gap(11),desc),White,14,15,Line);
   var buttons=Row(Btn("Focus "+a.work+"m",()=>Personal("focus"),Gold,Ink,36),Btn("Rest "+a.rest+"m",()=>Personal("break"),Light),Btn("Play",()=>Play(5),Blush));
   var contents=Padded(main,Gap(10),buttons,Gap(10),Pair(T("UP NEXT",12,Muted,true),T(e.Next(),13,Ink,true)),Gap(10),
-   Btn("Open Focusdesk",LaunchDesk,Light,Ink,33,13));
+   CoachLink(),Gap(8),Btn("Open Focusdesk",LaunchDesk,Light,Ink,33,13));
   contents.Margin=new Thickness(14,10,14,9);
   return Stack(room,contents);
  }
@@ -190,9 +190,9 @@ public partial class Cat {
      underClock.Text=a.mode!="plan"?(a.paused>0?"PAUSED":e.Kind=="focus"?"PERSONAL FOCUS":"PERSONAL BREAK"):e.slot==null?"PERSONAL TIMER READY":"LIVE SCHEDULE    /    IST";
      if(fill.Parent is Border)fill.Width=Math.Max(0,Math.Min(1,1-(double)e.Left/e.Span))*((Border)fill.Parent).ActualWidth;
    }
-   var mode=!a.monitor?"Watch off":a.snooze>e.time?"Snoozed until "+Engine.India(a.snooze).ToString("HH:mm"):e.OnDuty?"Watching app names":"Watch resting";
+   var mode=Coaching?"Coach · "+CoachState():!a.monitor?"Watch off":a.snooze>e.time?"Snoozed until "+Engine.India(a.snooze).ToString("HH:mm"):e.OnDuty?"Watching app names":"Watch resting";
    if(subtitle!=null)subtitle.Text=mode+"  ·  "+e.ist.ToString("HH:mm")+" IST";
-   if(miniLabel!=null)miniLabel.Text=(e.OnDuty?"●  ":"")+ (e.Kind=="free"?a.name:a.paused>0?"Paused":Engine.Stamp(e.Left));
+   if(miniLabel!=null)miniLabel.Text=((Coaching?CoachSession()!="":e.OnDuty)?"●  ":"")+ (e.Kind=="free"?a.name:a.paused>0?"Paused":Engine.Stamp(e.Left));
    ForestRefresh();
    if(e.time>noticeTo&&notice!=null)notice.Visibility=Visibility.Collapsed;
    if(e.time>balloonTo&&bubble!=null)bubble.Hide();

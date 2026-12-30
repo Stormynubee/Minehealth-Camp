@@ -194,11 +194,29 @@ public partial class Cat {
   c.a=Store.Json().Deserialize<State>(Store.Json().Serialize(first.a));
   c.e=new Engine(c.a);
   c.MakeMini(true);c.mini.Opacity=0;c.mini.Show();
+  c.pipUpdate=c.UpdateMark();c.bunnyUpdate=c.UpdateMark();
   c.MarkUpdate(true);
-  Require(c.misoUpdate.Visibility==Visibility.Visible,"pet update available");
+  Require(new[]{c.misoUpdate,c.pipUpdate,c.bunnyUpdate}.All(mark=>mark.Visibility==Visibility.Visible&&mark.Child is Button),"pet update controls");
   Draw((UIElement)c.mini.Content,152,146,"update-mark");
+#if CAMP_UPDATES
+  NativeUpdate.Available=NativeUpdate.Current+1;
+  ((Button)c.pipUpdate.Child).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+  Require(c.updateWindow.IsVisible&&!c.restartMiso.IsEnabled&&c.updateLatest.Text==PetVersion(NativeUpdate.Available),"wait for verified pet download");
+  NativeUpdate.Pending=NativeUpdate.Available;
+  c.aiDraft="writing";c.ApplyPetUpdate(false);
+  Require(!c.restartMiso.IsEnabled,"protect a draft while reviewing");
+  c.aiDraft="";c.ApplyPetUpdate(false);
+  Require(c.restartMiso.IsEnabled,"ready to restart safely");
+  Draw((UIElement)c.updateWindow.Content,390,320,"update-prompt");
+  c.updateWindow.Close();
+  Require(c.updateWindow==null&&c.deferredVersion==NativeUpdate.Pending&&c.laterUntil>Engine.Now(),"defer pet update");
+  ((Button)c.bunnyUpdate.Child).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+  Require(c.updateWindow.IsVisible,"reopen from bunny");
+  c.updateWindow.Close();
+  NativeUpdate.Available=NativeUpdate.Pending=0;
+#endif
   c.MarkUpdate(false);
-  Require(c.misoUpdate.Visibility==Visibility.Collapsed,"update clears");
+  Require(new[]{c.misoUpdate,c.pipUpdate,c.bunnyUpdate}.All(mark=>mark.Visibility==Visibility.Collapsed),"update clears");
   Require(c.star.IsVisible&&!c.star.ShowActivated&&!c.star.ShowInTaskbar,"restore star on restart");
   var handle=new System.Windows.Interop.WindowInteropHelper(c.star).Handle;
   int mask=WS_EX_TRANSPARENT|WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE;
@@ -235,7 +253,7 @@ public partial class Cat {
   Require(Math.Abs(Player.Plant(0)-Player.Plant(1))<1e-8,"continuous stride");
   foreach(int hz in new[]{20,30,45,60}){
    double dt=1.0/hz;
-   foreach(double unit in new[]{1.3,2,2.8}){
+   foreach(double unit in new[]{1.0,1.3,2,2.8}){
     var pair=new Yard{friend=true};
     pair.cat.x=210;pair.pal.x=210+76*unit*.96;
     pair.Start(Game.Stroll,1200);
@@ -286,11 +304,15 @@ public partial class Cat {
   }
   Require(bats==4,"two exchanges per play fight");
   foreach(int hz in new[]{20,30,45,60})
-   foreach(double size in new[]{98.8,152,212.8})
+   foreach(double size in new[]{76.0,98.8,152,212.8})
+    foreach(int direction in new[]{-1,1})
+    foreach(bool rabbit in new[]{false,true})
     foreach(bool duo in new[]{false,true}){
      double dt=1.0/hz;
      var yard=new Yard{friend=duo};
-     yard.cat.x=180;yard.pal.x=180+size*.96;
+     yard.cat.x=direction>0?180:720;yard.pal.x=yard.cat.x+direction*size*.96;
+     yard.cat.face=yard.pal.face=direction;yard.cat.facing=yard.pal.facing=direction;
+     if(rabbit)yard.InviteBunny(900,480,size);
      yard.Start(Game.Stroll,900);
      var seen=new HashSet<Game>();
      double lastFlight=0;
@@ -317,12 +339,75 @@ public partial class Cat {
        Require(k.x>=0&&k.x<=900&&k.y>=0&&k.y<=480,"play bounds");
        Require(Math.Abs(k.vx)<=148,"no sprint");
       }
-      if(duo)Require(yard.pal.x-yard.cat.x>size*.62,"spacing "+yard.game+" "+yard.elapsed+" "+yard.cat.x+" "+yard.pal.x+" size "+size+" hz "+hz);
+      if(rabbit){
+       var b=yard.bunny;
+       Require(b.x>=0&&b.x<=900&&b.y>=0&&b.y<=480,"bunny stays on screen");
+       double space=Math.Min(Math.Abs(b.x-yard.cat.x),duo?Math.Abs(b.x-yard.pal.x):900);
+       if(space<size*.65)throw new Exception("bunny spacing "+space+" size "+size+" game "+yard.game+" elapsed "+yard.elapsed+" duo "+duo+" hz "+hz);
+      }
+      if(duo)Require(direction*(yard.pal.x-yard.cat.x)>size*.62,"spacing "+yard.game+" "+yard.elapsed+" "+yard.cat.x+" "+yard.pal.x+" size "+size+" hz "+hz);
      }
      Require(seen.Count==(duo?9:6),"full play cycle");
     }
  }
+ static void CheckPetChoices(){
+  string previous=Store.Folder;
+  Store.Folder=Path.GetFullPath("qa/pets-"+Guid.NewGuid().ToString("N"));
+  try{
+   var fresh=Store.Load();
+   Require(fresh.showPip&&fresh.bunny&&fresh.size==1,"default companions and regular size");
+   Directory.CreateDirectory(Store.Folder);
+   foreach(string legacy in new[]{"{\"size\":0}","{\"buddy\":false,\"size\":2}","{\"buddy\":true,\"size\":1}"}){
+    File.WriteAllText(Store.FileOf("settings.json"),legacy);
+    var a=Store.Load();
+    Require(a.showPip&&a.bunny&&legacy.Contains("\"size\":"+a.size),"upgrade pets without resizing");
+   }
+   fresh.showPip=fresh.bunny=false;fresh.size=3;
+   Require(Store.Save(fresh),"persist pet preferences");
+   var saved=Store.Load();
+   Require(!saved.showPip&&!saved.bunny&&saved.size==3,"keep opt-outs and Mini");
+   Require(PetScale(3)==1&&PetScale(0)==1.3&&PetScale(1)==2&&PetScale(2)==2.8,"pet scales");
+  }finally{
+   string folder=Store.Folder;Store.Folder=previous;
+   if(Directory.Exists(folder))Directory.Delete(folder,true);
+  }
+ }
+ static void CheckPetReactions(){
+  var gallery=new System.Windows.Controls.Primitives.UniformGrid{Columns=6,Rows=4,Background=C("#454354")};
+  foreach(bool pip in new[]{false,true}){
+   var yard=new Yard{friend=true};
+   yard.cat.x=100;yard.pal.x=250;yard.Start(Game.Chase,800);
+   var cat=pip?yard.pal:yard.cat;
+   cat.TapAt(0);cat.TapAt(.25);cat.TapAt(1);
+   Require(cat.pat>0&&cat.huff+cat.swipe==0,"tap streak expires");
+   cat.TapAt(1.15);Require(cat.huff>0,"second tap huffs");
+   cat.TapAt(1.32);
+   Require(cat.swipe==Kitten.SwipeDuration&&cat.huff+cat.pat==0,"third tap swipes");
+   Require(!(pip?yard.cat:yard.pal).Reacting,"independent taps");
+   yard.Step(.05,800,440,152);
+   cat.TapAt(1.4);
+   Require(cat.swipe<Kitten.SwipeDuration&&yard.elapsed==0,"finish swipe before resuming game");
+   for(int i=0;i<30;i++)yard.Step(.05,800,440,152);
+   Require(!cat.Reacting&&yard.elapsed>0&&yard.game==Game.Chase,"return to yarn");
+   foreach(double time in new[]{0,.21,.32,.45,.66,.96}){
+    var model=new Kitten{age=1+time,swipe=Kitten.SwipeDuration-time,facing=pip?-1:1};
+    gallery.Children.Add(new Player{pet=model,coat=pip?2:0,second=pip});
+   }
+  }
+  var bunny=new Kitten();
+  for(int i=0;i<3;i++)bunny.TapAt(i*.2,true);
+  Require(bunny.pat>0&&bunny.huff+bunny.swipe==0,"happy bunny pats");
+  for(int i=0;i<12;i++){
+   var model=new Kitten{age=i*.47,step=(i%6)/6.0,pace=i<6?1:0,facing=i<6?1:-1};
+   if(i==10)model.rest=1;
+   if(i==11)model.pat=2;
+   gallery.Children.Add(new Player{pet=model,rabbit=true});
+  }
+  Draw(gallery,1368,720,"pet-reactions");
+ }
  static void CheckPlayground(){
+  CheckPetChoices();
+  CheckPetReactions();
   CheckTiming();
   CheckStride();
   var gallery=new System.Windows.Controls.Primitives.UniformGrid{Columns=5,Rows=5,Background=C("#454354")};
@@ -349,31 +434,42 @@ public partial class Cat {
   Require(y.cat.huff==0&&y.cat.y==0,"calm down");
   for(int i=0;i<5;i++)Draw(new Player{pet=y.cat,coat=i,game=Game.Spar,t=1.1},152,120,"spar"+i);
   var c=new Cat(true);
-  var menu=c.PetMenu(false);
+  c.a.showPip=false;
+  var menu=c.PetMenu(Pet.Miso);
   var commands=menu.Items.OfType<MenuItem>().ToList();
-  Require(commands.Count==16&&commands.All(m=>System.Windows.Automation.AutomationProperties.GetName(m)!=""),"pet menu commands");
+  Require(commands.Count==17&&commands.All(m=>System.Windows.Automation.AutomationProperties.GetName(m)!=""),"pet menu commands");
   menu.Measure(new Size(800,600));
   Draw(menu,(int)Math.Ceiling(menu.DesiredSize.Width),(int)Math.Ceiling(menu.DesiredSize.Height),"pet-menu");
   Require(commands.All(m=>m.ActualWidth>0)&&commands.Last().TranslatePoint(new Point(),menu).Y>300,"pet menu layout");
-  c.a.name=new string('W',18);c.a.buddy=true;
-  var pip=c.PetMenu(true);pip.MaxHeight=290;
+  c.a.name=new string('W',18);c.a.showPip=true;
+  var pip=c.PetMenu(Pet.Pip);pip.MaxHeight=290;
   pip.Measure(new Size(800,600));
   Draw(pip,(int)Math.Ceiling(pip.DesiredSize.Width),290,"pip-menu");
   foreach(var popup in new[]{menu,pip}){
    var labels=popup.Items.OfType<MenuItem>().Select(m=>System.Windows.Automation.AutomationProperties.GetName(m)).ToList();
    Require(labels.Contains("Send meow")&&labels.Contains("AI study chat")&&!labels.Any(x=>x.Contains("Morse")||x.Contains("note")||x.Contains("Moonrise")),"neutral pet menu");
   }
-  c.a.name="Miso";c.a.buddy=false;
-  c.MakeMini(true);c.a.roam=true;c.playing=true;c.mini.Top=c.Bounds().Top;c.Drop(c.mini,false);
+  c.a.name="Miso";c.a.showPip=false;
+  c.MakeMini(true);c.a.roam=true;c.playing=true;c.mini.Top=c.Bounds().Top;c.Drop(c.mini,Pet.Miso);
   Require(c.yard.cat.y==c.Floor&&c.yard.game==Game.Nap,"drop");
   c.StopPlay();Require(!c.playing&&c.miniPet.Visibility==Visibility.Visible,"stop play");c.mini.ShowActivated=false;c.mini.Opacity=0;c.mini.Show();
   Action<string> choose=label=>commands.Single(m=>System.Windows.Automation.AutomationProperties.GetName(m)==label)
    .RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
   choose("Invite Pip");c.Advance();
   Require(c.playing&&c.friendWindow.IsVisible&&c.lead.Visibility==Visibility.Visible,"spawn Pip");
+  Require(c.bunnyWindow.IsVisible&&c.bunnyArt.rabbit,"spawn Mochi");
+  c.MarkUpdate(true);Require(c.bunnyUpdate.IsVisible&&c.pipUpdate.IsVisible,"update all pets");c.MarkUpdate(false);
+  c.bunnyWindow.Top=c.Bounds().Top;c.Drop(c.bunnyWindow,Pet.Mochi);
+  Require(c.yard.bunny.y==c.Floor,"drop bunny");
+  choose("Hide Mochi");c.Advance();Require(!c.bunnyWindow.IsVisible&&c.friendWindow.IsVisible,"hide only bunny");
+  var invite=c.PetMenu(Pet.Pip).Items.OfType<MenuItem>().Single(m=>System.Windows.Automation.AutomationProperties.GetName(m)=="Invite Mochi");
+  invite.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));c.Advance();
+  Require(c.bunnyWindow.IsVisible&&c.a.bunny,"bring back bunny");
+  var mochi=c.PetMenu(Pet.Mochi);mochi.Measure(new Size(800,600));
+  Draw(mochi,(int)Math.Ceiling(mochi.DesiredSize.Width),(int)Math.Ceiling(mochi.DesiredSize.Height),"mochi-menu");
   c.SetStar("fixture",true);
   Require(c.star.IsVisible&&Math.Abs(c.star.Left+26-c.friendWindow.Left-c.friendWindow.Width/2)<2,"star follows Pip");
-  c.friendWindow.Top=c.Bounds().Top;c.Drop(c.friendWindow,true);
+  c.friendWindow.Top=c.Bounds().Top;c.Drop(c.friendWindow,Pet.Pip);
   Require(Math.Abs(c.star.Top-c.Bounds().Top)<2,"star stays on screen");
   double centered=c.star.Left;
   c.ShowMeowMoon();
@@ -385,15 +481,35 @@ public partial class Cat {
   choose("Throw yarn");c.Advance();Require(c.toy.IsVisible,"show yarn");
   choose("Butterfly");c.Advance();
   Require(c.toy.IsVisible&&c.toyArt.Source!=c.yarn,"butterfly replaces yarn");
-  c.StopPlay();Require(c.star.IsVisible,"star survives play pause");
+  c.StopPlay();Require(c.star.IsVisible&&!c.bunnyWindow.IsVisible,"star survives play pause and bunny rests");
+  foreach(int size in new[]{3,0,1,2,1}){
+   c.a.size=size;c.ResizeCat();c.mini.UpdateLayout();c.CheckPlay();c.Advance();
+   Require(Math.Abs(c.mini.Width-76*PetScale(size))<=1&&Math.Abs(c.friendWindow.Width-c.mini.Width)<=1&&Math.Abs(c.bunnyWindow.Width-c.mini.Width)<=1,"all pets scale together at size "+size);
+   foreach(var pet in new[]{c.mini,c.friendWindow,c.bunnyWindow})
+    Require(pet.Left>=c.Bounds().Left-1&&pet.Top>=c.Bounds().Top-1&&pet.Left+pet.Width<=c.Bounds().Right+1&&pet.Top+pet.Height<=c.Bounds().Bottom+1,"pet window within desktop");
+   c.StopPlay();
+  }
   c.SetStar("fixture",false);c.star.Close();
   c.e.Begin("focus",25);
   long deadline=c.a.end;
   c.panel=Glass(432,708,true);c.panel.Opacity=0;c.panel.ShowActivated=false;c.panel.Show();c.page=2;
   c.CheckPlay();c.Advance();
   Require(c.playing&&c.friendWindow.IsVisible&&c.yard.game==Game.Stroll,"walk with Pip while My cat and timer are open");
-  c.a.buddy=false;c.CheckPlay();c.Advance();Require(!c.friendWindow.IsVisible,"send Pip home");
-  c.a.buddy=true;c.CheckPlay();c.Advance();
+  var page=(StackPanel)c.PetPage();
+  var settings=page.Children.OfType<StackPanel>().Single();
+  var toggles=settings.Children.OfType<CheckBox>().ToArray();
+  var pipToggle=toggles.Single(box=>((TextBlock)box.Content).Text.Contains("Pip"));
+  var bunnyToggle=toggles.Single(box=>((TextBlock)box.Content).Text.Contains("Mochi"));
+  page.Background=C(Paper);Draw(page,390,852,"pet-settings");
+  c.panel.Content=page;
+  c.panel.Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.Loaded,new Action(()=>{}));
+  choose("Hide Mochi");c.Advance();
+  Require(bunnyToggle.IsChecked==false&&pipToggle.IsChecked==true,"right-click syncs My cat");
+  bunnyToggle.IsChecked=true;bunnyToggle.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));c.Advance();
+  Require(c.bunnyWindow.IsVisible&&c.a.bunny,"bring back Mochi by checkbox");
+  pipToggle.IsChecked=false;pipToggle.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));c.Advance();
+  Require(!c.friendWindow.IsVisible&&c.bunnyWindow.IsVisible,"send only Pip home");
+  pipToggle.IsChecked=true;pipToggle.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));c.Advance();
   Require(c.friendWindow.IsVisible&&c.yard.game==Game.Meet,"spawn Pip on toggle");
   choose("Play fight");c.Advance();
   Require(!c.panel.IsVisible&&c.friendWindow.IsVisible&&c.yard.game==Game.Meet,"play fight during focus");
@@ -410,7 +526,7 @@ public partial class Cat {
   c.a.pausePlayOnFocus=false;Require(c.CanPlay(),"partner timer permits play by default");
   c.e.Reset();c.campPlace="phone";Require(!c.CanPlay(),"phone travel");
   c.campPlace="pc";c.a.roam=false;Require(!c.CanPlay(),"pinned");
-  c.friendWindow.Close();c.toy.Close();c.mini.Close();
+  c.bunnyWindow.Close();c.friendWindow.Close();c.toy.Close();c.mini.Close();
  }
  static async System.Threading.Tasks.Task CheckRoomRuntime(){
   var win=Glass(120,120,false);win.Opacity=0;win.Show();
@@ -441,7 +557,7 @@ public partial class Cat {
  }
  public static int Tests(){
    try{
-    CheckSignIn();CheckPlayground();CheckChatRecovery();CheckStar();TestRoomEngine();
+    CheckSignIn();CheckPlayground();CheckCoach();CheckChatRecovery();CheckStar();TestRoomEngine();
     var cat=new Cat(true);var a=cat.a;var e=cat.e;
     int n=0;
     Require(Engine.Days.Length==22&&Engine.All.Length==128&&Engine.All.Count(b=>b.optional)==15,"source calendar");
@@ -602,7 +718,7 @@ public partial class Cat {
     cat.mini.Content=null;
     for(int k=0;k<5;k++)for(int p=0;p<9;p++)for(int f=0;f<12;f++)Require(Frame(k,p,f).PixelWidth==76,"sprite");
     cat.mini.Close();
-    File.AppendAllText("qa/result.txt","\nRendered all six pages. Built native pet window, checked tray icon and 540 frames. Playground passed for two cats, gravity, taps, chase and sparring. Checked solo and duo timing, butterfly, catches, stride, turning, hover and edge spacing at 3 sizes and 4 frame rates.");
+    File.AppendAllText("qa/result.txt","\nFocus coach passed for 30-minute windows, study overrides, breaks, idle time, AI limits and goals. Rendered the coach and all six main pages. Built native pet window, checked tray icon and 540 frames. Playground passed for two cats, gravity, taps, chase and sparring. Checked solo and duo timing, butterfly, catches, stride, turning, hover and edge spacing at 4 sizes and 4 frame rates, bunny animation and triple-tap swipes.");
     return 0;
    }catch(Exception ex){File.WriteAllText("qa/result.txt","Failure: "+ex.ToString());return 1;}
  }

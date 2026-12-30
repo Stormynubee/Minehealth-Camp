@@ -35,9 +35,14 @@ public class State: Pocket {
  public int seed=0,growing=0,forestMinutes=90,grown=0;
  public string forestWatch="";
  public List<int> harvest=new List<int>();
- public bool roam=true,buddy=false,pausePlayOnFocus=false;
+ // Older versions wrote buddy=false even when the user never chose it.
+ // Start both friends enabled once, then persist each choice independently.
+ public bool roam=true,showPip=true,bunny=true,pausePlayOnFocus=false;
  public bool showTree=true,forestMotion=true,allBrowsers=false;
  public bool monitor=false,edge=true,discord=true,watchAuto=true,quiet=false,onTop=true,pep=false,casual=false;
+ public bool coaching=false,coachAI=false;
+ public int videoLimit=3,discordLimit=2,socialLimit=3,browserLimit=10,otherLimit=10;
+ public Dictionary<string,int> appLimits=new Dictionary<string,int>();
  public string extra="", context="",grant="",grantedScope="";
  public bool onboarded=false,useV4=false,sendPlan=false;
  public long snooze=0;
@@ -62,7 +67,10 @@ public static class Store{
  }
  public static State Load(){
   try{State a=Json().Deserialize<State>(File.ReadAllText(FileOf("settings.json")));if(a==null)throw new Exception();
-  a.coat=Bound(a.coat,0,4);a.size=Bound(a.size,0,2);a.tone=Bound(a.tone,0,2);a.work=Bound(a.work,1,180);a.rest=Bound(a.rest,1,90);
+  a.coat=Bound(a.coat,0,4);a.size=Bound(a.size,0,3);a.tone=Bound(a.tone,0,2);a.work=Bound(a.work,1,180);a.rest=Bound(a.rest,1,90);
+  if(a.appLimits==null)a.appLimits=new Dictionary<string,int>();
+  a.videoLimit=Bound(a.videoLimit,1,30);a.discordLimit=Bound(a.discordLimit,1,30);a.socialLimit=Bound(a.socialLimit,1,30);
+  a.browserLimit=Bound(a.browserLimit,1,30);a.otherLimit=Bound(a.otherLimit,1,30);
   if(a.done==null)a.done=new List<string>();
   if(a.harvest==null)a.harvest=new List<int>();
   a.harvest=a.harvest.Where(x=>x>=0&&x<4).Take(12).ToList();

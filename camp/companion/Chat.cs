@@ -493,7 +493,7 @@ public partial class Cat {
   shortcutSheet=ShortcutPanel();body.Children.Add(shortcutSheet);
   var composer=new StackPanel{Margin=new Thickness(16,6,16,16)};
 #if CAMP_UPDATES
-  chatUpdate=Btn("Update ready",delegate{ApplyPetUpdate(true);},ChatMine,ChatInk,30,12);
+  chatUpdate=Btn("Update ready",ReviewPetUpdate,ChatMine,ChatInk,30,12);
   chatUpdate.Visibility=Visibility.Collapsed;
   chatUpdate.Margin=new Thickness(0,0,0,6);
   composer.Children.Add(chatUpdate);

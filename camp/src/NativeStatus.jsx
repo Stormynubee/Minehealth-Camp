@@ -1,11 +1,8 @@
 import React,{useEffect,useState} from 'react'
 import {phone,win,send,onNative} from './bridge'
+import {reviewUpdate,version} from './autoUpdate'
 
 const apk='https://github.com/Stormynubee/Minehealth-Camp/releases/latest/download/Minehealth-Boss-Trail.apk'
-
-function version(build){
- return phone && build>=30700 && build<30800 ? '3.7.'+(build-30700) : 'build '+build
-}
 
 export default function NativeStatus(){
  const [info,set]=useState(null)
@@ -56,10 +53,11 @@ export default function NativeStatus(){
    {checked>0&&<small>Last checked {new Date(checked).toLocaleString()}</small>}
    {phone&&typeof allowed==='boolean'&&<p>Install permission · {allowed?'Allowed':'Not granted'}</p>}
   </>:<p>{info?'This version of Camp cannot report native updates yet. Fully exit and reopen after the native update downloads.':'Reading device status…'}</p>}
+  {win&&auto&&canInstall&&<button type="button" onClick={reviewUpdate}>Update and restart</button>}
   {win&&manual&&<button type="button" disabled={busy} onClick={()=>send('native-check')}>Check for Windows updates</button>}
   {phone&&<div className="stack">
    {manual&&<button type="button" className="primary" disabled={busy}
-    onClick={()=>send(canInstall?'native-install':'native-check')}>
+    onClick={canInstall?reviewUpdate:()=>send('native-check')}>
     {canInstall?'Install Android update':'Check for Android updates'}
    </button>}
    <button type="button" onClick={()=>send('link',{url:apk})}>Download APK from GitHub</button>

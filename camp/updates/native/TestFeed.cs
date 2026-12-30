@@ -12,13 +12,13 @@ class TestFeed {
         throw new Exception("Unverified package accepted");
     }
     static void Main(string[] args) {
-        if (TimeSpan.FromMilliseconds(NativeUpdate.CheckIntervalMs) != TimeSpan.FromMinutes(5))
-            throw new Exception("Expected a 5-minute update interval");
+        if (TimeSpan.FromMilliseconds(NativeUpdate.CheckIntervalMs) != TimeSpan.FromMinutes(1))
+            throw new Exception("Expected a 1-minute update interval");
         string prefix="feed/native-"+args[0];
         var fields=File.ReadAllLines(prefix+".txt");
         byte[] data=File.ReadAllBytes(prefix+".bin");
         if (!File.ReadAllBytes(args[1]).SequenceEqual((byte[])Call("Decode",fields,data))) throw new Exception("Mismatch");
-        if(args.Length==3 && !File.ReadAllBytes(prefix+".txt").SequenceEqual((byte[])Call("Fetch",".txt",2048)))
+        if(args.Length==3 && !File.ReadAllBytes(prefix+".txt").SequenceEqual((byte[])Call("Fetch",".txt?check="+DateTime.UtcNow.Ticks,2048)))
             throw new Exception("Manifest differs");
         data[0]^=1;
         Reject(fields,data);

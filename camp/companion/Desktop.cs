@@ -46,16 +46,23 @@ public partial class Cat {
  }
  void ResizeCat(){
   if(mini==null)return;
-  double unit=new double[]{1.3,2,2.8}[a.size];mini.Width=76*unit;mini.Height=60*unit+26;
+  double unit=PetScale(a.size);mini.Width=76*unit;mini.Height=60*unit+26;
   if(badge!=null)badge.Width=badge.Height=unit*22;
   var b=Bounds();Place(mini,a.left<0?b.Right-mini.Width-24:a.left,a.top<0?b.Bottom-mini.Height-15:a.top);
   Animate();
  }
  Border misoUpdate,pipUpdate;
- static Border UpdateMark(){
+ Border UpdateMark(){
   var arrow=new System.Windows.Shapes.Path{Data=Geometry.Parse("M8,1 H12 V4 H15 V7 H18 V10 H12 V15 H8 V10 H2 V7 H5 V4 H8 Z M2,17 H18 V19 H2 Z"),Fill=C(Ink),Width=20,Height=20};
-  var mark=Box(arrow,"#82F5D1",3,7,Ink);
-  mark.BorderThickness=new Thickness(2);mark.ToolTip="Miso update available · applies when idle";
+  var button=Btn(arrow,delegate{
+#if CAMP_UPDATES
+    ReviewPetUpdate();
+#endif
+  },"#82F5D1",Ink,26);
+  button.Padding=new Thickness(3);
+  System.Windows.Automation.AutomationProperties.SetName(button,"Review Miso update");
+  var mark=Box(button,"#82F5D1",0,8,Ink);
+  mark.BorderThickness=new Thickness(2);mark.ToolTip="Review Miso update";
   mark.HorizontalAlignment=HorizontalAlignment.Right;mark.VerticalAlignment=VerticalAlignment.Top;
   mark.Margin=new Thickness(0,5,5,0);mark.Visibility=Visibility.Collapsed;
   System.Windows.Automation.AutomationProperties.SetName(mark,"Miso update available");
@@ -65,19 +72,22 @@ public partial class Cat {
   var state=available?Visibility.Visible:Visibility.Collapsed;
   if(misoUpdate!=null)misoUpdate.Visibility=state;
   if(pipUpdate!=null)pipUpdate.Visibility=state;
+  if(bunnyUpdate!=null)bunnyUpdate.Visibility=state;
  }
  void MakeMini(bool test=false){
   mini=Glass(150,144,a.onTop);mini.ShowActivated=false;mini.Cursor=Cursors.Hand;
   miniPet=Pic(Frame(a.coat,0,0));var d=new DockPanel();
-  miniLabel=T(a.name,13,White,true,true);var pill=Box(miniLabel,Ink,0,11,Ink);pill.Padding=new Thickness(10,3,10,4);pill.HorizontalAlignment=HorizontalAlignment.Center;
+  miniLabel=T(a.name,13,White,true,true);miniLabel.TextWrapping=TextWrapping.NoWrap;
+  var pill=Box(new Viewbox{Child=miniLabel,StretchDirection=StretchDirection.DownOnly},Ink,0,11,Ink);
+  pill.Height=26;pill.Padding=new Thickness(7,3,7,4);pill.HorizontalAlignment=HorizontalAlignment.Center;
   DockPanel.SetDock(pill,Dock.Bottom);d.Children.Add(pill);var space=new Grid();space.Children.Add(miniPet);
   lead=new Player{Visibility=Visibility.Collapsed};space.Children.Add(lead);d.Children.Add(space);
   var scenery=new Grid();scenery.Children.Add(d);
   badge=new Garden(true){Width=47,Height=47,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,Cursor=Cursors.Hand,Visibility=Visibility.Collapsed};
   badge.MouseLeftButtonDown+=delegate(object o,MouseButtonEventArgs ev){ev.Handled=true;Open(5);};
   scenery.Children.Add(badge);scenery.Children.Add(misoUpdate=UpdateMark());mini.Content=scenery;ResizeCat();
-  mini.ToolTip="Click the name for your room • pat or double-tap the cat • drag to drop • right-click to play";
-  BindDrag(mini,false,pill);
+  mini.ToolTip="Click the name for your room • pat, double-tap for a huff or triple-tap for a paw swipe • drag to drop • right-click to play";
+  BindDrag(mini,Pet.Miso,pill);
   mini.MouseRightButtonUp+=delegate{Menu();};
   mini.MouseEnter+=delegate{if(actionTo<e.time&&Pose()==1){action=7;actionTo=Engine.Now()+1200;}};
   TrackStar(mini);
@@ -163,29 +173,76 @@ public partial class Cat {
    }catch(IOException){}catch(UnauthorizedAccessException){}
  }
 #if CAMP_UPDATES
- int idleBeats;
- Button chatUpdate;
+ int idleBeats,reviewVersion,deferredVersion;
+ long laterUntil;
+ Button chatUpdate,restartMiso;
+ Window updateWindow;
+ TextBlock updateDetail,updateLatest;
+ static string PetVersion(int version){
+   return version>=30700&&version<30800?"3.7."+(version-30700):"Build "+version;
+ }
+ void ReviewPetUpdate(){
+   if(exiting||NativeUpdate.Available==0)return;
+   if(updateWindow!=null){updateWindow.Activate();return;}
+   idleBeats=0;
+   var area=Bounds();
+   var w=Glass(Math.Min(area.Width,390),Math.Min(area.Height,320),true);
+   updateWindow=w;
+   w.Title="Miso • Update";
+   if(forestTest)w.Opacity=0;
+   var heading=Pair(Stack(T("MISO   /   DESKTOP",12,Teal,true),T("Update available",23,Ink,true)),Pic(Frame(a.coat,0,0),76,60));
+   updateLatest=T("",19,Teal,true,true);
+   var versions=Row(Box(Stack(T("Current",13,Muted,true,true),T(PetVersion(NativeUpdate.Current),19,Ink,true,true)),White,8),
+     Box(Stack(T("Latest",13,Teal,true,true),updateLatest),"#BDFAE0",8,14,Mint));
+   updateDetail=T("",14,Ink);updateDetail.MinHeight=46;
+   restartMiso=Btn("OK, update",delegate{ApplyPetUpdate(true);},Teal,White,42);
+   var later=Btn("Later",w.Close,Light,Ink,42);
+   var actions=Row(later,restartMiso);
+   var card=Box(Stack(heading,Gap(9),versions,Gap(6),updateDetail,Gap(7),actions,
+    Gap(8),T("Later pauses automatic updates for 10 minutes.",12,Muted,false,true)),Paper,18,20,Ink);
+   card.Margin=new Thickness(10);card.BorderThickness=new Thickness(2);Shadow(card);
+   w.Content=Scroll(card);
+   w.KeyDown+=delegate(object sender,KeyEventArgs ev){if(ev.Key==Key.Escape)w.Close();};
+   w.Closed+=delegate{
+     deferredVersion=reviewVersion;laterUntil=Engine.Now()+600000;idleBeats=0;
+     updateWindow=null;
+   };
+   Place(w,area.Left+(area.Width-w.Width)/2,area.Top+(area.Height-w.Height)/2);
+   ApplyPetUpdate(false);
+   w.Show();w.Activate();later.Focus();
+ }
  void ApplyPetUpdate(bool manual){
-   bool visible=panel!=null&&panel.IsVisible;
-   int version=NativeUpdate.Pending;
+   int version=NativeUpdate.Pending,available=NativeUpdate.Available;
    bool blocked=UpdateBlocked();
    if(chatUpdate!=null){
-    chatUpdate.Visibility=version>0?Visibility.Visible:Visibility.Collapsed;
-    chatUpdate.IsEnabled=!blocked;
-    chatUpdate.Content=blocked?"Update ready · waiting for a safe pause":"↑   Update ready · restart Miso now";
-    chatUpdate.ToolTip="The chat will close. Use your shortcut to open it again.";
+    chatUpdate.Visibility=available>0?Visibility.Visible:Visibility.Collapsed;
+    chatUpdate.Content=version==0?"↑   Downloading Miso update…":"↑   Review Miso update";
+    chatUpdate.ToolTip="Check versions and choose when to restart.";
    }
-   // Autonomous motion and resting the cursor on a pet are not user input.
-   // Allow an empty background chat to retire without reopening it on screen.
-   if(forestTest||version==0||blocked||(!manual&&ChatVisible&&chat.IsActive&&!reconnecting)){
-    idleBeats=0;return;
+   if(updateWindow!=null){
+    idleBeats=0;
+    bool confirmed=manual&&reviewVersion==version;
+    if(available>0)reviewVersion=available;
+    updateLatest.Text=PetVersion(reviewVersion);
+    restartMiso.IsEnabled=version>0&&version==reviewVersion&&!blocked;
+    updateDetail.Text=available==0?"Update unavailable. Miso will check again shortly.":
+     version==0?"Downloading and verifying the update…":
+     blocked?"Finish your session or draft and return to Focus before updating.":
+     "Ready to restart Miso. Your settings will be saved and any open chat will close.";
+    if(!confirmed||!restartMiso.IsEnabled)return;
+   }else{
+    // Autonomous motion and resting the cursor on a pet are not user input.
+    if(manual||version==0||blocked||(version==deferredVersion&&Engine.Now()<laterUntil)||
+       (ChatVisible&&chat.IsActive&&!reconnecting)){idleBeats=0;return;}
+    if(++idleBeats<15)return;
    }
-   if(!manual&&++idleBeats<15)return;
-   if(Store.Save(a)&&NativeUpdate.Apply(version,!visible))Quit();
+   if(forestTest)return;
+   if(Store.Save(a)&&NativeUpdate.Apply(version,panel==null||!panel.IsVisible))Quit();
+   else if(manual)updateDetail.Text="Miso couldn’t restart yet. Please try again.";
  }
 #endif
  bool UpdateBlocked(){
-   return exiting||aiBusy||posting||chatSending||menuOpen||clicked||pickingImage||
+   return exiting||aiBusy||CoachBusy||posting||chatSending||menuOpen||clicked||pickingImage||
      aiDraft!=""||partnerDraft!=""||pendingImage!=""||replyId!=""||
      (shortcutSheet!=null&&shortcutSheet.IsVisible)||
      (panel!=null&&panel.IsVisible&&(page!=0||!panel.IsEnabled||Keyboard.FocusedElement is TextBox))||
@@ -212,7 +269,7 @@ public partial class Cat {
   ForestBeat();
   Refresh();CheckPlay();counts++;
 #if CAMP_UPDATES
-   MarkUpdate(NativeUpdate.Available);ApplyPetUpdate(false);
+   MarkUpdate(NativeUpdate.Available>0);ApplyPetUpdate(false);
 #endif
  }
  public void Start(bool signin){

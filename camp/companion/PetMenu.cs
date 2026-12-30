@@ -46,14 +46,16 @@ public partial class Cat {
   return text;
  }
  static ImageSource sky;
- Border PetScene(bool pip){
+ Border PetScene(Pet who){
   var session=Current();
   string state=session.phase!="idle"?
    (session.end==0?"Paused":session.phase=="rest"?"Rest":"Focus")+"  "+Engine.Stamp(TimeLeft(session,e.time)):
-   campPlace!="pc"?"On your phone":!a.roam?"Staying here":a.buddy?"Roaming together":"Roaming";
-  var title=Stack(MenuLabel(pip?"Pip":a.name,20,Paper,true),MenuLabel(state,12,"#FFEABF"));
+   campPlace!="pc"?"On your phone":!a.roam?"Staying here":(a.showPip||a.bunny)?"Roaming together":"Roaming";
+  var title=Stack(MenuLabel(who==Pet.Miso?a.name:who.ToString(),20,Paper,true),MenuLabel(state,12,"#FFEABF"));
   title.VerticalAlignment=VerticalAlignment.Center;title.Margin=new Thickness(14,0,0,2);
-  var cat=Pic(Frame(pip?(a.coat+2)%5:a.coat,4,0),76,60);cat.Margin=new Thickness(0,0,8,0);
+  FrameworkElement cat=who==Pet.Mochi?(FrameworkElement)new Player{rabbit=true,pet=new Kitten{age=.8},Width=76,Height=60}:
+    Pic(Frame(who==Pet.Pip?(a.coat+2)%5:a.coat,4,0),76,60);
+  cat.Margin=new Thickness(0,0,8,0);
   var shade=Box(Pair(title,cat),Ink,0,8,Ink);
   shade.Background=new LinearGradientBrush(C("#FA39253C").Color,C("#1539253C").Color,0);
   var scene=Box(shade,Ink,0,8,Ink);
@@ -80,23 +82,23 @@ public partial class Cat {
   Command(menu,label,row,wide?1:2,33,run);
  }
  static void Divide(ContextMenu menu){menu.Items.Add(new Separator{Template=Rule,Width=MenuWidth});}
- ContextMenu PetMenu(bool pip){
+ ContextMenu PetMenu(Pet who){
   var wrap=new FrameworkElementFactory(typeof(WrapPanel));
   wrap.SetValue(FrameworkElement.WidthProperty,(double)MenuWidth);
-  var menu=new ContextMenu{Template=PetSheet,Tag=PetScene(pip),Placement=PlacementMode.MousePoint,
+  var menu=new ContextMenu{Template=PetSheet,Tag=PetScene(who),Placement=PlacementMode.MousePoint,
    ItemsPanel=new ItemsPanelTemplate(wrap),MaxHeight=SystemParameters.WorkArea.Height-12,
    HasDropShadow=false,SnapsToDevicePixels=true};
-  ToyCommand(menu,"Butterfly",Player.Wings()[3],()=>StartGame(Game.Stalk,a.buddy));
-  ToyCommand(menu,"Throw yarn",Player.Yarn(),()=>StartGame(Game.Chase,a.buddy));
+  ToyCommand(menu,"Butterfly",Player.Wings()[3],()=>StartGame(Game.Stalk,a.showPip));
+  ToyCommand(menu,"Throw yarn",Player.Yarn(),()=>StartGame(Game.Chase,a.showPip));
   ToyCommand(menu,"Play fight",Player.Paw(),()=>StartGame(Game.Meet,true));
-  Shortcut(menu,a.buddy?"Send Pip home":"Invite Pip","M2,14 L2,4 6,7 Q9,6 12,7 L16,4 16,14 Q9,18 2,14 Z M6,11 v1 M12,11 v1",()=>{
-   if(a.buddy){a.buddy=false;Save();if(playing)BeginPlay(Game.Stroll);}
-   else StartGame(Game.Meet,true);
-  });
+  Shortcut(menu,a.showPip?"Send Pip home":"Invite Pip","M2,14 L2,4 6,7 Q9,6 12,7 L16,4 16,14 Q9,18 2,14 Z M6,11 v1 M12,11 v1",
+    ()=>SetCompanion(Pet.Pip,!a.showPip,true));
+  Shortcut(menu,a.bunny?"Hide Mochi":"Invite Mochi","M5,8 C-1,-1 6,-2 8,7 L10,7 C12,-2 19,-1 13,8 C21,18 -3,18 5,8 Z M7,11 v1 M11,11 v1",
+    ()=>SetCompanion(Pet.Mochi,!a.bunny,true));
   Shortcut(menu,a.roam?"Stay here":"Start roaming","M9,16 Q-2,3 9,2 Q20,3 9,16 Z M7,7 A2,2 0 1 1 11,7 A2,2 0 1 1 7,7",()=>{
-   if(!a.roam){StartGame(Game.Stroll,a.buddy);return;}
-   a.roam=false;a.left=mini.Left;a.top=mini.Top;StopPlay();Save();
-  });
+   if(!a.roam){StartGame(Game.Stroll,a.showPip);return;}
+   a.roam=false;a.left=mini.Left;a.top=mini.Top;StopPlay();SavePetChoices();
+  },true);
   Divide(menu);
   Shortcut(menu,"AI study chat","M2,3 H16 V13 H8 L4,16 V13 H2 Z M6,8 h.2 M9,8 h.2 M12,8 h.2",()=>Open(1),true);
   Shortcut(menu,"Study room","M2,3 Q6,2 9,5 Q12,2 16,3 V14 Q12,13 9,16 Q6,13 2,14 Z M9,5 V15",()=>Open(0));
@@ -116,10 +118,10 @@ public partial class Cat {
   Shortcut(menu,"Quit Miso","M9,2 V9 M5,4 A6.5,6.5 0 1 0 13,4",Quit);
   return menu;
  }
- void Menu(){Menu(false);}
- void Menu(bool pip){
+ void Menu(){Menu(Pet.Miso);}
+ void Menu(Pet who){
   if(menuOpen)return;
-  var menu=PetMenu(pip);
+  var menu=PetMenu(who);
   menu.Closed+=delegate{menuOpen=false;};
   menuOpen=true;menu.IsOpen=true;
  }

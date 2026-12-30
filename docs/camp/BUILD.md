@@ -69,7 +69,7 @@ The companion requires Windows x64, WPF, the .NET Framework and the same WebView
 pwsh -NoProfile -File ./companion/build.ps1 -Sdk $managed -Loader $loader
 ```
 
-Open `artifacts/Miso-3.7.0.exe` alongside Camp. Quit older Miso processes first. The tray icon keeps study tools available while the cat visits Android. The companion can run its own timer or follow a Minehealth or Together round. Its optional coach is configured separately.
+Open `artifacts/Miso-3.7.0.exe` alongside Camp. Quit older Miso processes first. The tray icon keeps study tools available while the cat visits Android. The companion can run its own timer or follow a Minehealth or Together round. Its optional coach is configured separately. In the companion self-test, CoachTests.cs advances a synthetic clock through 30-minute windows, app changes, idle periods, study corrections and goal timing. The coach, question, reasons and goal images in qa use local fixtures. The tests make no model requests. To verify a live connection, use the test button in Settings with a configured account. A live test may use credits.
 
 ## Command Code
 
