@@ -132,6 +132,9 @@ function tick(){
  set('begin','Focus '+a.work+'m');set('rest','Rest '+a.rest+'m');let n=day?.entries.find(x=>x.start>mins);set('next',n?'Next · '+fmt(n.start)+'  '+n.shortName:a.rounds+' completed personal rounds');
 }
 function toggle(){if(a.mode==='plan'){if(slot?.kind==='study')done(slot.id);else go('plan')}else{if(a.paused){a.end=Date.now()+a.paused;a.paused=0}else a.paused=Math.max(1,a.end-Date.now());write();tick()}}
+__READER__
+const tools=portablePcm(days[0].pcm,$('rows'),fmt,__LOCAL__)
+if(days[0].pcm)$('rows').nextElementSibling.textContent='Optional items replace repetition. Protect breaks and sleep.'
 function rows(){
  const d=days[idx];set('day',d.date);set('note',d.note);$('rows').replaceChildren();
  for(const b of d.entries){
@@ -142,6 +145,7 @@ function rows(){
     sub.textContent=l+' · '+b.subject+(b.keep?' · KEEP':b.optional?' · +':'');text.append(sub,b.name);icon.textContent=checked?'✓':'○';el.append(text,icon);el.onclick=()=>done(b.id)}
    else el.textContent=l+'  '+b.name;
    $('rows').append(el)
+   tools($('rows'),b)
  }
 }
 function pet(){

@@ -5,6 +5,7 @@ import {uid,day,put,get,batch} from './store'
 import {win,onNative,phone,send,status,sync,watchSync} from './bridge'
 import {configureBoard,guard,base,devices} from './boardState'
 import {subjects} from './boardEngine'
+import {PackLink} from './Pcm'
 import {Guides,AudioShelf} from './Sound'
 export function GuardPanel(){
  const g=guard(),[info,change]=useState(status)
@@ -103,7 +104,7 @@ export function Editor({card,onDone}){
 export function LibraryPanel({m,select,edit}){
  const [search,find]=useState(''),[cat,set]=useState('All')
  const list=m.deck.filter(q=>(cat==='All'||(cat==='Mine'?q.custom:cat==='Hidden'?q.hidden:q.subject===cat))&&[q.id,q.chapter,q.prompt].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
- return <div className="bTools"><div className="bRow"><h3>Question bank</h3><button className="bAction" onClick={()=>edit(null)}><Plus size={17}/> New</button></div>
+ return <div className="bTools"><div className="bRow"><h3>Question bank</h3><PackLink/><button className="bAction" onClick={()=>edit(null)}><Plus size={17}/> New</button></div>
  <div className="bCols"><input aria-label="Find a question" type="search" value={search} onChange={e=>find(e.target.value)} placeholder="ID, topic or question"/>
  <select aria-label="Bank subject" value={cat} onChange={e=>set(e.target.value)}>{['All',...subjects,'Mine','Hidden'].map(s=><option key={s}>{s}</option>)}</select></div>
  <p>{list.length} results · W, M and H match Question Bank 01. Hidden items can be restored here.</p>
@@ -112,7 +113,7 @@ export function LibraryPanel({m,select,edit}){
 }
 export function Reviews({m,select}){
  const rows=m.deck.filter(q=>!q.hidden&&m.seen.get(q.id)?.review).map(q=>[q,m.seen.get(q.id).review]).sort((a,b)=>a[1].due.localeCompare(b[1].due))
- return <div className="bTools"><h3>Review notebook</h3>
+ return <div className="bTools"><h3>Review notebook</h3><PackLink/>
  <p>Missed, guided, guessed and slow answers return after two other questions or on another day. One question also schedules independent successes. Reviews spread out as you recall them. A fresh miss starts a new cycle. Your clue stays hidden until you try.</p>
  {!rows.length&&<div className="bInfo">No reviews waiting. Try a question to start practising.</div>}
  {rows.map(([q,r])=><div className="bList" key={q.id}><button onClick={()=>select(q)}><small>{r.due<=day()?'Due now':r.due} · {r.tag||r.reason} · {r.secs}s</small><span>{q.subject} · {q.chapter}</span></button><button aria-label={'Retry '+q.id} onClick={()=>select(q)}><RotateCcw size={16}/></button></div>)}

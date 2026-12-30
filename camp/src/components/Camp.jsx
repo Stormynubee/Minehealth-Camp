@@ -1,6 +1,6 @@
 import React,{useState,useEffect} from 'react'
 import {Plus,Trash2,Check,Star,Droplets,ChevronRight,AlarmClock,HeartPulse,Timer,BookOpen,Flame,Leaf} from 'lucide-react'
-import {useData,day,time,get,put,add,uid,all,waterTimes,checked,tick,habits,alarms,profile,minToday,days,checks,sum} from '../store'
+import {useData,batch,day,time,get,put,add,uid,all,waterTimes,checked,tick,habits,alarms,profile,minToday,days,checks,sum} from '../store'
 import {Shortcuts} from '../Daybook'
 import {celebrate,targets} from '../daily'
 import {TravelKit,QuestStart} from '../Expedition'
@@ -11,7 +11,8 @@ import {stamp,remaining} from './Pomodoro'
 import {toast} from 'sonner'
 import Pomodoro,{useTick} from './Pomodoro'
 import {api} from '../lib/api'
-import {studyPlan,validPlan,planKey} from '../studyPlan'
+import {PackLink,BlockTools} from '../Pcm'
+import {studyPlan,validPlan,planKey,planChanges} from '../studyPlan'
 import {send,phone,onNative,watchSync,status} from '../bridge'
 export function Card({name,action,children,icon:Icon=Leaf}){return <section className="panel"><header><Item name={({Quests:'quest','Daily habits':'sprout','Focus timer':'focus','Pre-Board 2':'book','Daily alarms':'clock','Medication reminders':'heart','Water breaks':'water','Quiet time':'moon','Skin log':'lotus','Morning goals':'sun','On this device':'gem','Check-ins this week':'star','Private journal':'book',"Miso's den":'heart'})[name]||'chest'} size={30}/><h2>{name}</h2>{action}</header>{children}</section>}
 export function Empty({children}){return <p className="empty">{children}</p>}
@@ -76,7 +77,7 @@ export function Home(){
  let a=alarms(),next=a.find(x=>x.time>time())||a[0],p=profile()
  let part=n<360?'night':n<720?'morning':n<1020?'afternoon':n<1320?'evening':'night',t=get('clock/current')
  const greeting='Good '+part+(p.name?', '+p.name:'')+'!'
- return <>{lectureNow()?<Lecture/>:<PracticeStart/>}<Scene><small><Item name={part==='night'?'moon':'sun'} size={22}/>{now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short',timeZone:'UTC'})} <span>·</span> {time()} IST</small>
+ return <>{lectureNow()?<Lecture/>:studyPlan()[0].pcm?<PackLink/>:<PracticeStart/>}<Scene><small><Item name={part==='night'?'moon':'sun'} size={22}/>{now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short',timeZone:'UTC'})} <span>·</span> {time()} IST</small>
  <h1 className={greeting.length>22?'long':''}>{greeting}</h1>
  <p>{t?.id?(t.phase==='rest'?'Break':t.subject||'Focus')+' · '+stamp(remaining(t))+(t.end?' left':' paused'):slot?.id.startsWith('example-')?'Example schedule · Use your own study plan':slot?<><b>{slot.shortName}</b> <span>·</span> {slot.end-n} min left{slot.keep?' · KEEP':slot.optional?' · Optional +':''}</>:'Ready for your next quest?'}</p>
  {!t?.id&&slot?.ref&&!slot.id.startsWith('example-')&&<div className="reference">{slot.ref}</div>}
@@ -91,11 +92,11 @@ export function Schedule(){
  async function loadPlan(file){
   if(!file)return
   try{
-   if(file.size>512000)throw Error()
+   if(file.size>1048576)throw Error()
    const days=JSON.parse(await file.text())
    if(!validPlan(days))throw Error()
    if(!confirm('Use this schedule from '+days[0].date+' to '+days[days.length-1].date+'? It replaces your current timetable and syncs to paired devices. Past ticks stay saved.'))return
-   await put(planKey,days)
+   await batch(planChanges(days))
    select(null)
    toast.success('Study plan loaded')
   }catch{toast.error('Could not load this Camp schedule. Check the JSON file and available storage.')}
@@ -116,10 +117,10 @@ export function Schedule(){
  <label>Import schedule (.json)<input type="file" style={{maxWidth:'100%'}} aria-label="Import schedule" accept=".json,application/json" onChange={e=>{loadPlan(e.target.files[0]);e.target.value=''}}/></label>
  {validPlan(get('local/previousPlan'))&&<button onClick={async()=>{if(confirm('Restore the plan saved before the lecture schedule?')){await put(planKey,get('local/previousPlan'));select(null)}}}>Restore previous plan</button>}
  {get(planKey)&&<button onClick={async()=>{if(confirm('Restore the bundled schedule on paired devices? Previous ticks stay saved.')){await put(planKey,null);select(null)}}}>Restore bundled schedule</button>}</details>
- <p><strong>{d.brief}</strong></p><p>{d.note}</p>
+ <PackLink/><p><strong>{d.brief}</strong></p><p>{d.note}</p>
  {active&&<button className="jumpTo" onClick={()=>{let row=document.querySelector('.activeSlot');if(row){row.open=true;row.scrollIntoView({block:'center'})}}}>Now · {active.shortName} ↓</button>}
- {d.entries.map(b=><details key={b.id} className={b===active?'activeSlot':''}><summary><small>{fmt(b.start)}–{fmt(b.end)} IST</small><span className={'kind '+(b.keep?'keep':b.kind)}>{b.keep?'KEEP':b.optional?'+':b.kind}</span><span>{b.name}{get('plan/'+b.id)?' ✓':''}</span></summary><p>{b.task} {b.ref}</p>{b.kind==='break'&&<a href="#Rest">Open quiet time →</a>}{b.kind==='study'&&<button onClick={()=>put('plan/'+b.id,!get('plan/'+b.id))}>{get('plan/'+b.id)?'Reopen':'Mark done'}</button>}</details>)}
- <p>On short days, do KEEP first. Use + for one missed task. Focusdesk has separate ticks.</p>
+ {d.entries.map(b=><details key={b.id} className={b===active?'activeSlot':''}><summary><small>{fmt(b.start)}–{fmt(b.end)} IST</small><span className={'kind '+(b.keep?'keep':b.kind)}>{b.keep?'KEEP':b.optional?'+':b.kind}</span><span>{b.name}{get('plan/'+b.id)?' ✓':''}</span></summary><p>{b.task} {b.ref}</p><BlockTools slot={b} day={d}/>{b.kind==='break'&&(!plan[0].pcm||['Break','Lunch','Recovery'].includes(b.phase))&&<a href="#Rest">Open quiet time →</a>}{b.kind==='study'&&<button onClick={()=>put('plan/'+b.id,!get('plan/'+b.id))}>{get('plan/'+b.id)?'Reopen':'Mark done'}</button>}</details>)}
+ {plan[0].pcm?<p>Drop optional work first. Protect meals, breaks and sleep. School notices override provisional times.</p>:<p>On short days, do KEEP first. Use + for one missed task. Focusdesk has separate ticks.</p>}
  {d.check?.length===2&&<div className="quiz" key={date}><small>Quick check</small><p>{d.check[0]}</p><details><summary>Reveal answer</summary><p>{d.check[1]}</p></details></div>}</Card>
  <div className="stack"><Card name="Focus timer" icon={Timer}><Pomodoro/></Card><a className="tile respite" href="#Rest"><Item name="moon"/>Quiet time · NSDR, yoga nidra or meditation →</a><Woodland/><a className="tile" href="#Study"><Item name="book"/>Class XII chapter tracker →</a><a className="tile" href="#Distractions"><Item name="moon"/>Distraction log →</a></div></div></>}
 export function AlarmList({med=false}){

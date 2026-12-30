@@ -35,7 +35,7 @@ public partial class Cat {
  public Cat(bool qa){
    forestTest=qa;
    a=qa?new State():Store.Load();e=new Engine(a);
-   if(!qa&&Engine.PrivatePlan&&a.lectureVersion!=Engine.Days[0].entries[0].id){
+   if(!qa&&Engine.PrivatePlan&&Pack==null&&a.lectureVersion!=Engine.Days[0].entries[0].id){
     a.lectureVersion=Engine.Days[0].entries[0].id;
     a.work=a.forestMinutes=120;a.rest=20;
     // A paused round from an earlier day must not hide the new calendar.
@@ -270,7 +270,7 @@ public partial class Cat {
    if(bubble!=null)bubble.Hide();
    if(end)Save();
    if(panel!=null&&panel.IsVisible&&page==0)Open(0);
-   if(end||a.mode=="plan"&&changed&&prev!=null&&(prev.kind=="study"||prev.kind=="break")&&e.slot!=null&&e.slot.kind!="exam"&&e.slot.kind!="away"){
+   if(end||a.mode=="plan"&&changed&&!(e.ProtectedTime&&e.slot.phase!="Break"&&e.slot.phase!="Lunch")&&prev!=null&&(prev.kind=="study"||prev.kind=="break")&&e.slot!=null&&e.slot.kind!="exam"&&e.slot.kind!="away"){
     if(!a.quiet)System.Media.SystemSounds.Asterisk.Play();
     Say(end?e.note:e.Kind=="study"?"Next up · "+e.Headline:"Take a breather · "+e.Headline);
    }

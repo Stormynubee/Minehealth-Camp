@@ -4,6 +4,7 @@ import {lectureNow,clockText} from './lectures'
 import {stamp,useTick} from './components/Pomodoro'
 import {studyPlan} from './studyPlan'
 import {startLessonQuestion} from './Practice'
+import {BlockTools,PackLink} from './Pcm'
 import paper from './pcmPaper.json'
 import Item from './Items'
 import './lecture.css'
@@ -46,9 +47,10 @@ export default function Lecture(){
   <div className="lessonTop"><Item name={study?'book':'moon'} size={28}/><strong>{slot?.subject||'Study plan'} · {slot?clockText(slot.start)+'–'+clockText(slot.end):date} IST</strong>{slot&&<b>{stamp(left)}</b>}</div>
   <h2>{slot?.name||(!next?'Finished for today':'Before your first block')}</h2>
   <p>{slot?.task||day.note}</p>
+  {slot&&<BlockTools key={slot.id} slot={slot} day={day} minute={view.minute}/>}
   {study&&slot.phase==='learn'&&<Guided key={slot.id} slot={slot} left={left}/>}
   {study&&<div className="row"><button onClick={()=>put('plan/'+slot.id,!get('plan/'+slot.id))}>{get('plan/'+slot.id)?'★ Done · undo':'☆ Mark block done'}</button><small>{done} of {day.entries.filter(b=>b.kind==='study').length} blocks done</small></div>}
-  {slot?.kind==='break'&&<Rest slot={slot} left={left}/>}
-  <div className="lessonFoot"><a href="#Focus/schedule">{later?'Next · '+clockText(later.start)+' '+later.shortName:'View schedule'} →</a></div>
+  {slot?.kind==='break'&&(!studyPlan()[0].pcm||['Lunch','Recovery','Break'].includes(slot.phase))&&<Rest slot={slot} left={left}/>}
+  <div className="lessonFoot"><PackLink/><a href="#Focus/schedule">{later?'Next · '+clockText(later.start)+' '+later.shortName:'View schedule'} →</a></div>
  </section>
 }

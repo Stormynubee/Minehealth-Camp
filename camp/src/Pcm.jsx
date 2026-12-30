@@ -1,0 +1,176 @@
+import React,{useEffect,useState} from 'react'
+import {toast} from 'sonner'
+import {all,batch,day as today,get,put,uid} from './store'
+import {progress} from './boardEngine'
+import {studyPlan} from './studyPlan'
+import {isPreboard,pcmId} from './preboard'
+import {clockText} from './lectures'
+import './pcm.css'
+
+const marksLabel=q=>q.marks+(q.marks===1?' mark':' marks')
+export function PackLink(){
+ return studyPlan()[0].pcm?<a className="pcmLink" href="#PCM">PCM 300 · papers & guides →</a>:null
+}
+function Starter({item}){
+ return <details className="pcmText"><summary>{item.title}</summary><p>{item.body}</p>
+  <details><summary>Check after attempting</summary><p>{item.check}</p></details></details>
+}
+function Papers({papers,phase}){
+ return papers.map(p=><div className="pcmLinks" key={p.subject}><strong>{p.subject}</strong>
+  {phase!=='Mark'&&<a href={p.paper} target="_blank" rel="noreferrer">Sample paper ↗</a>}
+  {phase!=='Mock'&&<a href={p.scheme} target="_blank" rel="noreferrer">Marking scheme ↗</a>}
+  {!phase&&<a href={p.syllabus} target="_blank" rel="noreferrer">Syllabus ↗</a>}</div>)
+}
+function Mark({day}){
+ const key='mock/'+day.date,saved=get(key)
+ return <details><summary>{saved?'Marked · '+saved.score+' / '+saved.possible:'Record mock score and repairs'}</summary>
+  <form className="pcmForm" key={key} onSubmit={async e=>{
+   e.preventDefault()
+   const data=Object.fromEntries(new FormData(e.currentTarget))
+   if(+data.score + +data.blank>+data.possible)return toast.error('Earned and blank marks exceed the paper total.')
+   await put(key,{...data,subject:day.mock,possible:+data.possible})
+   toast.success('Mock saved')
+  }}>
+   <label>Maximum for the paper or section<input name="possible" type="number" min="1" max={day.maximum} required defaultValue={saved?.possible||day.maximum}/></label>
+   {['score','blank'].map(k=><label key={k}>{k==='score'?'Earned':'Blank marks'}<input type="number" name={k} min="0" max={day.maximum} step=".5" required defaultValue={saved?.[k]}/></label>)}
+   <label>Timing, two repairs and cold retry<textarea name="notes" maxLength="1500" defaultValue={saved?.notes}/></label>
+   <button>Save mock</button>
+  </form></details>
+}
+// Choose at most two unresolved losses in the tracker's own retry windows.
+// The original practice queue and the private bank keep independent card IDs.
+function Recovery({slot,pack,links}){
+ const attempts=all('boardtry').filter(a=>typeof a.qid==='string'&&a.qid.startsWith('PB-')).sort((a,b)=>b.at-a.at)
+ const losses=(slot.retryCodes||[]).map(code=>attempts.find(a=>a.qid===pcmId(code)))
+  .filter(a=>a&&a.result!=='clean')
+  .sort((a,b)=>(b.possible-b.marks)-(a.possible-a.marks)).slice(0,2)
+ const first=pack.bank.find(q=>q.code===slot.questions[0])
+ const times=first?attempts.filter(a=>a.subject===first.subject&&a.possible===first.marks&&a.secs>0)
+  .slice(0,3).map(a=>(a.secs+a.fixSecs)/60).sort((a,b)=>a-b):[]
+ const typical=times.length>=2?Math.ceil(times.length===2?(times[0]+times[1])/2:times[1]):0
+ const budget={Learn:35,Short:40,Repair:60,Split:25}[slot.phase]
+ return <>
+  {!!losses.length&&<div>Cold retry · pick one loss within recall time. Skip if it would displace the next task.
+   {links(losses.map(a=>a.qid.slice(3)))}</div>}
+  {!!typical&&budget&&<small>Recent {first.marks}-mark work took about {typical} min including fixes.
+   {' '}{budget} min for attempts and corrections together. {typical>budget?'Choose one subpart and mark it.':'Keep time for NCERT. Stop when the window ends.'}</small>}
+ </>
+}
+export function BlockTools({slot,day,minute}){
+ const pack=studyPlan()[0].pcm
+ if(!pack||!isPreboard(slot)||slot.kind!=='study')return null
+ const {phase,steps,questions,extras}=slot
+ const step=steps.find(s=>s.start<=minute&&minute<s.end)
+ const links=codes=><div className="pcmLinks">{codes.map(code=>{
+  const q=pack.bank.find(x=>x.code===code)
+  return <a key={code} href={'#PCM/'+code}>{code} · {q.topic} · {marksLabel(q)}</a>
+ })}</div>
+ return <div className="pcmTools">
+  {step&&<strong>Now · {step.label} · until {clockText(step.end)}</strong>}
+  {!!steps.length&&<details><summary>{slot.credit} active minutes · see pacing</summary>
+   {steps.map(s=><div key={s.start}><b>{clockText(s.start)}–{clockText(s.end)}</b> {s.label}</div>)}</details>}
+  {questions.includes('P61')&&<Starter item={pack.starters[0]}/>}
+  {phase==='Split'&&pack.starters.slice(1).map(item=><Starter key={item.title} item={item}/>)}
+  {(!!slot.retryCodes.length||!!questions.length)&&<Recovery slot={slot} pack={pack} links={links}/>}
+  {!!questions.length&&<div>After NCERT and a model{links(questions)}</div>}
+  {!!extras.length&&<details><summary>Optional · replace repetition only</summary>{links(extras)}</details>}
+  {['Mock','Mark'].includes(phase)&&<Papers phase={phase} papers={pack.papers.filter(p=>p.subject.startsWith(day.mock==='Maths'?'Mathematics':day.mock))}/>}
+  {phase==='Mark'&&<Mark day={day}/>}
+  {step&&<details><summary>If behind</summary>{day.note}</details>}
+ </div>
+}
+
+function Question({q,attempts}){
+ const [start]=useState(Date.now),[revealed,reveal]=useState(0),[confidence,rate]=useState(''),[saved,finish]=useState(false)
+ const [busy,lock]=useState(false)
+ async function record(e){
+  e.preventDefault()
+  if(busy||saved)return
+  const form=Object.fromEntries(new FormData(e.currentTarget)),marks=Number(form.marks)
+  const result=confidence==='Guessed'?'guessed':confidence==='Assisted'?'guided':marks===q.marks?'clean':'missed'
+  const at=Date.now(),id=uid(),secs=Math.round(Number(form.attempt)*60)
+  const event={id,at,date:today(),qid:pcmId(q.code),subject:q.subject,practice:true,marks,possible:q.marks,
+   confidence,assisted:['guided','guessed'].includes(result),result,secs,fixSecs:Math.round(Number(form.fix)*60),tag:form.cause,clue:form.cue}
+  lock(true)
+  try{
+   await batch([['boardtry/'+id,event],['local/lastAttempt',at]])
+   finish(true)
+  }finally{lock(false)}
+ }
+ return <article className="lessonCard pcmText">
+  <div className="pcmLinks"><a href="#PCM">← Bank</a><a href="#Camp">Current block</a><a href="#Focus/schedule">Schedule</a></div>
+  <small>{q.subject} · {q.chapter} · {marksLabel(q)}</small>
+  <h2>{q.code} · {q.topic}</h2>
+  <b>{q.priority} · {q.session}</b>
+  <small>{q.meta} · PCM-300 pp. {q.qPage} / {q.keyPage}</small>
+  {q.note&&<strong>{q.note}</strong>}
+  <p>{q.prompt}</p>
+  {!revealed?<><p>Try on paper. If stuck after 4–5 minutes, mark it assisted and work through the model.</p>
+   <label>Before checking <select value={confidence} onChange={e=>rate(e.target.value)}><option value="">Confidence</option>
+    {['Confident','Unsure','Guessed','Assisted'].map(s=><option key={s}>{s}</option>)}</select></label>
+   <button className="primary" disabled={!confidence} onClick={()=>reveal(Date.now())}>Reveal worked solution</button></>:<>
+   <details open><summary>{q.code} · worked solution</summary><p>{q.answer}</p>
+    {q.plot&&<img src={'data:image/png;base64,'+q.plot} alt={q.topic+' · solution diagram'}/>}</details>
+   <p>Cover the key and redo the first wrong step. {q.retry&&'If missed · '+q.retry}</p>
+   {!saved?<form className="pcmForm" onSubmit={record}>
+    <label>Marks out of {q.marks}<input name="marks" required type="number" min="0" max={q.marks} step=".5"/></label>
+    <div className="pcmLinks"><label>Try min<input name="attempt" type="number" min="0" max="600" step="any" required defaultValue={Math.min(600,Math.round((revealed-start)/6000)/10)}/></label>
+     <label>Fix min<input name="fix" type="number" min="0" max="600" step="any" required defaultValue="0"/></label></div>
+    <label>Cause<input name="cause" maxLength="80" placeholder="Sign, units, setup…"/></label>
+    <label>First wrong step and corrective cue<textarea name="cue" maxLength="600"/></label>
+    <button className="primary" disabled={busy}>Save attempt</button>
+   </form>:<strong>Attempt saved · {attempts[0]?.marks} / {q.marks}</strong>}
+   {attempts.map(a=><p key={a.id}>{a.date} · {a.confidence} · {a.marks}/{a.possible} · {a.secs}s + {a.fixSecs}s · {a.tag} {a.clue}</p>)}
+   <a href="#PCM">← Back to bank</a>
+  </>}
+ </article>
+}
+export default function Pcm(){
+ const [hash,route]=useState(location.hash),[query,search]=useState(''),[subject,choose]=useState(''),
+  [priority,rank]=useState(''),[state,filter]=useState(''),[chapter,setChapter]=useState('')
+ useEffect(()=>{const onHash=()=>route(location.hash);window.addEventListener('hashchange',onHash);return()=>window.removeEventListener('hashchange',onHash)},[])
+ const pack=studyPlan()[0].pcm
+ if(!pack)return <section className="lessonCard">Load the private PCM schedule in Focus → Schedule → Load study plan.<a href="#Focus/schedule">Open schedule →</a></section>
+ const attempts=all('boardtry').sort((a,b)=>b.at-a.at)
+ const {seen,due}=progress(attempts,today()),ready=new Set(due.filter(r=>r.ready).map(r=>r.id))
+ const selected=pack.bank.find(q=>q.code===hash.slice(5))
+ if(selected)return <Question key={selected.code} q={selected} attempts={attempts.filter(a=>a.qid===pcmId(selected.code))}/>
+ const pool=pack.bank.filter(q=>!subject||q.subject===subject)
+ const chapters=[...new Set(pool.map(q=>q.chapter))].sort()
+ const rows=pool.filter(q=>{
+  const id=pcmId(q.code),term=query.trim().toLowerCase()
+  return (!chapter||q.chapter===chapter)&&(!priority||q.priority===priority)&&
+   (!state||(state==='Retry'?ready.has(id):seen.has(id)===(state==='Attempted')))&&
+   (/^[pcm]\d+$/.test(term)?q.code.toLowerCase()===term:[q.code,q.chapter,q.topic,q.prompt].join(' ').toLowerCase().includes(term))
+ })
+ const count=pack.bank.filter(q=>seen.has(pcmId(q.code))).length
+ const options=items=>items.map(s=><option key={s}>{s}</option>)
+ return <div className="pcm">
+  <section className="lessonCard">
+   <div className="pcmLinks"><a href="#Focus/schedule">← Schedule</a><a href="#Camp">Current block</a><b>{count} / 300 attempted</b></div>
+   <p>Follow the scheduled essentials. Optional items can replace repetition. Deferred questions stay here for later. These are practice analogues.</p>
+   <details><summary>Study methods, diagnostics and catch-up rules</summary>
+    {pack.starters.map(item=><Starter key={item.title} item={item}/>)}
+    {pack.guide.map(g=><details className="pcmText" key={g.title}><summary>{g.title}</summary><p>{g.body}</p></details>)}
+   </details>
+   <details><summary>Official papers, marking schemes and syllabuses</summary>
+    <p>Use the course on your school notice. Offline copies are in CBSE-mocks.zip. The original plan, tracker, practice PDFs and worked books are in the private folder.</p>
+    <Papers papers={pack.papers}/></details>
+   <input type="search" aria-label="Search PCM" placeholder="Question ID, topic or text" value={query} onChange={e=>search(e.target.value)}/>
+   <div className="pcmFilters">
+    <select aria-label="PCM subject" value={subject} onChange={e=>{choose(e.target.value);setChapter('')}}><option value="">All subjects</option>{options(['Physics','Chemistry','Maths'])}</select>
+    <select aria-label="Chapter" value={chapter} onChange={e=>setChapter(e.target.value)}><option value="">All chapters</option>{options(chapters)}</select>
+    <select aria-label="Priority" value={priority} onChange={e=>rank(e.target.value)}><option value="">All priorities</option>{options(['Essential','Optional','Deferred'])}</select>
+    <select aria-label="Attempt status" value={state} onChange={e=>filter(e.target.value)}><option value="">All progress</option>{options(['Unseen','Attempted','Retry'])}</select>
+   </div>
+   <small>{rows.length} results · Retry shows ready reviews. Use your scheduled review time.</small>
+  </section>
+  {rows.map(q=>{
+   const id=pcmId(q.code),last=seen.get(id)?.last
+   return <a className="pcmRow" key={id} href={'#PCM/'+q.code}>
+    <b>{q.code}</b><span>{q.topic}<small>{q.chapter} · {marksLabel(q)}</small></span>
+    <span>{q.priority}<small>{last?last.marks+'/'+q.marks+(ready.has(id)?' · Retry':''):q.session}</small></span>
+   </a>
+  })}
+ </div>
+}

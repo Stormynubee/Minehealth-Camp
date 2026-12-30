@@ -330,7 +330,7 @@ string text=await w.ExecuteScriptAsync("document.body.innerText");File.WriteAllT
  case "lecture-plan":
  if(!Boot.Test){
   var planFile=new FileInfo(Path.Combine(Boot.Home,"lecture-plan.json"));
-  if(planFile.Exists&&planFile.Length<=512000){
+  if(planFile.Exists&&planFile.Length<=1048576){
    var days=json.DeserializeObject(File.ReadAllText(planFile.FullName));
    Emit(new{type="lecture-plan",days,version=planFile.LastWriteTimeUtc.Ticks.ToString()});
   }

@@ -9,7 +9,7 @@ static class LecturePlan {
  // A private local override. Never bundle a personal calendar with an update.
  internal static Day[] Read(string file){
   try{
-   if(!File.Exists(file)||new FileInfo(file).Length>512000)return null;
+   if(!File.Exists(file)||new FileInfo(file).Length>1048576)return null;
    var days=Store.Json().Deserialize<Day[]>(File.ReadAllText(file));
    if(days==null||days.Length==0||days.Length>90)return null;
    var ids=new HashSet<string>();
@@ -27,6 +27,9 @@ static class LecturePlan {
      end=b.end;
     }
    }
+   if(days[0].pcm!=null){
+    if(!days[0].pcm.Valid(days))return null;
+   }else if(ids.Any(id=>id.StartsWith("custom-lecture-pb-")))return null;
    return days;
   }catch{return null;}
  }
@@ -39,8 +42,9 @@ static class LecturePlan {
  }
 }
 public partial class Cat {
- bool Learning{get{return e.slot!=null&&e.slot.phase=="learn"&&e.slot.kind=="study"&&e.slot.id.StartsWith("custom-lecture-");}}
+ bool Learning{get{return e.slot!=null&&(e.slot.phase=="learn"||Pack!=null&&!e.ProtectedTime)&&e.slot.kind=="study"&&e.slot.id.StartsWith("custom-lecture-");}}
  string LessonCue(){
+  if(Pack!=null)return CurrentStep();
   double minutes=e.ist.TimeOfDay.TotalMinutes-e.slot.start;
   return minutes<50?"Open the lecture. Pause and draw one idea in your notebook.":
    minutes<80?"Follow one worked example. Pause before each new line.":
@@ -48,6 +52,7 @@ public partial class Cat {
    "Correct one line and note where to start next time. Keep your break.";
  }
  static void CheckLectures(){
+  CheckPcm();
   string bundled=Store.Json().Serialize(Store.Json().DeserializeObject(Store.Read("plan")));
   Require(Store.Read("desk").Contains(bundled)&&Store.Read("phone").Contains(bundled),"embedded plan matches templates");
   var d=new Day{date="2031-02-12",note="",brief="",entries=new[]{

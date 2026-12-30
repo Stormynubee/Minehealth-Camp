@@ -1,0 +1,153 @@
+"""Opt-in integration test using the private, uncommitted import."""
+import json
+import os
+from pathlib import Path
+from urllib.parse import urlparse
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parents[1]
+fixture = Path(os.environ.get('PCM_PLAN',root.parent/'artifacts/Preboard/lecture-plan.json'))
+if not fixture.is_file():
+    print('Private PCM integration skipped. Set PCM_PLAN to the generated schedule.')
+    raise SystemExit()
+days = json.loads(fixture.read_bytes())
+pack = days[0]['pcm']
+bank = {q['code']:q for q in pack['bank']}
+assert len(days)==16 and len(bank)==300
+assert [d['exam'] for d in days if d.get('exam')]==['Physics','Computer Science','Chemistry','Maths','English']
+for d in days:
+    assert sum(b['end']-b['start'] for b in d['entries'])==1440
+    assert sum(b['end']-b['start'] for b in d['entries'] if b['phase']=='Sleep')==510
+    for b in d['entries']:
+        if b['phase']=='Mock':
+            assert (b['start'],b['end'])==(420,600)
+        if b['phase']=='Mark':
+            assert (b['start'],b['end'])==(620,680)
+        for codes,priority in [('questions','Essential'),('extras','Optional')]:
+            assert all(bank[c]['priority']==priority for c in b[codes])
+origin='https://camp.minehealth.invalid/'
+with sync_playwright() as pw:
+    browser=pw.chromium.launch(executable_path=os.environ.get('CHROME'))
+    for width in (320,1280):
+        page=browser.new_page(viewport=dict(width=width,height=900))
+        page.set_default_timeout(6000)
+        errors=[]
+        page.on('pageerror',lambda e:errors.append(str(e)))
+        page.on('dialog',lambda d:d.accept())
+        page.route('**/*',lambda r:r.fulfill(path=root/'web'/Path(urlparse(r.request.url).path).name)
+                   if r.request.url.startswith(origin) else r.abort())
+        def clock(index,time):
+            page.clock.set_fixed_time(days[index]['date']+'T'+time+':00+05:30')
+        clock(0,'07:03')
+        if width>600:
+            page.add_init_script("window.chrome=window.chrome||{};window.chrome.webview={addEventListener(){},postMessage(){}}")
+        page.goto(origin+'index.html')
+        page.get_by_text('Continue with current settings').click()
+        def go(path):
+            page.evaluate('path=>location.hash=path',path)
+        def fits():
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+        if width>600:
+            page.evaluate("days=>window.campEvent({type:'lecture-plan',version:'PCM',days})",days)
+        else:
+            go('Focus/schedule')
+            page.get_by_text('Load study plan').click()
+            inp=page.get_by_label('Import schedule')
+            bad=json.loads(fixture.read_bytes())
+            bad[0]['pcm']['bank'][0]['answer']=''
+            inp.set_input_files(dict(name='bad.json',mimeType='application/json',buffer=json.dumps(bad).encode()))
+            page.get_by_text('Could not load',exact=False).wait_for()
+            inp.set_input_files(fixture)
+            page.get_by_text('Study plan loaded').wait_for()
+            go('Camp')
+        card=page.get_by_label('Study plan now')
+        card.get_by_text('Now · Optics diagnostic',exact=False).wait_for()
+        fits()
+        card.get_by_text('Optics diagnostic and lens model').click()
+        assert not card.get_by_text('Lens model —',exact=False).is_visible()
+        card.get_by_text('Check after attempting').click()
+        card.get_by_text('Lens model —',exact=False).wait_for()
+        card.get_by_text('Mark block done',exact=False).click()
+        card.get_by_text('Done · undo',exact=False).wait_for()
+        card.locator('a[href="#PCM/P61"]').click()
+        page.get_by_text(bank['P61']['prompt'][:35],exact=False).wait_for()
+        assert not page.get_by_text(bank['P61']['answer'][:30],exact=False).count()
+        page.get_by_label('Before checking').select_option('Guessed')
+        page.get_by_text('Reveal worked solution').click()
+        page.get_by_text(bank['P61']['answer'][:30],exact=False).wait_for()
+        page.get_by_label('Marks out of').fill('1')
+        page.get_by_text('Save attempt').click()
+        page.get_by_text('Attempt saved',exact=False).wait_for()
+        fits()
+        page.reload()
+        page.get_by_text('← Bank',exact=True).click()
+        page.get_by_text('1 / 300 attempted').wait_for()
+        for priority,count in [('Essential',41),('Optional',45),('Deferred',214),('',300)]:
+            page.get_by_label('Priority',exact=True).select_option(priority)
+            assert page.locator('.pcmRow').count()==count
+        page.get_by_label('Search PCM').fill('M22')
+        page.locator('.pcmRow').click()
+        page.get_by_text('Redraw axes.',exact=False).wait_for()
+        page.get_by_label('Before checking').select_option('Unsure')
+        page.get_by_text('Reveal worked solution').click()
+        page.wait_for_function("document.querySelector('.pcmText img')?.naturalWidth>100")
+        fits()
+        if width>600:
+            page.evaluate("window.campEvent({type:'forest-command',action:{cmd:'pcm-C4',session:''}})")
+            page.get_by_role('heading',name='C4 · Initial rates').wait_for()
+        go('Camp')
+        card.get_by_text('Done · undo',exact=False).wait_for()
+        clock(1,'07:05')
+        page.reload()
+        card.get_by_text('Cold retry',exact=False).wait_for()
+        card.locator('a[href="#PCM/P61"]').wait_for()
+        clock(1,'17:50')
+        page.reload()
+        card.get_by_text('Now · Maths screen',exact=False).wait_for()
+        clock(3,'08:15')
+        page.reload()
+        card.get_by_text('Sample paper',exact=False).wait_for()
+        assert not card.get_by_role('link',name='Marking scheme').count()
+        assert card.locator('a[target="_blank"]').get_attribute('href')==pack['papers'][0]['paper']
+        clock(3,'10:23')
+        page.reload()
+        card.get_by_role('link',name='Marking scheme').wait_for()
+        card.get_by_text('Record mock score',exact=False).click()
+        card.get_by_label('Earned').fill('52')
+        card.get_by_label('Blank marks').fill('3')
+        card.get_by_text('Save mock').click()
+        card.get_by_text('Marked · 52 / 70').wait_for()
+        clock(4,'00:03')
+        page.reload()
+        card.get_by_text('Sleep',exact=True).wait_for()
+        assert not card.get_by_role('button').count()
+        go('Together')
+        page.locator('main.pageTogether').wait_for()
+        assert not errors,errors
+        print(width,'PCM import, reader, scoring, handoff, mock and rest passed')
+        page.close()
+    # Optional standalone exports from the same build, with no network.
+    for name,width in [('Miso-Pocket',320),('Focusdesk',1280)]:
+        html=fixture.with_name(name+'.html')
+        if not html.exists():
+            continue
+        page=browser.new_page(viewport=dict(width=width,height=800))
+        page.set_default_timeout(6000)
+        page.route('https://**/*',lambda r:r.abort())
+        page.clock.set_fixed_time(days[0]['date']+'T07:05:00+05:30')
+        page.goto(html.resolve().as_uri())
+        if name=='Miso-Pocket':
+            page.locator('[data-go=plan]').click()
+        page.get_by_text('PCM 300 · questions',exact=False).click()
+        page.get_by_label('Search PCM').fill('M22')
+        page.get_by_text('M22 · Parabola',exact=False).click()
+        page.get_by_text('Check after attempting · M22').click()
+        page.wait_for_function("document.querySelector('.pcmBook img')?.naturalWidth>100")
+        page.get_by_text('Papers and resources').click()
+        links=page.locator('.pcmBook a').evaluate_all('(links)=>links.map(a=>a.getAttribute("href"))')
+        assert len(set(x for x in links if x.startswith('Mocks/')))==12
+        assert all((html.parent/x.split('#')[0]).is_file() for x in links if not x.startswith('https'))
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+        print(name,'offline questions, plot and resource paths passed')
+        page.close()
+    browser.close()

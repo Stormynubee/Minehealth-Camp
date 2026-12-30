@@ -3,7 +3,7 @@
 <style>
 body{max-width:700px;margin:5vh auto;padding:0 16px;background:#12152a;color:#eeeef8;font:16px/1.5 system-ui}
 h1{color:#d7ff8e}select,button,label{display:block;box-sizing:border-box;font:inherit;margin:10px 0;padding:14px;color:inherit;background:#222944;border:1px solid #424969;border-radius:6px}
-select,button{cursor:pointer}time{display:inline-block;width:130px;color:#9ad8ff}input{accent-color:#b2ec67}button{color:#cdf697}
+select,button{cursor:pointer;max-width:100%}time{display:inline-block;width:130px;color:#9ad8ff}input{accent-color:#b2ec67}button{color:#cdf697}
 </style>
 <h1>Focusdesk</h1><select aria-label="Plan day"></select><p></p><main></main><button>Export progress</button>
 <script>
@@ -12,6 +12,8 @@ const key='camp-demo-1', data=JSON.parse(localStorage.getItem(key)||'{"schema":"
 const clock=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
 days.forEach((d,i)=>select.add(new Option(d.date+' · IST',i)))
 select.selectedIndex=Math.max(0, days.findIndex(d=>d.date===new Date(Date.now()+19800000).toISOString().slice(0,10)))
+__READER__
+const tools=portablePcm(days[0].pcm,root,clock,__LOCAL__)
 function show(){
  const day=days[select.selectedIndex]
  root.replaceChildren()
@@ -29,6 +31,7 @@ function show(){
   }
   line.append(' '+(s.keep?'KEEP · ':s.optional?'+ ':'')+s.name)
   root.append(line)
+  tools(root,s)
  }
 }
 select.onchange=show

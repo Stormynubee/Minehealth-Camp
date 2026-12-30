@@ -55,7 +55,7 @@ public partial class Cat {
    else if(WaterCanAnimate())StartWaterSip();
   }
   bool focus=e.a.mode=="focus";
-  bool exam=e.slot!=null&&e.slot.kind=="exam";
+  bool exam=e.ProtectedTime||e.slot!=null&&e.slot.kind=="exam";
   bool campQuiet=camp!=null&&camp.quietStudy;
   bool lecture=e.a.mode=="plan"&&e.slot!=null&&e.slot.kind=="study"&&e.slot.id!=null&&e.slot.id.StartsWith("custom-lecture-");
   bool paused=focus&&a.paused>0;
@@ -78,7 +78,7 @@ public partial class Cat {
    span=(e.slot.end-e.slot.start)*60000L;
    if(elapsed>span)elapsed=span;
    endAt=now+Math.Max(0,span-elapsed);
-   source=true;blocked=campQuiet;
+   source=true;blocked=exam||campQuiet;
   }else if(view!=null&&view.phase=="focus"&&view.end>now){
    long minutes=Math.Max(1,view.minutes);
    span=minutes*60000L;

@@ -1,7 +1,13 @@
+import {validPack} from './preboard'
 import bundled from './plan.json'
 import {get} from './store'
 import {subjects} from './boardEngine'
 
+export function planChanges(days){
+ const previous=get(planKey)
+ if(JSON.stringify(previous)===JSON.stringify(days))return []
+ return [['local/previousPlan',previous],[planKey,days]]
+}
 export const planKey='config/studyPlan'
 const text=s=>typeof s==='string'&&s.length<=1000
 const validDate=s=>text(s)&&/^\d{4}-\d\d-\d\d$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().startsWith(s)
@@ -19,7 +25,7 @@ export function validPlan(days){
     typeof b.optional==='boolean'&&typeof b.keep==='boolean'&&Number.isInteger(b.start)&&Number.isInteger(b.end)&&
     b.start>=(j?d.entries[j-1].end:0)&&b.end>b.start&&b.end<=1440
   })
- })
+ })&&validPack(days)
 }
 let last,active=bundled
 export function studyPlan(){

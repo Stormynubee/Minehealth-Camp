@@ -114,7 +114,7 @@ public partial class Cat {
   if(roomPet!=null)roomPet.Source=Frame(a.coat,p,frame);
  }
  UIElement Page(int n){
-  goalButton=coachSleep=null;coachStatus=goalStatus=null;ResetGardenRefs();ResetPartner();page=n;roomPet=null;clock=null;aiChatTitle=null;aiMessages=null;aiQuestion=null;
+  goalButton=coachSleep=null;coachStatus=goalStatus=null;ResetGardenRefs();ResetPartner();page=n;pacing=null;roomPet=null;clock=null;aiChatTitle=null;aiMessages=null;aiQuestion=null;
   var h=Btn("—",Hide,Light,Ink,30,16);h.Width=36;h.ToolTip="Back to desktop cat";
   var right=Btn("⋯",Menu,Light,Ink,30,17);right.Width=36;right.Margin=new Thickness(0,0,7,0);right.ToolTip="Quick actions";
   var left=Stack(T(n==7?"Mochi":a.name,19,Ink,true),subtitle=T("Your study cat",12,Muted));
@@ -127,7 +127,7 @@ public partial class Cat {
   nav.Margin=new Thickness(13,0,13,10);
   var head=Stack(title,nav);
   notice=T("",13,Teal,true,true);notice.Visibility=Visibility.Collapsed;notice.Margin=new Thickness(12,0,12,8);head.Children.Add(notice);
-  var content=n==0?FocusPage():n==1?ChatPage():n==2?PetPage():n==3?SettingsPage():n==5?ForestPage():n==6?PartnerPage():n==7?CoachPage():PlanPage();
+  var content=n==0?FocusPage():n==1?ChatPage():n==2?PetPage():n==3?SettingsPage():n==5?ForestPage():n==6?PartnerPage():n==7?CoachPage():n==8&&Pack!=null?PcmPage():PlanPage();
   DockPanel dock=new DockPanel();DockPanel.SetDock(head,Dock.Top);dock.Children.Add(head);
   if(n==1||n==6)dock.Children.Add(content);
   else{body=Scroll(content);dock.Children.Add(body);}
@@ -154,11 +154,13 @@ public partial class Cat {
     bool done=a.done.Contains(e.slot.id);
     controls=Row(Btn(done?"Undo done":"Mark done",()=>{e.Toggle(e.slot);Play(4);Update();},done?Mint:Ink,done?Ink:White,39),Btn("Day plan",()=>Open(4),Light,Ink,39));
   }else controls=Row(Btn("Day plan",()=>Open(4),Ink,White,38),Btn("Talk to "+(a.name.Length>9?"cat":a.name),()=>Open(1)));
-  var desc=T(Learning&&a.mode=="plan"?LessonCue()+" "+e.Instruction:e.Instruction,14,Muted);desc.LineHeight=19;
-  var main=Box(Stack(dial,Gap(12),controls,Gap(11),desc),White,14,15,Line);
+  var desc=T(Pack==null&&Learning&&a.mode=="plan"?LessonCue()+" "+e.Instruction:e.Instruction,14,Muted);desc.LineHeight=19;
+  var main=Box(Stack(dial,Gap(12),controls,Gap(11),Pack==null?null:(pacing=T(CurrentStep(),14,Teal,true)),desc,
+    Pack!=null&&e.Kind=="study"?PcmBlock(e.slot):null),White,14,15,Line);
   var buttons=Row(Btn("Focus "+a.work+"m",()=>Personal("focus"),Gold,Ink,36),Btn("Rest "+a.rest+"m",()=>Personal("break"),Light),Btn("Play",()=>Play(5),Blush));
   var contents=Padded(main,Gap(10),buttons,Gap(10),Pair(T("UP NEXT",12,Muted,true),T(e.Next(),13,Ink,true)),Gap(10),
    CoachLink(),Gap(8),Btn("Open Focusdesk",LaunchDesk,Light,Ink,33,13));
+  if(Pack!=null)contents.Children.Add(Btn("PCM 300 · papers and guides",()=>ShowBank(),Mint));
   contents.Margin=new Thickness(14,10,14,9);
   return Stack(room,contents);
  }
@@ -172,19 +174,25 @@ public partial class Cat {
   var d=Engine.Days[planIndex];
   var dates=Row(Btn("Previous",()=>{if(planIndex>0)planIndex--;Open(4);}),Btn(DateTime.ParseExact(d.date,"yyyy-MM-dd",null).ToString("dd MMM"),()=>{planIndex=-1;Open(4);},Mint),Btn("Next",()=>{if(planIndex<Engine.Days.Length-1)planIndex++;Open(4);}));
   var p=Padded(Pair(T("Focusdesk",21,Ink,true),Btn("Back",()=>{planIndex=-1;Open(0);},Blush)),Gap(11),dates,Gap(12),T(d.note,14,Muted),Gap(9));
+  p.Children.Add(Btn("Load private PCM schedule",LoadPack,Light));
+  if(Pack!=null){
+   p.Children.Add(Btn("PCM 300 · papers and guides",()=>ShowBank(),Mint));
+   p.Children.Add(T(d.brief,15,Ink,true));p.Children.Add(Gap(8));
+  }
   foreach(var b in d.entries){
-    if(b.kind!="study"){p.Children.Add(T(b.Range()+"   "+b.name,13,Muted,true,true));p.Children.Add(Gap(9));continue;}
+    if(b.kind!="study"){p.Children.Add(T(b.Range()+"   "+b.name+(Pack==null?"":"\n"+b.task),13,Muted,true,true));p.Children.Add(Gap(9));continue;}
     var title=T(b.name,15,Ink,true);
     var sub=T(b.Range()+"   "+b.subject+"   "+b.Label(),12,Teal,true);
     var mark=Btn(a.done.Contains(b.id)?"✓":"○",()=>{double y=body.VerticalOffset;e.Toggle(b);Save();Open(4);body.ScrollToVerticalOffset(y);},a.done.Contains(b.id)?Mint:Light,Ink,35,18);
     mark.Width=40;mark.ToolTip="Toggle completion";
-    p.Children.Add(Box(Stack(Pair(Stack(sub,title),mark),Gap(5),T(b.task,13,Muted)),White,10,12,e.slot==b?Red:Line));p.Children.Add(Gap(9));
+    p.Children.Add(Box(Stack(Pair(Stack(sub,title),mark),Gap(5),T(b.task,13,Muted),Pack==null?null:PcmBlock(b)),White,10,12,e.slot==b?Red:Line));p.Children.Add(Gap(9));
   }
-  p.Children.Add(T("A + slot is optional. Recover one missed core at a time and tick the original block once.",13,Muted));
+  if(Pack==null)p.Children.Add(T("A + slot is optional. Recover one missed core at a time and tick the original block once.",13,Muted));
   p.Children.Add(Gap(10));p.Children.Add(Btn("Merge a Focusdesk backup",MergeDesk,Mint));
   return p;
  }
  void Refresh(){
+   if(pacing!=null)pacing.Text=CurrentStep();
    if(clock!=null){
      clock.Text=Engine.Stamp(e.Left);
      underClock.Text=a.mode!="plan"?(a.paused>0?"PAUSED":e.Kind=="focus"?"PERSONAL FOCUS":"PERSONAL BREAK"):e.slot==null?"PERSONAL TIMER READY":"LIVE SCHEDULE    /    IST";

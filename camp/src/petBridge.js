@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react'
+import {pcmCode} from './preboard'
 import {studyPlan} from './studyPlan'
 import {openPractice} from './practiceLink'
 import {daily} from './daily'
@@ -27,11 +28,11 @@ export function usePetBridge(d,g,shared,pulse){
  const slot=win&&studyPlan().find(d=>d.date===day())?.entries.find(b=>b.id.startsWith('custom-')&&b.start<=minute&&minute<b.end)
  const run=get('local/practice')
  const writing=location.hash==='#Practice'&&run&&!run.done&&run.paper&&now-run.at<1800000
- const quietStudy=!!(writing||get('local/calm')?.end>now||slot?.kind==='break'||slot?.kind==='exam')
+ const quietStudy=!!(writing||slot?.phase==='Mock'||get('local/calm')?.end>now||slot?.kind==='break'||slot?.kind==='exam')
  const latest=get('local/lastAttempt',0)
  const model=JSON.stringify({
-  recovery:true,quietStudy,working:['#Practice','#Boards','#Battle','#Study'].includes(location.hash),
-  blockEnd:slot?.kind==='study'&&!slot.optional&&!get('plan/'+slot.id)?Math.floor(now/60000)*60000+(slot.end-minute)*60000:0,
+  recovery:true,quietStudy,working:location.hash.startsWith('#PCM')||['#Practice','#Boards','#Battle','#Study'].includes(location.hash),
+  blockEnd:!quietStudy&&slot?.kind==='study'&&!slot.optional&&!get('plan/'+slot.id)?Math.floor(now/60000)*60000+(slot.end-minute)*60000:0,
   attemptAt:now-latest<300000?latest:0,
   totals:win&&get('local/sendTotals')?daily().wire:undefined,
   session,joint,phase,paired:!!d.paired,online:!!d.online,
@@ -47,6 +48,12 @@ export function usePetBridge(d,g,shared,pulse){
    if(e.type!=='forest-command'||!e.action)return
    const r=e.action
    if(r.session!==session)return
+   if(r.cmd==='pcm-load'){send('lecture-plan');return}
+   if(typeof r.cmd==='string'&&r.cmd.startsWith('pcm-')&&pcmCode.test(r.cmd.slice(4))){
+    send('board-open')
+    location.hash='PCM/'+r.cmd.slice(4)
+    return
+   }
    if(['practice','practice-recall','practice-example','practice-paper'].includes(r.cmd)){
     send('board-open');openPractice(r.cmd.split('-')[1]);return
    }

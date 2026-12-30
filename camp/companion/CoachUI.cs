@@ -33,7 +33,7 @@ public partial class Cat {
  bool CoachBusy {get{return checkIn!=null||coach.GoalEnd!=0;}}
  bool Coaching {get{return a.coaching&&a.monitor;}}
  string CoachSession(){
-  if(!Coaching||exiting||campPlace!="pc"||a.snooze>e.time)return "";
+  if(e.ProtectedTime||!Coaching||exiting||campPlace!="pc"||a.snooze>e.time)return "";
   var v=Current();
   if(Linked&&camp.quietStudy)return "";
   if(v.phase=="rest"||(v.phase=="focus"&&v.end<=e.time))return "";
@@ -100,7 +100,7 @@ public partial class Cat {
  async void Recover(Visit visit,string cue){
   if(Learning){
    ShowCard("BACK TO YOUR LESSON",e.slot.name,LessonCue(),
-    Row(Choice("Back to lecture",()=>{coach.Approve(visit);EndCard();},Mint),Choice("Open plan",()=>{EndCard();Open(0);},Light)),false);
+    Row(Choice(Pack==null?"Back to lecture":"Back to plan",()=>{coach.Approve(visit);EndCard();},Mint),Choice("Open plan",()=>{EndCard();Open(0);},Light)),false);
    returnCard=true;return;
   }
   bool repeat=cue=="again"||cue=="smaller";

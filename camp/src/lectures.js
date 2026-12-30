@@ -1,5 +1,5 @@
 import {get,batch} from './store'
-import {studyPlan,validPlan,planKey} from './studyPlan'
+import {studyPlan,validPlan,planChanges} from './studyPlan'
 import {onNative,send,win} from './bridge'
 
 const prefix='custom-lecture-'
@@ -24,9 +24,9 @@ export function receiveLectures(){
   if(e.type!=='lecture-plan'||!e.days||typeof e.version!=='string'||get('local/lectureVersion')===e.version)return
   const days=e.days
   if(!validPlan(days)||!days.every(d=>d.entries.every(lectureBlock)))return
-  const changes=[[planKey,days],['local/lectureVersion',e.version],['local/previousPlan',get(planKey)]]
+  const changes=[...planChanges(days),['local/lectureVersion',e.version]]
   const t=get('clock/current')
-  if(!t?.id)changes.push(['clock/current',{phase:'focus',minutes:120,end:0,left:7200000,subject:t?.subject||''}])
+  if(!days[0].pcm&&!t?.id)changes.push(['clock/current',{phase:'focus',minutes:120,end:0,left:7200000,subject:t?.subject||''}])
   await batch(changes)
   if(['#Practice','#Boards'].includes(location.hash)&&!get('local/practice')&&!get('boardlive/sprint'))location.hash='Camp'
  })

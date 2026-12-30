@@ -15,14 +15,14 @@ using System.Threading.Tasks;
 
 namespace Miso {
 public class Entry {
- public string phase; public string id,kind,subject,name,shortName,task,@ref; public string[] questions;
+ public string[] extras,retryCodes; public PcmStep[] steps; public string phase; public string id,kind,subject,name,shortName,task,@ref; public string[] questions;
  public int start,end,credit;
  public bool keep,optional;
  public string Label(){return keep?"KEEP":optional?"+ EXTRA":kind=="study"?"CORE":kind=="exam"?"EXAM":kind=="away"?"RESERVED":"BREAK";}
  public string Range(){return Format(start)+"–"+Format(end);}
  public static string Format(int t){return (t/60).ToString("00")+":"+(t%60).ToString("00");}
 }
-public class Day {public string date,note,brief,exam; public string[] check; public Entry[] entries;}
+public class Day {public PcmPack pcm; public string mock; public int maximum; public string date,note,brief,exam; public string[] check; public Entry[] entries;}
 public class Message {public string role,content,image;public Message(string r,string text,string img=""){role=r;content=text;image=img??"";}}
 public class Pocket {
  public string schema="miso.1",name="Miso",mode="plan",origin="";
@@ -103,7 +103,9 @@ public class Engine{
  public static bool PrivatePlan{get;private set;}
  public static void LoadLectures(){
   var days=LecturePlan.Read(CampForest.Bus.Location("lecture-plan.json"));
-  if(days==null)return;
+  if(days!=null)UseLectures(days);
+ }
+ internal static void UseLectures(Day[] days){
   Days=days;All=days.SelectMany(d=>d.entries).Where(b=>b.kind=="study").ToArray();PrivatePlan=true;
  }
  public static Day[] Days=Store.Json().Deserialize<Day[]>(Store.Read("plan"));
@@ -115,8 +117,9 @@ public class Engine{
  public static DateTime India(long t){return new DateTime(1970,1,1).AddMilliseconds(t).AddMinutes(330);}
  public string Scope{get{return a.mode=="plan"?(slot==null?"free"+ist.ToString("yyyyMMdd"):slot.id):a.mode+a.origin;}}
  public string Kind{get{return a.mode!="plan"?a.mode:slot==null?"free":slot.kind;}}
+ public bool ProtectedTime{get{return slot!=null&&slot.id.StartsWith("custom-lecture-pb-")&&(slot.kind!="study"||slot.phase=="Mock");}}
  public long partnerUntil;
- public bool OnDuty{get{if(time<partnerUntil&&time>=a.snooze)return true;return a.monitor&&time>=a.snooze&&a.paused==0&&(Kind=="focus"||(a.casual&&Kind=="free")||(a.watchAuto&&Kind=="study"&&!a.done.Contains(slot.id)&&!slot.optional));}}
+ public bool OnDuty{get{if(ProtectedTime)return false;if(time<partnerUntil&&time>=a.snooze)return true;return a.monitor&&time>=a.snooze&&a.paused==0&&(Kind=="focus"||(a.casual&&Kind=="free")||(a.watchAuto&&Kind=="study"&&!a.done.Contains(slot.id)&&!slot.optional));}}
  public long Left{get{
   if(a.mode!="plan")return Math.Max(0,a.paused>0?a.paused:a.end-time);
   return slot==null?a.work*60000:Math.Max(0,slot.end*60000L-(long)ist.TimeOfDay.TotalMilliseconds);
