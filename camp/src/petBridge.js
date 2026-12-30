@@ -52,7 +52,7 @@ export function usePetBridge(d,g,shared,pulse){
    }
    const now=Date.now(),active=phase==='focus'&&t?.end>now
    if(r.cmd==='leaf'&&active&&joint){pulse(d,'leaf');return}
-   if(r.cmd==='start'&&!t&&[25,45,60,90].includes(r.minutes)&&[0,1,2,3].includes(r.tree)){
+   if(r.cmd==='start'&&!t&&[25,45,60,90,120].includes(r.minutes)&&[0,1,2,3].includes(r.tree)){
     const left=r.minutes*60000
     await put('clock/current',{minutes:r.minutes,tree:r.tree,phase:'focus',end:now+left,left,id:uid(),subject:solo?.subject||'Miso'})
     return

@@ -24,6 +24,7 @@ public partial class Cat {
   public const double Stride=26,Landing=.68;
   public double grip,pull,hang,fall,impact,bat,duck,attention,lean,skip;
   public double point,pointX=51,pointY=42,visitor;
+  public double sip=-1;
   public bool launched,arrived;
   public int wall;
   double curiosity,cooldown;
@@ -33,7 +34,7 @@ public partial class Cat {
   public void Plant(){
    ResetClimb();
    vx=vy=fall=land=impact=pace=bat=duck=lean=attention=skip=0;
-   point=curiosity=visitor=swipe=0;
+   point=curiosity=visitor=swipe=0;sip=-1;
   }
   // A little curiosity, one paw, then settle. A parked pointer cannot
   // retrigger the gesture. Targets are in the facing sprite's own grid.

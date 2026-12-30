@@ -1,0 +1,10 @@
+.lessonCard{background:var(--panel,#202631);border:1px solid #78cead66;border-radius:20px;padding:clamp(14px,3vw,26px);display:grid;gap:12px;line-height:1.5;overflow-wrap:anywhere;margin-bottom:16px}
+.lessonCard h2,.lessonCard p{margin:0}
+.lessonTop,.lessonFoot{display:flex;align-items:center;flex-wrap:wrap;gap:9px}
+.lessonTop b{margin-left:auto;font-variant-numeric:tabular-nums;font-size:1.35rem}
+.lessonCard .row{flex-wrap:wrap}
+.lessonFoot{justify-content:space-between;border-top:1px solid #899ebc42;padding-top:12px}
+.lessonSteps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;font-size:clamp(11px,2vw,14px)}
+.lessonSteps span{border-top:4px solid #8b9eae55;padding:6px 0}
+.lessonSteps .doing{border-color:#ffbf59;font-weight:bold}
+.lessonSteps .passed{border-color:#5fdaae}

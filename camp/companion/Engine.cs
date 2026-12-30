@@ -15,14 +15,14 @@ using System.Threading.Tasks;
 
 namespace Miso {
 public class Entry {
- public string id,kind,subject,name,shortName,task,@ref;
+ public string phase; public string id,kind,subject,name,shortName,task,@ref; public string[] questions;
  public int start,end,credit;
  public bool keep,optional;
  public string Label(){return keep?"KEEP":optional?"+ EXTRA":kind=="study"?"CORE":kind=="exam"?"EXAM":kind=="away"?"RESERVED":"BREAK";}
  public string Range(){return Format(start)+"–"+Format(end);}
  public static string Format(int t){return (t/60).ToString("00")+":"+(t%60).ToString("00");}
 }
-public class Day {public string date,note,brief; public string[] check; public Entry[] entries;}
+public class Day {public string date,note,brief,exam; public string[] check; public Entry[] entries;}
 public class Message {public string role,content,image;public Message(string r,string text,string img=""){role=r;content=text;image=img??"";}}
 public class Pocket {
  public string schema="miso.1",name="Miso",mode="plan",origin="";
@@ -31,6 +31,7 @@ public class Pocket {
  public List<string> done=new List<string>();
 }
 public class State: Pocket {
+ public string lectureVersion="";
  public int size=1,tone=0;
  public int seed=0,growing=0,forestMinutes=90,grown=0;
  public string forestWatch="";
@@ -76,7 +77,7 @@ public static class Store{
   if(a.harvest==null)a.harvest=new List<int>();
   a.harvest=a.harvest.Where(x=>x>=0&&x<4).Take(12).ToList();
   a.seed=Bound(a.seed,0,3);a.growing=Bound(a.growing,0,3);
-  if(!new[]{25,45,60,90}.Contains(a.forestMinutes))a.forestMinutes=90;
+  if(!new[]{25,45,60,90,120}.Contains(a.forestMinutes))a.forestMinutes=90;
   return a;}catch{return new State();}
  }
  public static int Bound(int val,int lo,int hi){return Math.Max(lo,Math.Min(hi,val));}
@@ -96,11 +97,17 @@ public static class Store{
   return Json().Serialize(new Pocket{name=a.name,coat=a.coat,work=a.work,rest=a.rest,done=a.done,rounds=a.rounds,mode=a.mode,end=a.end,paused=a.paused,span=a.span,origin=a.origin})
   .Replace("<",@"\u003c").Replace(">",@"\u003e").Replace("&",@"\u0026");
  }
- public static string Phone(Pocket a){return Read("phone").Replace("$PROFILE$",Portable(a));}
+ public static string Phone(Pocket a){return LecturePlan.Embed("phone").Replace("$PROFILE$",Portable(a));}
 }
 public class Engine{
- public static readonly Day[] Days=Store.Json().Deserialize<Day[]>(Store.Read("plan"));
- public static readonly Entry[] All=Days.SelectMany(d=>d.entries).Where(e=>e.kind=="study").ToArray();
+ public static bool PrivatePlan{get;private set;}
+ public static void LoadLectures(){
+  var days=LecturePlan.Read(CampForest.Bus.Location("lecture-plan.json"));
+  if(days==null)return;
+  Days=days;All=days.SelectMany(d=>d.entries).Where(b=>b.kind=="study").ToArray();PrivatePlan=true;
+ }
+ public static Day[] Days=Store.Json().Deserialize<Day[]>(Store.Read("plan"));
+ public static Entry[] All=Days.SelectMany(d=>d.entries).Where(e=>e.kind=="study").ToArray();
  public State a; public Entry slot;public Day day;
  public long time;public DateTime ist;public string note="";
  public Engine(State s){a=s;}

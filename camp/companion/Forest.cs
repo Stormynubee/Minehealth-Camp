@@ -178,7 +178,7 @@ public partial class Cat {
   if(!live){
     add(Row(Enumerable.Range(0,4).Select(i=>(UIElement)Btn(Seeds[i],()=>{a.seed=i;Update();},i==a.seed?Colors[i][3]:Light,Ink,33,12)).ToArray()));
     add(Gap(7));
-    add(Row(new[]{25,45,60,90}.Select(m=>(UIElement)Btn(m+" min",()=>{a.forestMinutes=m;Update();},m==a.forestMinutes?Ink:Light,m==a.forestMinutes?White:Ink,32,12)).ToArray()));
+    add(Row(new[]{25,45,60,90,120}.Select(m=>(UIElement)Btn(m+" min",()=>{a.forestMinutes=m;Update();},m==a.forestMinutes?Ink:Light,m==a.forestMinutes?White:Ink,32,12)).ToArray()));
     add(Gap(9));add(Btn("Plant "+Seeds[a.seed]+"   \u00b7   "+a.forestMinutes+" min",Plant,Mint,Ink,39));
   }else if(joint){
     add(Row(Btn("Open Room",()=>RequestCamp("together"),Ink,White),Btn("Send a leaf",()=>{if(RequestCamp("leaf"))Play(4);},Mint)));

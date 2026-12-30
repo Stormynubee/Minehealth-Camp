@@ -39,7 +39,7 @@ public partial class Cat {
   aiMessages=new StackPanel();aiScroll=Scroll(aiMessages);p.Children.Add(aiScroll);
   var me=Pic(Frame(a.coat,4,0),90,71);aiMessages.Children.Add(me);
   aiMessages.Children.Add(T("Hey, I’m "+a.name+".",20,Ink,true,true));aiMessages.Children.Add(Gap(5));
-  string hi=e.Kind=="study"?"I’ve got a paw on your place in "+e.Headline+". Want one small question?":e.Kind=="break"?"This break belongs to you. I’ll keep an eye on the clock.":"A study question, a pep talk, or just company?";
+  string hi=Learning?e.Headline+" · "+LessonCue():e.Kind=="study"?"I’ve got a paw on your place in "+e.Headline+". Want one small question?":e.Kind=="break"?"This break belongs to you. I’ll keep an eye on the clock.":"A study question, a pep talk, or just company?";
   AiAdd(new Message("assistant",hi));
   foreach(var m in aiShown)AiAdd(m);
   if(aiBusy)AiAdd(new Message("system",a.name+" is thinking…"));

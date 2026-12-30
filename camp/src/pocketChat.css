@@ -44,3 +44,6 @@ dialog.moonPhone[open]{color-scheme:dark;position:fixed;inset:0;display:flex;fle
 .moonPhone .moonGlyph{display:inline-block;vertical-align:-.23em;line-height:1.25em;width:1.25em;height:1.25em;color:transparent;text-shadow:none;overflow:hidden;background:url('/emoji.png') no-repeat;background-size:1200% 3500%}
 .moonPhone .moonLog article,.moonPhone .moonSystem{flex:none}
 .moonPhone .moonBubble img{min-width:28px;min-height:28px}
+.moonPhone .chatHold{margin:auto;padding:32px;line-height:1.6}
+.moonPhone .chatHold button{padding:12px;background:#315459}
+.moonPhone .chatHold~*{display:none!important}

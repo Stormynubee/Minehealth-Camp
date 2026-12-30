@@ -39,7 +39,10 @@ public partial class Cat {
   readonly uint[] pixels=new uint[W*H];
   readonly WriteableBitmap bitmap=new WriteableBitmap(W,H,96,96,PixelFormats.Bgra32,null);
   const uint Outline=0x352338,Cream=0xFFF6E4,Ivory=0xFFFCF3,Milk=0xF6D3BD,
-    Rose=0xFF8798,Peach=0xFFB89D,Berry=0xB64962,Sun=0xFFC342,Shine=0xFFF69C;
+    Rose=0xFF8798,Peach=0xFFB89D,Berry=0xB64962,Sun=0xFFC342,Shine=0xFFF69C,
+    AquaDeep=0x2A6C92,Aqua=0x46B5D8,AquaMid=0x77DDF1,AquaFoam=0xBDF6FF,
+    Porcelain=0xF4FBFB,PorcelainShade=0xC8DFE6;
+  public const double SipTime=3.9;
   sealed class Fur {
    public readonly uint main,light,shade,patch,stripe,band,rim,iris;
    public Fur(uint m,uint l,uint s,uint p,uint a,uint b,uint r,uint i){
@@ -82,6 +85,17 @@ public partial class Cat {
    art.bitmap.WritePixels(new Int32Rect(0,0,W,H),art.pixels,W*4,0);
    var ball=new CroppedBitmap(art.bitmap,new Int32Rect(0,0,17,17));
    ball.Freeze();return ball;
+  }
+  public static ImageSource WaterDrop(){
+   var art=new Player();
+   art.Bar(7,2,3,1,Outline);art.Bar(6,3,5,1,Outline);art.Bar(5,4,7,2,Outline);
+   art.Oval(8,10,5,4,Outline);
+   art.Bar(7,4,3,3,Aqua);art.Oval(8,10,4,3,Aqua);
+   art.Oval(8,11,3,2,AquaMid);
+   art.Bar(6,8,2,2,AquaFoam);art.Dot(6,7,Ivory);art.Dot(9,12,AquaDeep);
+   art.bitmap.WritePixels(new Int32Rect(0,0,W,H),art.pixels,W*4,0);
+   var drop=new CroppedBitmap(art.bitmap,new Int32Rect(0,0,17,17));
+   drop.Freeze();return drop;
   }
   public Player(){
    ClipToBounds=true;
@@ -468,10 +482,66 @@ public partial class Cat {
    foreach(uint pixel in pixels)if(pixel!=0)count++;
    return count;
   }
+  public int WaterPixels(){
+   Paint();
+   int count=0;
+   foreach(uint pixel in pixels){
+    uint c=pixel&0xFFFFFF;
+    if(c==Aqua||c==AquaMid||c==AquaDeep||c==AquaFoam||c==Porcelain||c==PorcelainShade)count++;
+   }
+   return count;
+  }
+  public int FrameChecksum(){
+   Paint();
+   int hash=17;
+   foreach(uint pixel in pixels)hash=unchecked(hash*31+(int)(pixel&0xFFFFFF));
+   return hash;
+  }
+  void SipBowl(int x,int y,double elapsed,double slurp){
+   double arrive=PoseWeight(elapsed,0,.16,3.15,3.68);
+   if(arrive<=0)return;
+   int py=y+R(Math.Sin(elapsed*5.2)*slurp);
+   Oval(x,py+4,9,2,Outline);
+   Oval(x,py+3,8,2,Outline);
+   Oval(x,py+2,7,2,Porcelain);
+   Bar(x-5,py+3,10,1,PorcelainShade);
+   Oval(x,py+1,9,2,Outline);
+   Oval(x,py+1,8,1,Porcelain);
+   Oval(x,py+1,7,1,Aqua);
+   Bar(x-4,py+1,4,1,AquaFoam);
+   Dot(x-5,py+1,Ivory);Dot(x+3,py+2,AquaDeep);
+   double lap=slurp*(.55+.45*Math.Sin((elapsed-1.0)*14));
+   if(lap>.25){
+    int r=R(2+2*Math.Abs(Math.Sin(elapsed*5.5)));
+    Dot(x-r,py+1,AquaFoam);Dot(x+r-1,py+1,AquaFoam);
+   }
+  }
+  void SipTongue(int x,int y,double elapsed,double dip,double slurp){
+   if(dip<=.72||slurp<=.05)return;
+   double lap=slurp*(.56+.44*Math.Sin((elapsed-1.05)*15.2));
+   if(lap>.08){
+    int reach=R(1+3*lap);
+    Bar(x+1,y+9,1,reach,Rose);
+    Dot(x+1,y+9+reach,Berry);
+    if(lap>.55){
+     int dx=55+R(4*Math.Sin(elapsed*6.2));
+     int dy=45-R(2*lap+2*Math.Abs(Math.Sin(elapsed*5.1)));
+     Dot(dx,dy,AquaFoam);Dot(dx+1,dy+1,AquaMid);
+    }
+   }
+   if(elapsed>2.85&&elapsed<3.65){
+    int glint=R((elapsed-2.85)*18);
+    if(glint<4){Dot(61-glint,43,AquaFoam);Dot(62-glint,44,Aqua);}
+   }
+  }
   void PaintCat(){
    var k=pet;
    fur=coats[coat];
    double time=k.age;
+   double sipElapsed=k.sip>=0?time-k.sip:-1;
+   bool sipOn=sipElapsed>=0&&sipElapsed<SipTime&&!k.Reacting&&(game==Game.Perch||k.y<=0);
+   double dip=sipOn?PoseWeight(sipElapsed,.05,.62,2.75,3.5):0;
+   double slurp=sipOn?PoseWeight(sipElapsed,.72,1.05,2.3,2.68):0;
    double beat=Kitten.SwipeDuration-k.swipe;
    double wind=PoseWeight(beat,0,.2,.24,.39),reach=PoseWeight(beat,.24,.425,.49,.81);
    double lift=PoseWeight(beat,0,.22,.63,Kitten.SwipeDuration);
@@ -481,6 +551,7 @@ public partial class Cat {
    // Neither the wave nor the full face-covering trick runs on a perch.
    double idle=game==Game.Perch?Still:game==Game.Tricks?(t+(second?8:0))%21:-1;
    double free=(1-Ease(k.rest))*(1-air)*(k.Reacting?0:1)*(1-k.point);
+   free*=(1-Math.Min(1,Math.Max(dip,slurp)));
    bool pinned=game==Game.Perch;
    if(pinned)free*=1-Visitor;
    if(game==Game.Tricks)free*=PoseWeight(t,0,.7,20,21);
@@ -520,6 +591,11 @@ public partial class Cat {
    head+=R(2*wash+2*rub+2*peek-2*yawn+drop);
    head=Math.Max(21,head);
    cx+=R(-8*drop-3*wave+rub*2+track*5-2*peek);
+   if(sipOn){
+    body+=R(2*dip);
+    head+=R(11*dip);
+    cx+=R(4*dip+Math.Sin(sipElapsed*8.4)*.6*slurp);
+   }
    double point=k.point*(1-air)*(1-rest);
    double near=wave+wash+knead+peek+pads+point,far=knead+peek+pads;
    double nx=65+4*hello,ny=27-4*hello;
@@ -547,8 +623,11 @@ public partial class Cat {
     Leg(42,body+2,true,false,air,rest,0,far,fx,fy);
     Leg(42,body+2,true,true,air,rest,0,near,nx,ny);
    }
-   Face(cx,head,time,rest>.5||stretch>.55||yawn>.45||rub>.55||land>1,
+   int faceX=cx+R(3*profile*(1-pads));
+   Face(cx,head,time,rest>.5||stretch>.55||yawn>.45||rub>.55||land>1||dip>.35||slurp>.45,
      happy||wave>.65||knead>.7,mad,profile*(1-pads),Math.Max(yawn,.6*drop),R(track*2+point));
+   if(sipOn&&sipElapsed<3.7)SipBowl(55,47,sipElapsed,slurp);
+   if(sipOn)SipTongue(faceX,head,sipElapsed,dip,slurp);
    if(wash+peek+wave+point>0)Leg(42,body+2,true,true,air,rest,0,near,nx,ny);
    if(peek>0)Leg(42,body+2,true,false,air,rest,0,far,fx,fy);
    if(wave>.6){Spark(70,14+R(hello*3),Shine);}

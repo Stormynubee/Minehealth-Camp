@@ -327,6 +327,15 @@ string text=await w.ExecuteScriptAsync("document.body.innerText");File.WriteAllT
   }else if(m.ContainsKey("explicit")&&object.Equals(m["explicit"],true))Emit(new{type="native-retry"});
   break;
 #endif
+ case "lecture-plan":
+ if(!Boot.Test){
+  var planFile=new FileInfo(Path.Combine(Boot.Home,"lecture-plan.json"));
+  if(planFile.Exists&&planFile.Length<=512000){
+   var days=json.DeserializeObject(File.ReadAllText(planFile.FullName));
+   Emit(new{type="lecture-plan",days,version=planFile.LastWriteTimeUtc.Ticks.ToString()});
+  }
+ }
+ break;
  case "internet-code":
  try{
  if(Boot.Test)throw new IOException();

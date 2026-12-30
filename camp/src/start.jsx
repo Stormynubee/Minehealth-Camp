@@ -13,6 +13,7 @@ import './feedback'
 import {autoUpdate,reviewUpdate} from './autoUpdate'
 import UpdatePrompt from './UpdatePrompt'
 import Practice from './Practice'
+import {receiveLectures,lectureNow,chatHold} from './lectures'
 import Battle from './Battle'
 import Boards,{BoardDriver} from './Boards'
 import {SoundRoom} from './Sound'
@@ -46,11 +47,19 @@ class Boundary extends React.Component{
  render(){return this.state.bad?<div className="panel">This view could not load. Your other tools are available. <a href="#Camp">Back to camp</a></div>:this.props.children}}
 function SettingsLink({ready}){
  const {star}=useDuo()
+ const [quiet,mute]=useState(()=>!!chatHold())
  useEffect(()=>{
-  if(phone)send('room-star',{lit:!!star})
- },[star])
+  if(!phone)return
+  const update=()=>mute(!!chatHold())
+  update()
+  const timer=setInterval(update,1000)
+  return ()=>clearInterval(timer)
+ },[])
+ useEffect(()=>{
+  if(phone)send('room-star',{lit:!!star&&!quiet})
+ },[star,quiet])
  return <div className="settings"><a href="#Sync" title="Sync and backups" aria-label="Sync and backups">
-  <Settings size={21}/>{phone&&star&&<i className="moonStar" aria-label="New activity"/>}</a>
+  <Settings size={21}/>{phone&&!quiet&&star&&<i className="moonStar" aria-label="New activity"/>}</a>
   {ready&&<button type="button" className="updateMark" aria-label="Review update" onClick={reviewUpdate}>↑</button>}</div>
 }
 function Main(){
@@ -68,6 +77,7 @@ function Main(){
  return ()=>{off();clearInterval(ticker);window.removeEventListener('hashchange',nav);window.removeEventListener('camp-import',imported)}},[])
  let [View,,name]=pages[key],p=profile(),t=theme(),sub=!!catalog[key]
  React.useLayoutEffect(()=>{document.documentElement.dataset.accent=t.accent;document.documentElement.dataset.motion=String(t.motion);document.title='Minehealth | '+name},[t.accent,t.motion,key])
+ useEffect(()=>{if(entered)return receiveLectures()},[entered])
  if(!entered)return <><Landing enter={()=>{window.scrollTo(0,0);enter(true)}}/><div className="welcomeWindow"><WindowControls/></div></>
  return <SoundRoom><BoardDriver/><Rewards/><QuietDriver/><Toaster theme="dark" position="top-center"/><TimerDriver/><DuoDriver/>
  <div className="skybar"><div className="bar"><a className="brand" href="#Camp"><Item name="grass" size={40}/><span>Mine<b>health</b></span></a>
@@ -81,7 +91,8 @@ function Main(){
 window.addEventListener('unhandledrejection',()=>toast.error('Could not finish that action. Check storage and try again.'))
 document.addEventListener('click',e=>{const a=e.target.closest('a');if(a&&a.target==='_blank'&&(window.chrome?.webview||window.CampAndroid)){e.preventDefault();if(/^https?:\/\//i.test(a.href))send('link',{url:a.href})}})
 init().then(async()=>{
- if(!location.hash&&get('local/openPractice',false))location.replace('#Practice')
+ if(!location.hash&&lectureNow())location.replace('#Camp')
+ else if(!location.hash&&get('local/openPractice',false))location.replace('#Practice')
  else if(!location.hash&&get('local/openBoards',false))location.replace('#Boards')
  if(get('local/timer')&&!get('clock/current'))await batch([['clock/current',get('local/timer')],['local/timer',null]])
  createRoot(document.getElementById('root')).render(<Main/>);startBridge()}).catch(()=>{window.campReady?.(true);document.getElementById('root').textContent='Device storage is unavailable. Reopen Minehealth without clearing its data.'})

@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState,useSyncExternalStore} from 'react'
 import {ArrowRight,ChevronLeft,ImagePlus,Smile,Send,Reply,X,Bell,BellOff} from 'lucide-react'
 import {phoneChat,useDuo,syncRoom} from './duo'
 import {onNative,send,status as deviceStatus,watchSync} from './bridge'
+import {chatHold} from './lectures'
 import './pocketChat.css'
 
 // Earlier Android shells receive the web update before native assets arrive.
@@ -64,11 +65,19 @@ async function photo(file){
 
 export default function PocketChat(){
  const {configured,paired,mobile,online}=useDuo()
+ const [hold,lock]=useState(()=>chatHold())
+ useEffect(()=>{
+  const check=()=>lock(chatHold())
+  const timer=setInterval(check,1000)
+  document.addEventListener('visibilitychange',check)
+  return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',check)}
+ },[])
  const [code,setCode]=useState(''),[mode,open]=useState(''),[help,setHelp]=useState(false)
  useEffect(()=>{if(!paired)open('')},[paired])
  if(!configured)return null
  function go(e){
   e.preventDefault()
+  if(chatHold()){lock(chatHold());setHelp(true);return}
   const entry=code.trim()
   setCode('')
   if(!['cookie','🍪','🍪🍪'].includes(entry)){setHelp(false);return}
@@ -82,12 +91,13 @@ export default function PocketChat(){
     autoCapitalize="none" spellCheck={false} value={code} onChange={e=>setCode(e.target.value)}/>
    <button type="submit" aria-label="Open quick access"><ArrowRight size={20}/></button>
   </form>
-  {help&&!paired&&<p>On your PC choose Show pairing QR → Device sync + Room. Tap Scan PC code below, or <a href="#Together">open Room</a> for a Room-only code.</p>}
-  {mode&&paired&&<Conversation history={mode==='history'} close={()=>open('')}/>}
+  {hold&&(help||mode)&&<small role="status">{hold}</small>}
+  {help&&!hold&&!paired&&<p>On your PC choose Show pairing QR → Device sync + Room. Tap Scan PC code below, or <a href="#Together">open Room</a> for a Room-only code.</p>}
+  {mode&&paired&&<Conversation hold={hold} history={mode==='history'} close={()=>open('')}/>}
  </div>
 }
 
-function Conversation({history,close}){
+function Conversation({history,close,hold}){
  const dialog=useRef(),log=useRef(),input=useRef(),picker=useRef(),picking=useRef(false)
  const session=useRef({tag:'',room:'',ids:null,writing:0,closed:false,hidden:prior(),show:history})
  const [items,list]=useState([]),[text,edit]=useState(''),[image,attach]=useState(''),[status,setStatus]=useState('Connecting…')
@@ -124,11 +134,11 @@ function Conversation({history,close}){
   })
   resize.observe(pane)
   async function read(){
-   if(s.closed||reading||document.hidden)return
+   if(s.closed||reading||document.hidden||chatHold())return
    reading=true
    try{
     const box=await phoneChat('thread',{value:s.tag})
-    if(s.closed)return
+    if(s.closed||chatHold())return
     if(!box.paired||s.room&&box.room!==s.room){close();return}
     s.room=box.room
     if(box.chime&&localStorage.getItem('camp.pocket.heard')!==box.chime.id){
@@ -171,7 +181,7 @@ function Conversation({history,close}){
   }
  },[])
  async function action(op,value='',replyTo='',media=''){
-  if(busy||!s.room||s.closed)return
+  if(busy||!s.room||s.closed||chatHold())return
   setBusy(true);tell('')
   try{
    const result=await phoneChat(op,{room:s.room,value,replyTo,image:media,coat:0})
@@ -204,7 +214,13 @@ function Conversation({history,close}){
   send('room-alerts',{enabled:!alerts})
   notify(!alerts)
  }
+ useEffect(()=>{
+  if(hold){typing(false);send('room-view',{open:false})}
+  else send('room-view',{open:true})
+ },[hold])
  return <dialog ref={dialog} className="moonPhone" aria-label="Moonrise" onCancel={e=>{e.preventDefault();close()}}>
+  {hold&&<section className="chatHold"><strong>{hold}</strong><p>Your draft stays here while this window is open.</p><button onClick={close}>Close Moonrise</button></section>}
+
   <header>
    <button onClick={close} aria-label="Close Moonrise"><ChevronLeft/></button>
    <div><strong>Moonrise</strong><small role="status">{status}</small></div>

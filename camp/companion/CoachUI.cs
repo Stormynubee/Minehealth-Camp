@@ -98,6 +98,11 @@ public partial class Cat {
   a.snooze=e.time+minutes*60000L;ResetCoach();Save();
  }
  async void Recover(Visit visit,string cue){
+  if(Learning){
+   ShowCard("BACK TO YOUR LESSON",e.slot.name,LessonCue(),
+    Row(Choice("Back to lecture",()=>{coach.Approve(visit);EndCard();},Mint),Choice("Open plan",()=>{EndCard();Open(0);},Light)),false);
+   returnCard=true;return;
+  }
   bool repeat=cue=="again"||cue=="smaller";
   string method=repeat?"example":"recall";
   var go=Choice("Start with recall",()=>StudyOne(false,method),Mint);
@@ -213,6 +218,7 @@ public partial class Cat {
   }
  }
  void AskCoach(Visit v,bool preview){
+  if(!preview&&Learning){Recover(v,"resume");return;}
   bool study=v.Kind==Activity.Study;
   int used=preview?6:coach.Used;
   bool over=!study&&used>=v.Minutes;

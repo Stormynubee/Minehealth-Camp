@@ -30,6 +30,16 @@ function start(m,{q,reason},subject='',results=[]){
  return {date:day(),id:uid(),at:Date.now(),qid:q.id,card:JSON.stringify(q),seed:m.log.length,
   subject,reason,results,paper:!q.choices.length,help:0,assisted:false,compare:false,done:null}
 }
+export async function startLessonQuestion(id){
+ const m=board(),q=m.deck.find(c=>c.id===id&&usable(c))
+ if(!q){toast('That question is hidden or unavailable. Use the example from your lesson.');return}
+ if(activeBoard()){location.hash='Boards';return}
+ const pending=get(key)
+ if(pending?.qid===id&&!pending.done&&pending.date===day()){location.hash='Practice';return}
+ if(pending&&!pending.done&&pending.date===day()&&!confirm('Replace the unfinished practice question with this lesson?'))return
+ await put(key,start(m,{q,reason:'Today’s lesson'},q.subject))
+ location.hash='Practice'
+}
 function submission(run,q,right,index=null,marks){
  const at=Date.now(),result=!right?'missed':run.assisted?'guided':run.guess?'guessed':'clean'
  const event={id:run.id,at,date:day(),qid:q.id,subject:q.subject,secs:Math.max(1,Math.round((at-run.at)/1000)),

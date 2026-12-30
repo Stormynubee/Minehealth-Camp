@@ -35,6 +35,12 @@ public partial class Cat {
  public Cat(bool qa){
    forestTest=qa;
    a=qa?new State():Store.Load();e=new Engine(a);
+   if(!qa&&Engine.PrivatePlan&&a.lectureVersion!=Engine.Days[0].entries[0].id){
+    a.lectureVersion=Engine.Days[0].entries[0].id;
+    a.work=a.forestMinutes=120;a.rest=20;
+    // A paused round from an earlier day must not hide the new calendar.
+    if(a.paused>0&&a.end<Engine.Now()&&Engine.India(a.end).Date<Engine.India(Engine.Now()).Date)e.Reset();
+   }
    e.Tick(qa?new DateTimeOffset(2026,12,25,11,56,0,TimeSpan.FromHours(5.5)).ToUnixTimeMilliseconds():Engine.Now());
  }
  Rect Bounds(){
@@ -121,6 +127,11 @@ public partial class Cat {
  void Update(){Save();Animate();if(panel!=null&&panel.IsVisible)Open(page);Refresh();}
  void LaunchDesk(){
    try{
+     if(Engine.PrivatePlan){
+      string path=Store.FileOf("Focusdesk-Lectures.html");
+      File.WriteAllText(path,LecturePlan.Embed("desk"));
+      Process.Start(new ProcessStartInfo(path){UseShellExecute=true});return;
+     }
      string local=Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location),"Focusdesk-Camp.html");
      if(!File.Exists(local)){local=Store.FileOf("Focusdesk-Camp.html");Directory.CreateDirectory(Store.Folder);if(!File.Exists(local))File.WriteAllBytes(local,Store.Bytes("desk"));}
      Process.Start(new ProcessStartInfo(local){UseShellExecute=true});
@@ -266,7 +277,7 @@ public partial class Cat {
    if(e.Scope!=oldscope)actionTo=0;
   }
   if(end&&planting&&a.mode=="break")Petal("grown");
-  ForestBeat();
+  ForestBeat();ChatBreakBeat();WaterBeat();
   Refresh();CheckPlay();counts++;
 #if CAMP_UPDATES
    MarkUpdate(NativeUpdate.Available>0);ApplyPetUpdate(false);
@@ -307,6 +318,7 @@ public static class Program{
    if(!single){if(!args.Contains("--signin")){try{using(var ev=EventWaitHandle.OpenExisting(@"Local\Miso_Show_v1"))ev.Set();}catch{}}return 0;}
    using(var show=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\Miso_Show_v1")){
     var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
+    Engine.LoadLectures();
     var cat=new Cat(false);
     app.Startup+=delegate{cat.Start(args.Contains("--signin"));};
     var reg=ThreadPool.RegisterWaitForSingleObject(show,delegate{app.Dispatcher.BeginInvoke(new Action(cat.Activate));},null,-1,false);

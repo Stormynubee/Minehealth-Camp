@@ -154,7 +154,7 @@ public partial class Cat {
     bool done=a.done.Contains(e.slot.id);
     controls=Row(Btn(done?"Undo done":"Mark done",()=>{e.Toggle(e.slot);Play(4);Update();},done?Mint:Ink,done?Ink:White,39),Btn("Day plan",()=>Open(4),Light,Ink,39));
   }else controls=Row(Btn("Day plan",()=>Open(4),Ink,White,38),Btn("Talk to "+(a.name.Length>9?"cat":a.name),()=>Open(1)));
-  var desc=T(e.Instruction,14,Muted);desc.LineHeight=19;
+  var desc=T(Learning&&a.mode=="plan"?LessonCue()+" "+e.Instruction:e.Instruction,14,Muted);desc.LineHeight=19;
   var main=Box(Stack(dial,Gap(12),controls,Gap(11),desc),White,14,15,Line);
   var buttons=Row(Btn("Focus "+a.work+"m",()=>Personal("focus"),Gold,Ink,36),Btn("Rest "+a.rest+"m",()=>Personal("break"),Light),Btn("Play",()=>Play(5),Blush));
   var contents=Padded(main,Gap(10),buttons,Gap(10),Pair(T("UP NEXT",12,Muted,true),T(e.Next(),13,Ink,true)),Gap(10),

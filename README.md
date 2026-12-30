@@ -52,7 +52,7 @@ The community downloads start offline with a sample timetable. No account is nee
 
 ### Start with one question
 
-On web build 22, open **Camp → Study one question**. You can also start from Boards, Focus or a local Forest nudge. Leave the timer off if it gets in the way. Choose **Open here on launch** to go straight to a question after unlocking this device.
+On web build 24, open **Camp → Study one question**. You can also start from Boards, Focus or a local Forest nudge. Leave the timer off if it gets in the way. Choose **Open here on launch** to go straight to a question after unlocking this device.
 
 1. Read the prompt and try one step from memory. **First step** gives a cue. **Show an example** uses a different problem. Cover it, then try yours. The 68 built-in quick checks have individual cues and examples. Other questions use general study prompts for their subject.
 2. If you lose your place, choose **I lost focus** or **Save for later**. Camp keeps the question, choices and help on this device through the current study day (IST). A question edited or hidden on another device may change the selection.
@@ -61,6 +61,12 @@ On web build 22, open **Camp → Study one question**. You can also start from B
 Camp uses your review queue, active focus target, imported study block and next exam. **Pick for me** also rotates subjects when there's no plan. Changing subjects here leaves your Boards filters alone. Answering counts in Boards. Opening a timer, checking a hint or accepting a nudge earns no credit. Guided answers and guesses stay separate from independent successes.
 
 [How review works and what informed these choices](docs/camp/PRACTICE.md)
+
+### Lecture-first pre-board days
+
+On your PC, Minehealth can read a private `lecture-plan.json` from `%LOCALAPPDATA%\MinehealthCamp\`. Each teaching block guides 50 minutes of watching, 30 minutes of worked examples, 30 minutes of unaided attempts and 10 minutes of correction. Study blocks last 120 minutes with 20-minute breaks, including NSDR and yoga nidra, and each night leaves at least eight hours away from the desk. The file is never included in source commits or update packages.
+
+During study blocks and exams, chat, emotes and meows are closed on Windows and in Moonrise; they reopen during breaks and keep unsent drafts. Miso offers a gentle water cue every 30 active minutes with a short sip animation, skips exam time and pauses with the timer. Timers include 120 minutes. See [Private study schedules](docs/camp/BUILD.md#private-study-schedules) for the file format and tests.
 
 ### Fight your way along the Boss trail
 
@@ -167,9 +173,9 @@ Start with one quest. Camp shows the current study block, time remaining, water 
 
 ## Mochi’s focus check-in
 
-On web build 23, answer directly from Home, then write a related problem and check each mark. [How to study and recover after a distraction](docs/camp/PRACTICE.md).
+On web build 24, answer directly from Home, then write a related problem and check each mark. [How to study and recover after a distraction](docs/camp/PRACTICE.md).
 
-On Miso 3.7.35, right-click Mochi and choose **Study one question**. With Camp running, unlocked and updated to web build 23, this brings the practice screen forward. Finish any open question or draft first. If Camp is disconnected, Mochi offers a paper exercise. Manual practice and **Small goal** work with monitoring off.
+On Miso 3.7.37, right-click Mochi and choose **Study one question**. With Camp running, unlocked and updated to web build 24, this brings the practice screen forward. Finish any open question or draft first. If Camp is disconnected, Mochi offers a paper exercise. Manual practice and **Small goal** work with monitoring off.
 
 On Windows, double-tap Mochi or right-click the bunny and choose **Focus coach settings**. Select **Small goal** or **Preview** from the same menu. Click Mochi’s portrait on a check-in to adjust the coach. If the bunny is hidden, open **Miso → Settings → Mochi · Focus coach**. Hiding the pet leaves coach settings unchanged. Preview the check-in without sending anything. Enable it for focus timers and scheduled study, or select **All day** to include time outside sessions. Miso can run by itself with Minehealth closed. Snooze it for half an hour or stop watching from the pet menu.
 

@@ -1,5 +1,12 @@
 # Camp release history
 
+## Web build 24 and desktop 3.7.37 | Lecture-first days and protected breaks
+
+- A private lecture-first plan can be read from `%LOCALAPPDATA%\MinehealthCamp\lecture-plan.json`. It stays out of source commits and update packages. Each teaching block guides watch, worked example, attempt and correction with linked PCM written questions. Timers include 120 minutes and the plan defaults to 120 minutes of work and 20 minutes of rest.
+- During study blocks and exams, chat, emotes and meows pause on Windows and in Moonrise. They reopen during breaks and restore unsent drafts. The AI study tutor remains available.
+- Miso offers a gentle water cue every 30 active minutes during focus timers, linked Camp sessions and lecture blocks, skips exams, and shows a pixel-art sip animation or a small drop badge. The water counter is hidden on Home and habits while the lecture plan is active.
+- Windows and Miso 3.7.37 read the private plan; Windows passes it to the web client and Miso loads it directly. Android stays on native 3.7.32 and receives web build 24.
+
 ## Miso 3.7.36 | Desktop playground
 
 - Stay here clears motion immediately. The pets keep their spots during visits from butterflies, grooming, naps and pointer reactions. Micro reduces the width and height of the sprites by a quarter from Mini.

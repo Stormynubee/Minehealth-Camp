@@ -63,9 +63,11 @@ function Water({stat=false}){
 }
 export function Habits({edit=false}){
  let [name,set]=useState(''),list=habits()
- return <Card name="Daily habits" icon={HeartPulse} action={!edit?<a href="#Health">Manage →</a>:null}>{edit&&<Water/>}
+ return <Card name="Daily habits" icon={HeartPulse} action={!edit?<a href="#Health">Manage →</a>:null}>{edit&&!lectureNow()&&<Water/>}
  {list.map(([id,n])=><div key={id} className="line"><Tick done={checked(id)} label={n} on={async()=>{await tick(id);if(checked(id))celebrate("Habit checked",10)}}/><Item name={({walk:'boot',meditation:'lotus',sunlight:'sun',tidy:'book'})[id]||'star'} size={24}/><span className={'grow '+(checked(id)?'crossed':'')}>{n}</span>{edit?<button aria-label="Archive habit" className="flat" onClick={()=>{if(confirm('Archive this habit?'))put('config/habits',list.filter(h=>h[0]!==id))}}><Trash2 size={16}/></button>:<small className="gain">{checked(id)?'Done':'+10 XP'}</small>}</div>)}
  {edit&&<form className="row" onSubmit={e=>{e.preventDefault();if(name.trim()){put('config/habits',[...list,[uid(),name.trim()]]);set('')}}}><input value={name} maxLength="65" onChange={e=>set(e.target.value)} placeholder="New habit"/><button>Add</button></form>}</Card>}
+import Lecture from '../Lecture'
+import {lectureNow} from '../lectures'
 import {PracticeStart} from '../Practice'
 import {BoardLink} from '../Boards'
 export function Home(){
@@ -74,12 +76,12 @@ export function Home(){
  let a=alarms(),next=a.find(x=>x.time>time())||a[0],p=profile()
  let part=n<360?'night':n<720?'morning':n<1020?'afternoon':n<1320?'evening':'night',t=get('clock/current')
  const greeting='Good '+part+(p.name?', '+p.name:'')+'!'
- return <><PracticeStart/><Scene><small><Item name={part==='night'?'moon':'sun'} size={22}/>{now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short',timeZone:'UTC'})} <span>·</span> {time()} IST</small>
+ return <>{lectureNow()?<Lecture/>:<PracticeStart/>}<Scene><small><Item name={part==='night'?'moon':'sun'} size={22}/>{now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short',timeZone:'UTC'})} <span>·</span> {time()} IST</small>
  <h1 className={greeting.length>22?'long':''}>{greeting}</h1>
  <p>{t?.id?(t.phase==='rest'?'Break':t.subject||'Focus')+' · '+stamp(remaining(t))+(t.end?' left':' paused'):slot?.id.startsWith('example-')?'Example schedule · Use your own study plan':slot?<><b>{slot.shortName}</b> <span>·</span> {slot.end-n} min left{slot.keep?' · KEEP':slot.optional?' · Optional +':''}</>:'Ready for your next quest?'}</p>
  {!t?.id&&slot?.ref&&!slot.id.startsWith('example-')&&<div className="reference">{slot.ref}</div>}
  <a className="primary" href={!t?.id&&slot?'#Focus/schedule':'#Focus'}>{t?.id?'Return to timer':slot?'Open schedule':'Open focus timer'} <ChevronRight size={17}/></a></Scene>
- <div className="meterrow">{[['focus','Focus today',minToday()+' min','Focus'],['flame','Streak',p.streak+(p.streak===1?' day':' days'),'Awards'],['clock','Next alarm',next?next.time:'Set alarm','Alarms']].map(([icon,label,value,dest])=><a key={label} href={'#'+dest}><Item name={icon} size={40}/><div className="grow"><small>{label}</small><strong>{value}</strong></div><ChevronRight size={17}/></a>)}<Water stat/></div>
+ <div className="meterrow">{[['focus','Focus today',minToday()+' min','Focus'],['flame','Streak',p.streak+(p.streak===1?' day':' days'),'Awards'],['clock','Next alarm',next?next.time:'Set alarm','Alarms']].map(([icon,label,value,dest])=><a key={label} href={'#'+dest}><Item name={icon} size={40}/><div className="grow"><small>{label}</small><strong>{value}</strong></div><ChevronRight size={17}/></a>)}{!lectureNow()&&<Water stat/>}</div>
  <BoardLink/><Shortcuts/><TravelKit><QuestList/><Habits/></TravelKit></>}
 export function Schedule(){
  useTick()
@@ -104,6 +106,7 @@ export function Schedule(){
  const active=d===today&&d.entries.find(b=>time()>=fmt(b.start)&&time()<fmt(b.end))
  const ix=plan.indexOf(d),dateLabel=x=>new Date(x.date+'T00:00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
  return <><div className="switcher"><a className={chart?'chosen':''} href="#Focus/schedule"><Item name="book" size={21}/>Schedule</a><a className={!chart?'chosen':''} href="#Focus"><Item name="focus" size={21}/>Timer</a></div>
+ {d===today&&lectureNow()&&<Lecture/>}
  <div className={'cols planner '+(chart?'chart':'round')}><Card name="Pre-Board 2" icon={BookOpen} action={<small>Day {ix+1} of {plan.length}</small>}>
  <div className="planDate"><button aria-label="Previous day" disabled={!ix} onClick={()=>select(plan[ix-1].date)}>←</button>
  <select aria-label="Plan date" value={date} onChange={e=>select(e.target.value)}>{plan.map(x=><option key={x.date} value={x.date}>{dateLabel(x)}</option>)}</select>
@@ -111,6 +114,7 @@ export function Schedule(){
  {today&&d!==today&&<button className="textbtn" onClick={()=>select(today.date)}>Back to today</button>}
  <details><summary>Load study plan</summary>
  <label>Import schedule (.json)<input type="file" style={{maxWidth:'100%'}} aria-label="Import schedule" accept=".json,application/json" onChange={e=>{loadPlan(e.target.files[0]);e.target.value=''}}/></label>
+ {validPlan(get('local/previousPlan'))&&<button onClick={async()=>{if(confirm('Restore the plan saved before the lecture schedule?')){await put(planKey,get('local/previousPlan'));select(null)}}}>Restore previous plan</button>}
  {get(planKey)&&<button onClick={async()=>{if(confirm('Restore the bundled schedule on paired devices? Previous ticks stay saved.')){await put(planKey,null);select(null)}}}>Restore bundled schedule</button>}</details>
  <p><strong>{d.brief}</strong></p><p>{d.note}</p>
  {active&&<button className="jumpTo" onClick={()=>{let row=document.querySelector('.activeSlot');if(row){row.open=true;row.scrollIntoView({block:'center'})}}}>Now · {active.shortName} ↓</button>}

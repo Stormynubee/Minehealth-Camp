@@ -10,6 +10,6 @@ if __name__ == "__main__":
     run(["node", "tests/board_engine.mjs"], cwd=root, check=True)
     run(["node", "tests/first_steps.mjs"], cwd=root, check=True)
     run(["node", "tests/pcm_paper.mjs"], cwd=root, check=True)
-    for name in ["release_source", "auto_update", "room_config", "study_plan", "qr", "battle", "practice", "practice_path", "board_ui", "time37", "relay_test", "lake", "feedback", "ui", "timer", "paired", "together", "sync", "visual"]:
+    for name in ["release_source", "auto_update", "room_config", "study_plan", "lectures", "qr", "battle", "practice", "practice_path", "board_ui", "time37", "relay_test", "lake", "feedback", "ui", "timer", "paired", "together", "sync", "visual"]:
         print(f"Checking {name}", flush=True)
         run([sys.executable, "-B", "-u", f"tests/{name}.py"], cwd=root, check=True)

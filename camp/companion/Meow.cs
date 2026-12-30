@@ -62,7 +62,7 @@ public partial class Cat {
   return canvas;
  }
  void PlayMeowSound(string id){
-  if(forestTest)return;
+  if(forestTest||ChatLockActive)return;
   try{
    int pick=1;
    if(!String.IsNullOrEmpty(id)){
@@ -122,7 +122,7 @@ public partial class Cat {
  void RefreshStar(){
   if(exiting)return;
   var target=MeowTarget();
-  if(!a.starLit||target==null||!target.IsVisible){
+  if(ChatLockActive||!a.starLit||target==null||!target.IsVisible){
    if(star!=null&&star.IsVisible){star.Hide();star.Content=null;}
    return;
   }
@@ -151,7 +151,7 @@ public partial class Cat {
   Place(meowMoon,target.Left+target.Width/2-meowMoon.Width/2,target.Top-meowMoon.Height+Math.Min(12,target.Height*.14));
  }
  void ShowMeowMoon(){
-  if(exiting)return;
+  if(exiting||ChatLockActive)return;
   if(meowMoon==null){
    meowMoon=Glass(108,94,true);meowMoon.ShowActivated=false;meowMoon.Title="Miso • Meow";meowMoon.ShowInTaskbar=false;meowMoon.WindowStartupLocation=WindowStartupLocation.Manual;
    meowMoon.IsVisibleChanged+=delegate{RefreshStar();};
@@ -191,7 +191,13 @@ public partial class Cat {
   }else meowMoon.Opacity=1;
   meowTrack.Start();
  }
+ void SilenceChatAlerts(){
+  if(meowTrack!=null)meowTrack.Stop();
+  if(meowMoon!=null&&meowMoon.IsVisible)meowMoon.Hide();
+  try{if(meowPlayer!=null)meowPlayer.Stop();}catch{}
+ }
  void ReceiveMeow(string id,int coat){
+  if(ChatLockActive){QueueChatBreakMeow(id,coat);return;}
   PlayMeowSound(id);
   if(!forestTest)Play(4);
   ShowMeowMoon();
