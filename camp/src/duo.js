@@ -3,7 +3,6 @@ import {seal,openBox,send,onNative,win,phone} from './bridge'
 import {uid} from './store'
 import {encode,decode} from './morse'
 import {emoteFor,validCoat} from './emoteCatalog'
-import {chatHold} from './lectures'
 import {isChat,isNote,validImage,sealChat,readChat,appendChat,validThread,thread,migrateChat} from './roomChat'
 import cloud from './roomConfig'
 import {roomLive} from './roomLive'
@@ -429,11 +428,10 @@ async function petMail(r){
 // The phone uses the same sealed queue and room checks as the desktop client.
 // Device sync credentials never grant access to this interface.
 export async function phoneChat(op,request={}){
- if(chatHold()&&!(op==="typing"&&request.value==="0"))throw Error(chatHold())
  if(!phone||!state.paired||!petHandle)throw Error('Link this phone in Room first.')
  const result=await petMail({op,room:petHandle,...request})
  if(result.error)throw Error(result.error)
- if(op==='thread'&&!chatHold()&&result.incomingId&&result.incomingId===view.star&&!document.hidden&&document.querySelector('dialog.moonPhone[open]')){
+ if(op==='thread'&&result.incomingId&&result.incomingId===view.star&&!document.hidden&&document.querySelector('dialog.moonPhone[open]')){
   localStorage.setItem(key+'.read',result.incomingId)
   refresh()
  }

@@ -315,7 +315,6 @@ public partial class Cat {
  }
  void ShowChat(){
   if(exiting)return;
-  if(ChatLockActive){CloseChatForBreak();ShowChatLockNotice();return;}
   EnsureChat();
   if(chat.IsVisible){FocusChatWindow();return;}
   if(chat.Content==null)chat.Content=BuildChatRoot();
@@ -333,7 +332,7 @@ public partial class Cat {
  void ClearThread(){
   loadedIds=null;showHistory=false;reconnecting=false;threadTag="";otherTyping=false;typingAt=0;
   chats.Clear();chatListKey="";chatRoom="";chatPaired=false;
-  pendingImage=partnerDraft="";chatBreakReply="";emojiCategory="All";SetReply(null);
+  pendingImage=partnerDraft="";emojiCategory="All";SetReply(null);
   if(question!=null){question.Clear();question.IsUndoEnabled=false;question.IsUndoEnabled=true;}
   if(search!=null){search.Clear();search.IsUndoEnabled=false;search.IsUndoEnabled=true;searchRow.Visibility=Visibility.Collapsed;}
   reactionBar=null;
@@ -350,7 +349,6 @@ public partial class Cat {
  }
  void HideChat(){
   if(!ChatVisible&&!minimized)return;
-  if(ChatLockActive){CloseChatForBreak();return;}
   RememberHistory();SetTyping(false);
   if(!forestTest&&chatRoom!="")DismissThread(chatRoom);
   minimized=notifyOpen=false;
@@ -521,9 +519,7 @@ public partial class Cat {
   var dismiss=Btn("×",()=>SetReply(null),ChatSubtle,ChatDim,28,14);dismiss.ToolTip="Cancel reply";
   replyBar=Box(Pair(replyText,dismiss),ChatSubtle,6,10,ChatSubtle);
   replyBar.Margin=new Thickness(0,0,0,7);composer.Children.Add(replyBar);
-  string pendingReply=replyId!=""?replyId:chatBreakReply;
-  var replyLine=chats.FirstOrDefault(m=>m.id==pendingReply);
-  SetReply(replyLine??(pendingReply!=""?new ChatLine{id=pendingReply,text="Earlier message"}:null));
+  SetReply(chats.FirstOrDefault(m=>m.id==replyId));
   previewHost=new Border{Visibility=Visibility.Collapsed,Margin=new Thickness(0,0,0,7),CornerRadius=new CornerRadius(12),Background=C(ChatSubtle),BorderBrush=C(ChatEdge),BorderThickness=new Thickness(1),Padding=new Thickness(7)};
   var prevGrid=new Grid();
   prevGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
@@ -710,13 +706,12 @@ public partial class Cat {
  }
  void SetReply(ChatLine m){
   replyId=m==null?"":m.id;
-  if(m==null)chatBreakReply="";
   if(replyBar==null)return;
   replyBar.Visibility=m==null?Visibility.Collapsed:Visibility.Visible;
   AddEmojiRuns(replyText,m==null?"":"↩   "+Snippet(m),15);
  }
  async void ReactTo(ChatLine m,string glyph){
-  if(ChatLockActive||reconnecting||chatSending||!ChatVisible||chatRoom=="")return;
+  if(reconnecting||chatSending||!ChatVisible||chatRoom=="")return;
   int session=chatSession;
   chatSending=true;UpdateChatControls();
   try{
@@ -725,7 +720,6 @@ public partial class Cat {
   }finally{chatSending=false;UpdateChatControls();PollChat();}
  }
  void ShowReactions(StackPanel row,ChatLine m,HorizontalAlignment align){
-  if(ChatLockActive)return;
   bool close=reactionBar!=null&&reactionBar.Parent==row;
   if(reactionBar!=null)((Panel)reactionBar.Parent).Children.Remove(reactionBar);
   reactionBar=null;
@@ -840,21 +834,15 @@ public partial class Cat {
   try{chatScroll.UpdateLayout();chatScroll.ScrollToEnd();}catch{}
  }
  void UpdateChatControls(){
-  bool locked=ChatLockActive;
-  if(question!=null&&chatHint!=null){
-   chatHint.Text=locked?ChatLockText:"Write a message…";
-   chatHint.Visibility=question.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
-  }
-  if(question!=null&&question.IsEnabled==locked)question.IsEnabled=!locked;
-  bool ready=!locked&&chatPaired&&chatRoom!=""&&String.IsNullOrEmpty(chatError);
-  if(sendButton!=null)sendButton.IsEnabled=!locked&&!chatSending&&ready&&(partnerDraft.Trim()!=""||pendingImage!="");
-  foreach(var b in quickButtons)if(b!=null&&b!=chatMeowBtn)b.IsEnabled=!locked&&!chatSending&&ready;
+  if(question!=null&&chatHint!=null)chatHint.Visibility=question.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
+  bool ready=chatPaired&&chatRoom!=""&&String.IsNullOrEmpty(chatError);
+  if(sendButton!=null)sendButton.IsEnabled=!chatSending&&ready&&(partnerDraft.Trim()!=""||pendingImage!="");
+  foreach(var b in quickButtons)if(b!=null&&b!=chatMeowBtn)b.IsEnabled=!chatSending&&ready;
   if(previewHost!=null)previewHost.Visibility=pendingImage!=""?Visibility.Visible:Visibility.Collapsed;
   RefreshChatStatus();
  }
- async void DismissThread(string room){if(ChatLockActive)return;await MailCall("dismiss","","",room);}
+ async void DismissThread(string room){await MailCall("dismiss","","",room);}
  async void SetTyping(bool typing){
-  if(ChatLockActive){typingAt=0;return;}
   if(forestTest||reconnecting||chatRoom==""||!ChatVisible)return;
   long now=Engine.Now();
   if(typing?now-typingAt<1600:typingAt==0)return;
@@ -862,11 +850,9 @@ public partial class Cat {
   await MailCall("typing",typing?"1":"0","",chatRoom);
  }
  void RefreshChatStatus(){
-  bool locked=ChatLockActive;
   if(chatStatus!=null){
-   chatStatus.Text=locked?"Break only":reconnecting?"Reconnecting…":chatError=="Loading…"?"Connecting…":chatError!=""?"Check Room":!chatPaired?"Setup needed":!chatOnline?"Offline":otherTyping?"Typing…":chatPending>0?"Syncing…":"Up to date";
-   chatStatus.ToolTip=locked?ChatLockText:null;
-   chatDot.Fill=C(!locked&&chatPaired&&chatOnline&&chatError==""?Mint:Gold);
+   chatStatus.Text=reconnecting?"Reconnecting…":chatError=="Loading…"?"Connecting…":chatError!=""?"Check Room":!chatPaired?"Setup needed":!chatOnline?"Offline":otherTyping?"Typing…":chatPending>0?"Syncing…":"Up to date";
+   chatDot.Fill=C(chatPaired&&chatOnline&&chatError==""?Mint:Gold);
   }
   if(chatNotice!=null&&e.time>chatNoticeTo&&chatNotice.Visibility==Visibility.Visible)chatNotice.Visibility=Visibility.Collapsed;
   UpdateChatMeow();
@@ -902,7 +888,6 @@ public partial class Cat {
   }
  }
  void AttachImage(bool gifs=false){
-  if(ChatLockActive){ChatTell(ChatLockText);return;}
   var dia=new OpenFileDialog{Filter=gifs?"Animated GIF|*.gif":"Images|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All files|*.*",Title=gifs?"Choose a GIF":"Send an image"};
   int session=chatSession;
   pickingImage=true;
@@ -911,7 +896,6 @@ public partial class Cat {
   }finally{pickingImage=false;}
  }
  void AttachFile(string path){
-  if(ChatLockActive){ChatTell(ChatLockText);return;}
   try{
    var info=new FileInfo(path);
    if(!info.Exists||info.Length>25*1024*1024)throw new IOException();
@@ -926,7 +910,6 @@ public partial class Cat {
   }catch{ChatTell("Choose a PNG, JPG, BMP or GIF up to 25 MB.");}
  }
  void AttachBitmap(BitmapSource frame){
-  if(ChatLockActive){ChatTell(ChatLockText);return;}
   try{
    if((long)frame.PixelWidth*frame.PixelHeight>50000000)throw new IOException();
    string data=null;
@@ -950,17 +933,17 @@ public partial class Cat {
   }catch{ChatTell("Couldn’t attach that image. Choose a PNG, JPG, BMP or GIF.");}
  }
  async void PollChat(){
-  if(forestTest||exiting||!ChatVisible||chatFetching||chatSending||ChatLockActive)return;
+  if(forestTest||exiting||!ChatVisible||chatFetching||chatSending)return;
   int session=chatSession;
   chatFetching=true;
   try{
    var box=await MailCall("thread",threadTag,"",chatRoom);
-   if(session==chatSession&&ChatVisible&&!exiting&&!ChatLockActive){
+   if(session==chatSession&&ChatVisible&&!exiting){
     ApplyChat(box);
-    if(!reconnecting&&notifyOpen&&chatRoom!=""&&!ChatLockActive){
+    if(!reconnecting&&notifyOpen&&chatRoom!=""){
      notifyOpen=false;
      var notice=await MailCall("opened","","",chatRoom);
-     if(session==chatSession&&ChatVisible&&!ChatLockActive&&!notice.accepted)ChatTell("Opening notice unavailable. Check the room and app version.");
+     if(session==chatSession&&ChatVisible&&!notice.accepted)ChatTell("Opening notice unavailable. Check the room and app version.");
     }
    }
   }finally{chatFetching=false;}
@@ -1000,11 +983,10 @@ public partial class Cat {
    bool follow=changed||chatScroll==null||chatScroll.ScrollableHeight-chatScroll.VerticalOffset<48;
    chatListKey=key;chats=list;RebuildChat(follow);
   }else UpdateChatControls();
-  if(room!="")RestoreChatBreakReply();
-  if(ChatVisible&&room!=""&&!String.IsNullOrEmpty(box.incomingId)&&!ChatLockActive)SetStar(box.incomingId,false);
+  if(ChatVisible&&room!=""&&!String.IsNullOrEmpty(box.incomingId))SetStar(box.incomingId,false);
  }
  async Task<bool> SendChatValue(string text,string image){
-  if(ChatLockActive||reconnecting||chatSending||chatRoom==""||!ChatVisible)return false;
+  if(reconnecting||chatSending||chatRoom==""||!ChatVisible)return false;
   text=(text??"").Trim();image=image??"";
   if(text==""&&image=="")return false;
   if(text.Length>2000){ChatTell("Keep messages under 2000 characters.");return false;}
@@ -1026,7 +1008,6 @@ public partial class Cat {
   }finally{chatSending=false;UpdateChatControls();PollChat();}
  }
  async void SendPartner(){
-  if(ChatLockActive){ChatTell(ChatLockText);return;}
   if(chatSending||question.Text=="🍪🍪")return;
   string raw=question.Text,img=pendingImage;
   SetTyping(false);
@@ -1039,23 +1020,21 @@ public partial class Cat {
  }
  async void SendReaction(string emoji){await SendChatValue(emoji,"");}
  async void ChatSendMeow(){
-  if(ChatLockActive){ChatTell(ChatLockText);return;}
   if(reconnecting||chatSending||MeowLeft()>0||chatRoom==""||!ChatVisible)return;
   int session=chatSession;
   chatSending=true;UpdateChatControls();
   try{
    var result=await MailCall("chime","","",chatRoom);
    if(result.meowAt>a.meowAt){a.meowAt=result.meowAt;Save();}
-   if(session!=chatSession||!ChatVisible||ChatLockActive)return;
+   if(session!=chatSession||!ChatVisible)return;
    ChatTell(result.accepted?(result.online?"Meow sent.":"Meow queued."):"Couldn’t send a meow.");
   }finally{chatSending=false;UpdateChatControls();}
  }
  void UpdateChatMeow(){
   if(chatMeowBtn==null)return;
-  long left=MeowLeft();bool ready=left<=0;bool locked=ChatLockActive;
-  chatMeowBtn.IsEnabled=!locked&&chatPaired&&chatRoom!=""&&!chatSending&&String.IsNullOrEmpty(chatError)&&ready;
-  chatMeowBtn.Content=locked?"Break only":ready?"Meow":"Meow "+Engine.Stamp(left);
-  chatMeowBtn.ToolTip=locked?ChatLockText:"Send a meow · once every 10 minutes";
+  long left=MeowLeft();bool ready=left<=0;
+  chatMeowBtn.IsEnabled=chatPaired&&chatRoom!=""&&!chatSending&&String.IsNullOrEmpty(chatError)&&ready;
+  chatMeowBtn.Content=ready?"Meow":"Meow "+Engine.Stamp(left);
  }
  // emoji board
  Border BuildEmojiSheet(){

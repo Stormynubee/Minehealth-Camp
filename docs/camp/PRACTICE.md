@@ -4,7 +4,7 @@ The aim is to get a first answer on the page and make it easy to return after an
 
 ## Lecture-first study blocks
 
-When your private lecture plan includes today, Home leads with the active block. Follow the four steps: watch, follow a worked example, try on paper and correct one error. Mark each step done; progress survives reloads and the block remembers where you stopped. Your timer defaults to 120 minutes with a 20-minute break. Chat and emotes are closed during study blocks and exams and return in breaks. Miso offers a water cue every 30 active minutes with a short drinking animation; it stays quiet during exams and pauses with the timer.
+When your private lecture plan includes today, Home leads with the active block. Follow the four steps: watch, follow a worked example, try on paper and correct one error. Mark each step done; progress survives reloads and the block remembers where you stopped. Your timer defaults to 120 minutes with a 20-minute break. Moonrise chat, emotes and meows remain available at any time on every paired device. Miso offers a water cue every 30 active minutes with a short drinking animation; it stays quiet during exams and pauses with the timer.
 
 ## Getting the first answer down
 

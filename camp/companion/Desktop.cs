@@ -277,7 +277,7 @@ public partial class Cat {
    if(e.Scope!=oldscope)actionTo=0;
   }
   if(end&&planting&&a.mode=="break")Petal("grown");
-  ForestBeat();ChatBreakBeat();WaterBeat();
+  ForestBeat();WaterBeat();
   Refresh();CheckPlay();counts++;
 #if CAMP_UPDATES
    MarkUpdate(NativeUpdate.Available>0);ApplyPetUpdate(false);

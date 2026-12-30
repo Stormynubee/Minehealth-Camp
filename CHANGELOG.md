@@ -1,5 +1,10 @@
 # Camp release history
 
+## Web build 25 and Miso 3.7.38 | Chat stays open
+
+- Moonrise chat, emotes, meows, reactions, photos and stars stay available at any time on every paired device, including during study blocks and exams. The temporary break-only chat lock from web build 24 and desktop 3.7.37 is removed.
+- The lecture-first plan, guided study steps, 120-minute timers, 20-minute NSDR/yoga nidra breaks and 30-minute Miso water cues remain unchanged. Water cues still skip exams and pause with the timer.
+
 ## Web build 24 and desktop 3.7.37 | Lecture-first days and protected breaks
 
 - A private lecture-first plan can be read from `%LOCALAPPDATA%\MinehealthCamp\lecture-plan.json`. It stays out of source commits and update packages. Each teaching block guides watch, worked example, attempt and correction with linked PCM written questions. Timers include 120 minutes and the plan defaults to 120 minutes of work and 20 minutes of rest.

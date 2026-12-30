@@ -13,7 +13,7 @@ import './feedback'
 import {autoUpdate,reviewUpdate} from './autoUpdate'
 import UpdatePrompt from './UpdatePrompt'
 import Practice from './Practice'
-import {receiveLectures,lectureNow,chatHold} from './lectures'
+import {receiveLectures,lectureNow} from './lectures'
 import Battle from './Battle'
 import Boards,{BoardDriver} from './Boards'
 import {SoundRoom} from './Sound'
@@ -47,19 +47,11 @@ class Boundary extends React.Component{
  render(){return this.state.bad?<div className="panel">This view could not load. Your other tools are available. <a href="#Camp">Back to camp</a></div>:this.props.children}}
 function SettingsLink({ready}){
  const {star}=useDuo()
- const [quiet,mute]=useState(()=>!!chatHold())
  useEffect(()=>{
-  if(!phone)return
-  const update=()=>mute(!!chatHold())
-  update()
-  const timer=setInterval(update,1000)
-  return ()=>clearInterval(timer)
- },[])
- useEffect(()=>{
-  if(phone)send('room-star',{lit:!!star&&!quiet})
- },[star,quiet])
+  if(phone)send('room-star',{lit:!!star})
+ },[star])
  return <div className="settings"><a href="#Sync" title="Sync and backups" aria-label="Sync and backups">
-  <Settings size={21}/>{phone&&!quiet&&star&&<i className="moonStar" aria-label="New activity"/>}</a>
+  <Settings size={21}/>{phone&&star&&<i className="moonStar" aria-label="New activity"/>}</a>
   {ready&&<button type="button" className="updateMark" aria-label="Review update" onClick={reviewUpdate}>↑</button>}</div>
 }
 function Main(){

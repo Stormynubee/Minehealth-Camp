@@ -67,7 +67,6 @@ public partial class Cat {
   }
  }
  void PickGif(string data){
-  if(ChatLockActive){ChatTell(ChatLockText);return;}
   try{
    var clip=new GifClip(data);
    pendingImage=data;HideEmojiSheet();clip.Show(previewThumb);

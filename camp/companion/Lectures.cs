@@ -37,29 +37,9 @@ static class LecturePlan {
   return source.Replace(json.Serialize(json.DeserializeObject(Store.Read("plan"))),
    json.Serialize(Engine.Days).Replace("<",@"\u003c").Replace(">",@"\u003e").Replace("&",@"\u0026"));
  }
- internal static string Hold(Day day,double minute,bool focus){
-  if(day==null||day.entries.Length==0||!day.entries[0].id.StartsWith("custom-lecture-"))return "";
-  var rows=day.entries;
-  int stop=rows.Last().end;
-  if(minute<rows[0].start||minute>=stop)return "";
-  if(focus)return "Moonrise opens after focus, during your next break.";
-  int examEnd=rows.Where(x=>x.kind=="exam").Select(x=>x.end).DefaultIfEmpty(0).Max();
-  if(minute>=examEnd&&rows.Any(x=>x.kind=="break"&&x.start<=minute&&minute<x.end))return "";
-  var next=rows.FirstOrDefault(x=>x.kind=="break"&&x.start>=examEnd&&x.start>minute);
-  return "Chat opens at "+Entry.Format(next==null?stop:next.start)+" IST.";
- }
 }
 public partial class Cat {
  bool Learning{get{return e.slot!=null&&e.slot.phase=="learn"&&e.slot.kind=="study"&&e.slot.id.StartsWith("custom-lecture-");}}
- string ChatLockMessage{get{
-  if(!Engine.PrivatePlan)return "";
-  var now=Engine.Now();
-  var ist=Engine.India(now);
-  var today=Engine.Days.FirstOrDefault(x=>x.date==ist.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture));
-  var v=Current();
-  return LecturePlan.Hold(today,ist.TimeOfDay.TotalMinutes,v.phase=="focus"&&v.end>now);
- }}
- bool ChatLocked{get{return ChatLockMessage!="";}}
  string LessonCue(){
   double minutes=e.ist.TimeOfDay.TotalMinutes-e.slot.start;
   return minutes<50?"Open the lecture. Pause and draw one idea in your notebook.":
@@ -76,8 +56,7 @@ public partial class Cat {
   string path=Path.GetTempFileName();
   try{
    File.WriteAllText(path,Store.Json().Serialize(new[]{d}));
-   Require(LecturePlan.Read(path).Length==1&&LecturePlan.Hold(d,599.99,false).Contains("10:00")&&
-    LecturePlan.Hold(d,600,false)==""&&LecturePlan.Hold(d,600,true)!=""&&LecturePlan.Hold(d,620,false)=="","lecture boundaries");
+   Require(LecturePlan.Read(path).Length==1,"lecture plan accepted");
    d.entries[1].start=590;
    File.WriteAllText(path,Store.Json().Serialize(new[]{d}));
    Require(LecturePlan.Read(path)==null,"overlapping plan rejected");

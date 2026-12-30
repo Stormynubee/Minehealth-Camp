@@ -26,11 +26,10 @@ public partial class Cat {
  Button post,meowBtn;
  Button[] options;
  TextBlock mailState,stageName,stageCaption,stageIcon,meowNote;
- string mailStatus="Checking your room…";
  Image stampCat;
  void ResetPartner(){
   mailPage++;
-  roomHandle="";canPost=false;fetching=false;mailStatus="Checking your room…";
+  roomHandle="";canPost=false;fetching=false;
   post=null;meowBtn=null;meowNote=null;options=null;stampCat=null;mailState=null;
   stageIcon=null;stageName=null;stageCaption=null;
  }
@@ -100,57 +99,44 @@ public partial class Cat {
   return Scroll(book);
  }
  void UpdatePost(){
-  bool locked=ChatLockActive;
-  if(post!=null){post.IsEnabled=!locked&&canPost&&!posting;post.ToolTip=locked?ChatLockText:null;}
-  UpdateMailState();
+  if(post!=null)post.IsEnabled=canPost&&!posting;
   UpdateMeowUi();
- }
- void UpdateMailState(){
-  if(mailState==null)return;
-  mailState.Text=ChatLockActive?ChatLockText:mailStatus;
  }
  long MeowLeft(){return Math.Max(0,a.meowAt+600000L-Engine.Now());}
  void UpdateMeowUi(){
   if(meowBtn==null)return;
   long left=MeowLeft();
-  bool ready=left<=0;bool locked=ChatLockActive;
-  meowBtn.IsEnabled=!locked&&canPost&&!posting&&ready;
-  meowBtn.Content=locked?"Break only":ready?"Send meow":"Meow "+Engine.Stamp(left);
-  meowBtn.ToolTip=locked?ChatLockText:null;
-  if(meowNote!=null)meowNote.Text=locked?ChatLockText:ready?"A gentle meow · rests 10 minutes":"Resting · "+Engine.Stamp(left)+" left";
+  bool ready=left<=0;
+  meowBtn.IsEnabled=canPost&&!posting&&ready;
+  meowBtn.Content=ready?"Send meow":"Meow "+Engine.Stamp(left);
+  if(meowNote!=null)meowNote.Text=ready?"A gentle meow · rests 10 minutes":"Resting · "+Engine.Stamp(left)+" left";
  }
  void QuickFeedback(string text){
   if(panel!=null&&panel.IsVisible)Tell(text);
   else Say(text);
  }
  async void QuickMeow(){
-  if(ChatLockActive){QuickFeedback(ChatLockText);return;}
   if(posting)return;
   if(MeowLeft()>0){QuickFeedback("Meow rests for "+Engine.Stamp(MeowLeft()));return;}
   posting=true;UpdatePost();
   try{
    var box=await MailCall("status");
-   if(ChatLockActive){QuickFeedback(ChatLockText);return;}
    if(!box.paired||String.IsNullOrEmpty(box.room)){QuickFeedback(box.error!=""?box.error:"Set up Room in Minehealth first.");return;}
    if(box.meowAt>a.meowAt){a.meowAt=box.meowAt;Save();}
    if(MeowLeft()>0){QuickFeedback("Meow rests for "+Engine.Stamp(MeowLeft()));return;}
-   if(ChatLockActive){QuickFeedback(ChatLockText);return;}
    var result=await MailCall("chime","","",box.room);
    if(result.meowAt>a.meowAt){a.meowAt=result.meowAt;Save();}
-   if(ChatLockActive){QuickFeedback(ChatLockText);return;}
    if(result.accepted){Play(4);QuickFeedback(result.online?"Meow sent.":"Meow queued for reconnect.");}
    else QuickFeedback(result.error!=""?result.error:"Couldn’t send a meow.");
   }finally{posting=false;UpdatePost();UpdateChatMeow();}
  }
  async void SendMeow(){
-  if(!PartnerVisible)return;
-  if(ChatLockActive){QuickFeedback(ChatLockText);return;}
-  if(posting||!canPost||MeowLeft()>0)return;
+  if(!PartnerVisible||posting||!canPost||MeowLeft()>0)return;
   int gen=mailPage;
   posting=true;UpdatePost();
   var result=await MailCall("emote","meow");
   posting=false;
-  if(gen!=mailPage||!PartnerVisible||ChatLockActive){PollMail();return;}
+  if(gen!=mailPage||!PartnerVisible){PollMail();return;}
   if(result.meowAt>a.meowAt){a.meowAt=result.meowAt;Save();}
   if(result.accepted){
    long at=Math.Max(Engine.Now(),result.meowAt);
@@ -184,7 +170,10 @@ public partial class Cat {
    if(exiting)return;
    ApplyStarPeek(box,session);
    if(box.meowAt>a.meowAt){a.meowAt=box.meowAt;Save();UpdateMeowUi();}
-   HandleChatMeow(box.meowId,box.meowCoat,box.meowTime,box.paired);
+   if(box.paired&&!String.IsNullOrEmpty(box.meowId)&&box.meowId!=a.meowSeen){
+    a.meowSeen=box.meowId;Save();
+    if(box.meowTime>0&&Math.Abs(Engine.Now()-box.meowTime)<300000)ReceiveMeow(box.meowId,box.meowCoat);
+   }
   }catch{}finally{peeking=false;}
  }
  UIElement PartnerPage(){
@@ -199,9 +188,7 @@ public partial class Cat {
   return panelBody;
  }
  readonly System.Threading.SemaphoreSlim channel=new System.Threading.SemaphoreSlim(1,1);
- static bool ChatReadOp(string op){return op=="peek"||op=="status"||op=="thread";}
  async Task<Mailbox> MailCall(string op,string value="",string image="",string roomOverride=null,string replyTo=""){
-  if(ChatLockActive&&!ChatReadOp(op))return new Mailbox{accepted=false,error=ChatLockText};
   string room=roomOverride==null?roomHandle:roomOverride;
   string request=Store.Json().Serialize(new{op=op,room=room,value=value,image=image,coat=a.coat,replyTo=replyTo});
   await channel.WaitAsync();
@@ -215,7 +202,7 @@ public partial class Cat {
   if(box.meowAt>a.meowAt){a.meowAt=box.meowAt;Save();}
   roomHandle=box.room;
   canPost=box.error==""&&box.paired&&roomHandle!="";
-  mailStatus=box.error!=""?box.error:!box.paired?"Set up Room in Minehealth to send emotes.":
+  mailState.Text=box.error!=""?box.error:!box.paired?"Set up Room in Minehealth to send emotes.":
     box.quiet?"Emotes will appear after focus.":!box.online?"Offline · sends will wait for reconnect":
     box.pending>0?box.pending+" queued":"Ready to send.";
   UpdatePost();
@@ -230,12 +217,11 @@ public partial class Cat {
  }
  async void PostEmote(){
   if(!PartnerVisible||post==null||!post.IsEnabled||posting)return;
-  if(ChatLockActive){QuickFeedback(ChatLockText);return;}
   int gen=mailPage,index=choice;
   posting=true;UpdatePost();
   var result=await MailCall("emote",stamps[index]);
   posting=false;
-  if(gen!=mailPage||!PartnerVisible||ChatLockActive){PollMail();return;}
+  if(gen!=mailPage||!PartnerVisible){PollMail();return;}
   if(result.accepted){
    Play(poses[index]);
    Tell(names[index]+(result.online?" sent.":" queued for reconnect."));

@@ -66,7 +66,7 @@ Camp uses your review queue, active focus target, imported study block and next 
 
 On your PC, Minehealth can read a private `lecture-plan.json` from `%LOCALAPPDATA%\MinehealthCamp\`. Each teaching block guides 50 minutes of watching, 30 minutes of worked examples, 30 minutes of unaided attempts and 10 minutes of correction. Study blocks last 120 minutes with 20-minute breaks, including NSDR and yoga nidra, and each night leaves at least eight hours away from the desk. The file is never included in source commits or update packages.
 
-During study blocks and exams, chat, emotes and meows are closed on Windows and in Moonrise; they reopen during breaks and keep unsent drafts. Miso offers a gentle water cue every 30 active minutes with a short sip animation, skips exam time and pauses with the timer. Timers include 120 minutes. See [Private study schedules](docs/camp/BUILD.md#private-study-schedules) for the file format and tests.
+Moonrise chat, emotes and meows stay available at any time on every paired device, including during study blocks and exams. Miso offers a gentle water cue every 30 active minutes with a short sip animation, skips exam time and pauses with the timer. Timers include 120 minutes. See [Private study schedules](docs/camp/BUILD.md#private-study-schedules) for the file format and tests.
 
 ### Fight your way along the Boss trail
 

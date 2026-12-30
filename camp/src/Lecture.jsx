@@ -1,6 +1,6 @@
 import React from 'react'
 import {get,put,uid} from './store'
-import {lectureNow,clockText,chatHold} from './lectures'
+import {lectureNow,clockText} from './lectures'
 import {stamp,useTick} from './components/Pomodoro'
 import {studyPlan} from './studyPlan'
 import {startLessonQuestion} from './Practice'
@@ -42,14 +42,13 @@ export default function Lecture(){
  const left=end-Date.now(),study=slot?.kind==='study'
  const done=day.entries.filter(b=>b.kind==='study'&&get('plan/'+b.id)).length
  const later=next||studyPlan().find(d=>d.date>date)?.entries[0]
- const locked=chatHold()
  return <section className="lessonCard" aria-label="Study plan now">
   <div className="lessonTop"><Item name={study?'book':'moon'} size={28}/><strong>{slot?.subject||'Study plan'} · {slot?clockText(slot.start)+'–'+clockText(slot.end):date} IST</strong>{slot&&<b>{stamp(left)}</b>}</div>
   <h2>{slot?.name||(!next?'Finished for today':'Before your first block')}</h2>
   <p>{slot?.task||day.note}</p>
   {study&&slot.phase==='learn'&&<Guided key={slot.id} slot={slot} left={left}/>}
   {study&&<div className="row"><button onClick={()=>put('plan/'+slot.id,!get('plan/'+slot.id))}>{get('plan/'+slot.id)?'★ Done · undo':'☆ Mark block done'}</button><small>{done} of {day.entries.filter(b=>b.kind==='study').length} blocks done</small></div>}
-  {slot?.kind==='break'&&!locked&&<Rest slot={slot} left={left}/>}
-  <div className="lessonFoot"><a href="#Focus/schedule">{later?'Next · '+clockText(later.start)+' '+later.shortName:'View schedule'} →</a>{slot&&<small>{locked||'Chat available'}</small>}</div>
+  {slot?.kind==='break'&&<Rest slot={slot} left={left}/>}
+  <div className="lessonFoot"><a href="#Focus/schedule">{later?'Next · '+clockText(later.start)+' '+later.shortName:'View schedule'} →</a></div>
  </section>
 }

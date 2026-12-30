@@ -16,19 +16,6 @@ export function lectureNow(now=Date.now(),plan=studyPlan()){
  const end=slot?start+slot.end*60000:0
  return {day,slot,minute,next,end,date}
 }
-export function chatHold(now=Date.now()){
- const current=lectureNow(now)
- if(!current)return ''
- const {slot,minute,day}=current
- const first=day.entries[0],last=day.entries.at(-1)
- if(minute<first.start||minute>=last.end)return ''
- const t=get('clock/current')
- if(t?.id&&t.phase==='focus'&&t.end>now)return 'Chat opens after focus.'
- if(slot?.kind==='break'&&(!day.exam||minute>=day.entries.find(b=>b.kind==='exam')?.start&&
-    !day.entries.some(b=>b.kind==='exam'&&b.end>minute)))return ''
- const next=day.entries.find(b=>b.start>minute&&b.kind==='break'&&!day.entries.some(x=>x.kind==='exam'&&x.end>b.start))
- return 'Chat opens at '+clockText(next?.start??last.end)+' IST.'
-}
 // Only an explicitly provisioned local file can activate this timetable.
 // Preserve the old plan, never replace a later manual import on restart.
 export function receiveLectures(){
