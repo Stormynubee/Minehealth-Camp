@@ -467,6 +467,13 @@ public partial class Cat {
   Require(c.bunnyWindow.IsVisible&&c.a.bunny,"bring back bunny");
   var mochi=c.PetMenu(Pet.Mochi);mochi.Measure(new Size(800,600));
   Draw(mochi,(int)Math.Ceiling(mochi.DesiredSize.Width),(int)Math.Ceiling(mochi.DesiredSize.Height),"mochi-menu");
+  var quick=mochi.Items.OfType<MenuItem>().ToDictionary(m=>System.Windows.Automation.AutomationProperties.GetName(m));
+  Require(quick.ContainsKey("Focus coach settings")&&quick.ContainsKey("Small goal")&&quick.ContainsKey("Preview"),"Mochi coach actions");
+  quick["Preview"].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+  double before=c.yard.elapsed;c.Advance();
+  Require(c.checkIn!=null&&c.previewCard&&c.checkIn.Title.Contains("Mochi")&&c.bunnyWindow.IsVisible&&c.playing&&c.yard.elapsed==before,"Mochi stays for check-in");
+  Require(!c.a.coaching&&!c.a.coachAI,"preview keeps consent");
+  c.EndCard();
   c.SetStar("fixture",true);
   Require(c.star.IsVisible&&Math.Abs(c.star.Left+26-c.friendWindow.Left-c.friendWindow.Width/2)<2,"star follows Pip");
   c.friendWindow.Top=c.Bounds().Top;c.Drop(c.friendWindow,Pet.Pip);

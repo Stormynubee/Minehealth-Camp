@@ -51,9 +51,10 @@ public partial class Cat {
   string state=session.phase!="idle"?
    (session.end==0?"Paused":session.phase=="rest"?"Rest":"Focus")+"  "+Engine.Stamp(TimeLeft(session,e.time)):
    campPlace!="pc"?"On your phone":!a.roam?"Staying here":(a.showPip||a.bunny)?"Roaming together":"Roaming";
+  if(who==Pet.Mochi)state="Focus coach  ·  "+CoachState();
   var title=Stack(MenuLabel(who==Pet.Miso?a.name:who.ToString(),20,Paper,true),MenuLabel(state,12,"#FFEABF"));
   title.VerticalAlignment=VerticalAlignment.Center;title.Margin=new Thickness(14,0,0,2);
-  FrameworkElement cat=who==Pet.Mochi?(FrameworkElement)new Player{rabbit=true,pet=new Kitten{age=.8},Width=76,Height=60}:
+  FrameworkElement cat=who==Pet.Mochi?(FrameworkElement)MochiPortrait(76):
     Pic(Frame(who==Pet.Pip?(a.coat+2)%5:a.coat,4,0),76,60);
   cat.Margin=new Thickness(0,0,8,0);
   var shade=Box(Pair(title,cat),Ink,0,8,Ink);
@@ -88,6 +89,13 @@ public partial class Cat {
   var menu=new ContextMenu{Template=PetSheet,Tag=PetScene(who),Placement=PlacementMode.MousePoint,
    ItemsPanel=new ItemsPanelTemplate(wrap),MaxHeight=SystemParameters.WorkArea.Height-12,
    HasDropShadow=false,SnapsToDevicePixels=true};
+  if(who==Pet.Mochi){
+   var link=Box(Pair(MenuLabel("Focus coach settings",14,Ink,true),MenuLabel("Open  →",13,Teal,true)),Mint,9,8,Mint);
+   Command(menu,"Focus coach settings",link,1,46,OpenCoach);
+   Shortcut(menu,"Small goal","M4,17 V2 L15,4 4,9",()=>{if(CoachSession()==""||coach.GoalEnd>0)OpenCoach();BeginSmallGoal();});
+   Shortcut(menu,"Preview","M2,2 H16 V12 H9 L5,16 V12 H2 Z M6,7 H12",()=>AskCoach(new Visit("youtube","YouTube",Activity.Video,a.videoLimit),true));
+   Divide(menu);
+  }
   ToyCommand(menu,"Butterfly",Player.Wings()[3],()=>StartGame(Game.Stalk,a.showPip));
   ToyCommand(menu,"Throw yarn",Player.Yarn(),()=>StartGame(Game.Chase,a.showPip));
   ToyCommand(menu,"Play fight",Player.Paw(),()=>StartGame(Game.Meet,true));
@@ -108,13 +116,15 @@ public partial class Cat {
   Shortcut(menu,"Preview nudge","M9,15 Q1,10 3,6 Q5,2 9,6 Q13,2 15,6 Q17,10 9,15 Z",()=>Petal("demo"));
   Shortcut(menu,"Pet & phone","M4,2 H14 V16 H4 Z M8,13 h2",()=>Open(2));
   Divide(menu);
-  Shortcut(menu,a.monitor?"Stop watching":"Start watching","M1,9 Q9,-2 17,9 Q9,20 1,9 Z M6.5,9 A2.5,2.5 0 1 1 11.5,9 A2.5,2.5 0 1 1 6.5,9",()=>{
-   a.monitor=!a.monitor;a.snooze=0;watch.Clear();Save();if(bubble!=null)bubble.Hide();Refresh();
-  });
-  Shortcut(menu,a.snooze>e.time?"End snooze":"Snooze 30 min","M8,2 A7,7 0 1 0 16,11 Q6,13 8,2 Z",()=>{
-   a.snooze=a.snooze>e.time?0:e.time+1800000;Save();Refresh();
-  });
-  Shortcut(menu,"Settings","M2,5 H5 M9,5 H16 M2,13 H9 M13,13 H16 M5,3 H9 V7 H5 Z M9,11 H13 V15 H9 Z",()=>Open(3));
+  if(who!=Pet.Mochi||a.coaching){
+   Shortcut(menu,a.coaching?(a.monitor?"Pause coach":"Start coach"):a.monitor?"Stop watching":"Start watching","M1,9 Q9,-2 17,9 Q9,20 1,9 Z M6.5,9 A2.5,2.5 0 1 1 11.5,9 A2.5,2.5 0 1 1 6.5,9",()=>{
+    a.monitor=!a.monitor;a.snooze=0;ResetCoach();Save();if(bubble!=null)bubble.Hide();RefreshCoachPage();
+   });
+   Shortcut(menu,a.snooze>e.time?"End snooze":"Snooze 30 min","M8,2 A7,7 0 1 0 16,11 Q6,13 8,2 Z",()=>{
+    a.snooze=a.snooze>e.time?0:e.time+FocusCoach.Interval;ResetCoach();Save();RefreshCoachPage();
+   });
+  }
+  Shortcut(menu,who==Pet.Mochi?"App settings":"Settings","M2,5 H5 M9,5 H16 M2,13 H9 M13,13 H16 M5,3 H9 V7 H5 Z M9,11 H13 V15 H9 Z",()=>Open(3));
   Shortcut(menu,"Quit Miso","M9,2 V9 M5,4 A6.5,6.5 0 1 0 13,4",Quit);
   return menu;
  }

@@ -62,7 +62,7 @@ with sync_playwright() as pw:
         confirm=dialog.get_by_role('button',name='OK, install' if phone else 'OK, update')
         confirm.wait_for()
         dialog.get_by_role('button',name='Later').click()
-        assert page.evaluate('step(60000)')==[]
+        assert page.evaluate('step(30000)')==[]
         assert not dialog.count()
         page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
         assert page.evaluate('checks')==1

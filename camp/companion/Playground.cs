@@ -38,7 +38,7 @@ public partial class Cat {
    lastTap=now;
    pat=huff=0;
    // Small bobs keep even the Mini sprite under a stationary fingertip.
-   if(taps==1){pat=3;vy=bunny?192:95;}
+   if(taps==1){pat=3;vy=bunny?115:95;}
    else if(taps==2){huff=2.35;vy=115;}
    else{swipe=SwipeDuration;taps=0;vy=Math.Min(0,vy);}
   }
@@ -252,7 +252,7 @@ public partial class Cat {
   return null;
  }
  bool CanPlay(){
-  return a.roam&&!exiting&&checkIn==null&&mini.IsVisible&&PlayBlock()==null
+  return a.roam&&!exiting&&(checkIn==null||playing)&&mini.IsVisible&&PlayBlock()==null
    &&(panel==null||!panel.IsVisible||page==2)&&(bubble==null||!bubble.IsVisible);
  }
  void StopPlay(){
@@ -262,6 +262,7 @@ public partial class Cat {
   if(toy!=null&&toy.IsVisible)toy.Hide();
   if(lead!=null)lead.Visibility=Visibility.Collapsed;
   if(miniPet!=null)miniPet.Visibility=Visibility.Visible;
+  lastMochiTap=Double.NegativeInfinity;
   bool restore=playing&&!clicked;playing=false;
   if(restore)ResizeCat();
  }
@@ -343,10 +344,10 @@ public partial class Cat {
   }
   bool rabbit=who==Pet.Mochi;
   if(w==null){
-   w=Glass(mini.Width,mini.Height,a.onTop);w.Title=rabbit?"Mochi • Study bunny":"Pip • Study cat";
+   w=Glass(mini.Width,mini.Height,a.onTop);w.Title=rabbit?"Mochi • Focus coach":"Pip • Study cat";
    w.ShowActivated=false;if(forestTest)w.Opacity=0;
    art=new Player{second=!rabbit,rabbit=rabbit,Cursor=Cursors.Hand,
-     ToolTip=rabbit?"Mochi · pat me for a happy hop":"Pip · pat, double-tap for a huff or triple-tap for a paw swipe"};
+     ToolTip=rabbit?"Mochi · double-tap for focus settings or right-click for quick actions":"Pip · pat, double-tap for a huff or triple-tap for a paw swipe"};
    var scene=new Grid();scene.Children.Add(art);scene.Children.Add(update=UpdateMark());
    update.Visibility=misoUpdate.Visibility;
    w.Content=scene;
@@ -362,7 +363,7 @@ public partial class Cat {
  void Advance(){
   if(!CanPlay()){StopPlay();return;}
   double dt=Math.Min(playClock.Interval.TotalMilliseconds>80?.12:.055,playback.Elapsed.TotalSeconds);playback.Restart();
-  if(menuOpen||clicked)return;
+  if(menuOpen||clicked||checkIn!=null)return;
   // Resting cats only need the sprite cadence. Wake immediately on a tap.
   playClock.Interval=TimeSpan.FromMilliseconds(yard.Quiet?110:22);
   // Give the pointer a moment to catch a moving cat, without freezing a new
@@ -410,6 +411,12 @@ public partial class Cat {
   if(bubble!=null)bubble.Hide();
   BeginPlay(game);
  }
+ double lastMochiTap=Double.NegativeInfinity;
+ bool MochiDoubleTap(double now){
+  bool open=now>=lastMochiTap&&now-lastMochiTap<=System.Windows.Forms.SystemInformation.DoubleClickTime/1000.0;
+  lastMochiTap=open?Double.NegativeInfinity:now;
+  return open;
+ }
  void BindDrag(Window w,Pet who,Border pill){
   bool tag=false;
   w.MouseLeftButtonDown+=delegate(object sender,MouseButtonEventArgs ev){
@@ -425,8 +432,9 @@ public partial class Cat {
   w.MouseLeftButtonUp+=delegate{
    if(!clicked||!w.IsMouseCaptured)return;
    clicked=false;w.ReleaseMouseCapture();
-   if(moving){Drop(w,who);return;}
+   if(moving){lastMochiTap=Double.NegativeInfinity;Drop(w,who);if(checkIn!=null)PlaceCoach(checkIn);return;}
    if(playing&&!tag){
+    if(who==Pet.Mochi&&MochiDoubleTap(Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency)){OpenCoach();return;}
     yard.Animal(who).Tap(who==Pet.Mochi);
     playClock.Interval=TimeSpan.FromMilliseconds(22);
     return;

@@ -98,12 +98,12 @@ export function autoUpdate(service,show){
  })
  function review(){manual=true;refresh()}
  window.addEventListener('camp-review-update',review)
- // Status reads are local. Older embedded loaders lack a minute timer, so
+ // Status reads are local. Older embedded loaders lack a short timer, so
  // use their public check method without starting a second download.
  let lastWebCheck=Date.now()
  const poll=()=>{
   if(win||phone)send('native-status')
-  if(service&&!service.interval&&!document.hidden&&!service.snapshot().pending&&Date.now()-lastWebCheck>=60000){
+  if(service&&!service.interval&&!document.hidden&&!service.snapshot().pending&&Date.now()-lastWebCheck>=30000){
    lastWebCheck=Date.now()
    service.check?.()
   }

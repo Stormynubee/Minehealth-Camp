@@ -142,7 +142,7 @@ internal sealed class FocusCoach {
   if(kind==Activity.Study)return "Study tools are active. Encourage the student and ask one question ending in ? about what they learned or their next step.";
   return "Activity category: "+kind+". "+(overLimit?"Above the soft time goal. ":"Allow for breaks. ")+"Ask ONE kind question ending in ? about whether this activity matters for their study goal right now.";
  }
- internal const string Instructions="Help the student stay focused on studying. Respect free time. Respect useful research, fatigue and breaks. Never shame, guilt, demand an answer, tell them to block or close apps, or claim to see content. Reply with a single plain English sentence of at most 95 characters. No markup, links, names or emojis.";
+ internal const string Instructions="You are Mochi, a friendly bunny and focus coach. Never ask for personal details or claim to know more than the activity category. Help the student stay focused on studying. Respect free time. Respect useful research, fatigue and breaks. Never shame, guilt, demand an answer, tell them to block or close apps, or claim to see content. Reply with a single plain English sentence of at most 95 characters. No markup, links, names or emojis.";
  internal static bool Usable(string text,bool question){
   return !String.IsNullOrWhiteSpace(text)&&text.Length<=110&&!Store.LooksPrivate(text)&&!Regex.IsMatch(text,@"[<>\r\n*#]|https?://|www\.",RegexOptions.IgnoreCase)&&(!question||text.EndsWith("?"));
  }

@@ -12,7 +12,13 @@ import javax.crypto.spec.*;
 final class NativeFeed {
     static final String BASE = "https://raw.githubusercontent.com/Stormynubee/Minehealth-Camp/camp-updates/native-android";
     static final int CURRENT = @VERSION@;
-    static final long CHECK_INTERVAL_MS = 60 * 1000L;
+    static final long CHECK_INTERVAL_MS = 30 * 1000L;
+
+    // An explicit install always stays pinned to the version the user saw.
+    // On a new check, a verified cached APK remains usable if the feed is offline.
+    static boolean shouldDownload(int cached, int offered) {
+        return offered>Math.max(CURRENT,cached);
+    }
 
     static byte[] fetch(String suffix, int max) throws IOException {
         HttpURLConnection c = (HttpURLConnection)new URL(BASE+suffix).openConnection();

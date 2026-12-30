@@ -100,7 +100,7 @@ public partial class Cat {
   var sizes=Row(new[]{3,0,1,2}.Select(j=>(UIElement)Btn(new[]{"Tiny","Regular","Big cat","Mini"}[j],()=>{a.size=j;ResizeCat();Update();},a.size==j?Mint:Light)).ToArray());
   var walking=Check("Walk the screen edge",a.roam,on=>{a.roam=on;SavePetChoices();CheckPlay();});
   var pip=Check("Bring Pip along",a.showPip,on=>SetCompanion(Pet.Pip,on));
-  var bunny=Check("Bring Mochi the bunny along",a.bunny,on=>SetCompanion(Pet.Mochi,on));
+  var bunny=Check("Bring Mochi the focus coach along",a.bunny,on=>SetCompanion(Pet.Mochi,on));
   Action sync=()=>{walking.IsChecked=a.roam;pip.IsChecked=a.showPip;bunny.IsChecked=a.bunny;};
   var p=Padded(Pair(name,save),Gap(13),T("Choose a coat",15,Ink,true),Gap(7),skins,Gap(10),sizes,Gap(13),
     Row(Btn("Head pats",()=>Play(4),Blush),Btn("Yarn ball",()=>Play(5),Gold),Btn("Nap",()=>{Play(3);actionTo=Engine.Now()+12000;},Mint)),
@@ -108,7 +108,7 @@ public partial class Cat {
     Row(Btn("Chase yarn",()=>StartGame(Game.Chase,a.showPip),Gold),Btn("Play fight",()=>StartGame(Game.Meet,true),Blush)),
     walking,pip,bunny,
     Check("Pause play during focus",a.pausePlayOnFocus,on=>{a.pausePlayOnFocus=on;Save();CheckPlay();}),
-    T("Pat any pet or drag and drop. Double-tap a cat for a huff or triple-tap for a paw swipe. Click Miso’s name or timer to reopen the panel.",12,Muted),
+    T("Double-tap Mochi for focus settings. Pat any pet or drag and drop. Double-tap a cat for a huff or triple-tap for a paw swipe. Click Miso’s name or timer to reopen the panel.",12,Muted),
     Gap(9),Btn("Send an emote",OpenEmotes,Ink,White,38,14),
     Gap(12),T(a.done.Count+" chart sessions ticked  •  "+a.rounds+" personal rounds",13,Muted,true,true),Gap(12),
     Row(Btn("Move to phone",ExportPhone,Ink,White,38,14),Btn("Bring back",ImportPhone,Light,Ink,38,14)),

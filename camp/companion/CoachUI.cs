@@ -6,10 +6,25 @@ using System.Windows.Input;
 
 namespace Miso {
 public partial class Cat {
+ static Player MochiPortrait(double width){
+  return new Player{rabbit=true,pet=new Kitten{age=.8},Width=width,Height=width*60/76};
+ }
+ void OpenCoach(){
+  if(checkIn!=null)EndCard();
+  if(page==7&&panel!=null&&panel.IsVisible){panel.Activate();return;}
+  Open(7);
+ }
+ void RefreshCoachPage(){
+  if(page==7&&panel!=null&&panel.IsVisible)Open(7);
+  else Refresh();
+ }
+ void CoachCheer(){
+  if(playing&&yard.bunny!=null)yard.bunny.Tap(true);
+ }
  readonly FocusCoach coach=new FocusCoach();
  Window checkIn;
  TextBlock coachStatus,goalStatus;
- Button goalButton;
+ Button goalButton,coachSleep;
  string coachScope="";
  int cardId;
  long cardUntil;
@@ -26,7 +41,7 @@ public partial class Cat {
  }
  string CoachState(){
   if(!Coaching)return "Off";
-  if(a.snooze>e.time)return "Snoozed";
+  if(a.snooze>e.time)return "Snoozed "+Engine.Stamp(a.snooze-e.time);
   if(coach.GoalEnd>e.time)return "Goal "+Engine.Stamp(coach.GoalEnd-e.time);
   if(CoachSession()=="")return "Resting";
   return coach.Due<=e.time?"Check-in due":"Next in "+Engine.Stamp(coach.Due-e.time);
@@ -50,6 +65,7 @@ public partial class Cat {
   }
   if(checkIn!=null&&e.time>=cardUntil)EndCard();
   if(coachStatus!=null)coachStatus.Text=CoachState();
+  if(coachSleep!=null)coachSleep.Content=a.snooze>e.time?"Resume":"Snooze 30m";
   if(goalButton!=null)goalButton.Content=coach.GoalEnd==0?"Small goal":"End goal";
   if(goalStatus!=null)goalStatus.Text=coach.GoalEnd==0?"A small goal can help you restart.":coach.Goal+"   ·   "+Engine.Stamp(coach.GoalEnd-e.time);
   if(session==""||forestTest||counts%3!=0)return;
@@ -60,7 +76,7 @@ public partial class Cat {
   var visit=FocusCoach.Read(a);
   if(free&&visit!=null&&coach.GoalEnd>0&&e.time>=coach.GoalEnd){
    string task=coach.Goal;coach.FinishGoal();
-   ShowCard("Goal check","How did that step go?",task,Row(Choice("Done",()=>{EndCard();Play(4);},Mint),Choice("Try smaller",ChooseReason,Gold)),false);
+   ShowCard("Goal check","How did that step go?",task,Row(Choice("Done",()=>{EndCard();CoachCheer();},Mint),Choice("Try smaller",ChooseReason,Gold)),false);
   }else{
    var due=coach.Sample(session,e.time,visit,free);
    if(due!=null)AskCoach(due,false);
@@ -71,29 +87,40 @@ public partial class Cat {
  }
  TextBlock ShowCard(string label,string question,string detail,UIElement actions,bool preview){
   EndCard();previewCard=preview;
-  if(playing)StopPlay();
+  // Hold the roaming scene in place while Mochi asks her question.
   var w=Glass(Math.Min(Bounds().Width,352),260,true);
   if(forestTest)w.Opacity=0;
-  w.ShowActivated=false;w.Title="Miso • Focus coach";
+  w.ShowActivated=false;w.Title="Mochi • Focus coach";
   var copy=T(question,16,Ink,true);copy.MinHeight=46;
   var close=Choice("×",EndCard,Light);close.Width=32;
-  var header=Pair(Pair(T(preview?"PREVIEW   /   "+label:label,13,Teal,true),Pic(Frame(a.coat,4,1),48,38)),close);
+  var settings=Btn(MochiPortrait(52),OpenCoach,Mint,Ink,40);
+  settings.Padding=new Thickness(0);settings.Width=54;settings.Margin=new Thickness(0,0,10,0);
+  settings.ToolTip="Mochi’s focus settings";
+  System.Windows.Automation.AutomationProperties.SetName(settings,"Open Mochi’s focus settings");
+  var header=new DockPanel();
+  header.Children.Add(settings);
+  DockPanel.SetDock(close,Dock.Right);header.Children.Add(close);
+  header.Children.Add(Stack(T("Mochi",16,Ink,true),T((preview?"Preview  ·  ":"")+label,11,Teal,true)));
   var card=Box(Stack(header,Gap(4),copy,Gap(5),T(detail,13,Muted),Gap(12),actions),Paper,14,18,Ink);
   card.Margin=new Thickness(9);card.BorderThickness=new Thickness(2);Shadow(card);
   card.Measure(new Size(w.Width,Double.PositiveInfinity));
   w.Height=Math.Min(Bounds().Height,card.DesiredSize.Height+6);
   w.Content=Scroll(card);w.KeyDown+=delegate(object o,KeyEventArgs k){if(k.Key==Key.Escape)EndCard();};
   w.Closed+=delegate{if(checkIn==w){checkIn=null;++cardId;}};
-  double y=mini.Top-w.Height+8;
-  Place(w,mini.Left+(mini.Width-w.Width)/2,y<Bounds().Top?mini.Top+mini.Height-6:y);
+  PlaceCoach(w);
   checkIn=w;cardUntil=e.time+60000;w.Show();
   return copy;
+ }
+ void PlaceCoach(Window w){
+  var anchor=playing&&bunnyWindow!=null&&bunnyWindow.IsVisible?bunnyWindow:mini;
+  double y=anchor.Top-w.Height+8;
+  Place(w,anchor.Left+(anchor.Width-w.Width)/2,y<Bounds().Top?anchor.Top+anchor.Height-6:y);
  }
  async void Refine(TextBlock copy,Activity kind,int reason,bool over){
   if(forestTest||previewCard||!a.coachAI||CoachSession()==""||!coach.Request(e.time,reason>=0))return;
   int ticket=cardId;string session=coachScope;
   var turn=new Message("user",FocusCoach.Prompt(kind,reason,over));
-  var reply=await Agent.Ask(Guid.NewGuid().ToString(),Store.Read("coach")+" "+FocusCoach.Instructions,new[]{turn},false,true,a.useV4);
+  var reply=await Agent.Ask(Guid.NewGuid().ToString(),FocusCoach.Instructions,new[]{turn},false,true,a.useV4);
   if(ticket!=cardId||!a.coachAI||session!=CoachSession()||Engine.Now()>=cardUntil||reply.Error!=""||!FocusCoach.Usable(reply.Text,reason<0))return;
   // A reply must belong to the question still on screen.
   if(reason<0&&kind!=Activity.Study){
@@ -104,7 +131,7 @@ public partial class Cat {
   var w=checkIn;
   if(w!=null){
    var card=(Border)((ScrollViewer)w.Content).Content;card.Measure(new Size(w.Width,Double.PositiveInfinity));
-   w.Height=Math.Min(Bounds().Height,card.DesiredSize.Height+6);Place(w,w.Left,w.Top);
+   w.Height=Math.Min(Bounds().Height,card.DesiredSize.Height+6);PlaceCoach(w);
   }
  }
  void AskCoach(Visit v,bool preview){
@@ -116,7 +143,7 @@ public partial class Cat {
    over?"Is this still important for studying, or would a small step help?":"Is this what you meant to spend time on right now?";
   string detail=study?"A short pause to recall it can help it stick.":v.Label+"   ·   "+(used==0?"<1":used.ToString())+" min of "+v.Minutes+" min"+(over?"   ·   Limit reached":"");
   if(!preview&&coach.OtherLimits>0)detail+="\n"+(coach.OtherLimits==1?"One other app reached its limit.":coach.OtherLimits+" other apps reached their limits.");
-  var actions=Row(Choice(study?"On track":"For study",()=>{if(!preview&&!study)coach.Approve(v);EndCard();Play(4);},Mint),
+  var actions=Row(Choice(study?"On track":"For study",()=>{if(!preview&&!study)coach.Approve(v);EndCard();CoachCheer();},Mint),
    Choice("I’m stuck",ChooseReason,Gold),Choice("On break",EndCard,Light));
   var copy=ShowCard("30 MIN   /   CHECK-IN",question,detail,actions,preview);
   Refine(copy,v.Kind,-1,over);
@@ -132,7 +159,7 @@ public partial class Cat {
   Action<int> start=mins=>{
    if(!preview&&CoachSession()!=""){
     coach.StartGoal(task.Text,mins,e.time);
-    Play(4);
+    CoachCheer();
    }
    EndCard();
   };
@@ -140,12 +167,17 @@ public partial class Cat {
    Row(Choice("Start "+minutes+" min",()=>start(minutes),Gold),Choice("Just 1 min",()=>start(1),Mint),Choice("Back",ChooseReason,Light)),preview);
   Refine(task,Activity.Study,reason,false);
  }
+ void BeginSmallGoal(){
+  if(CoachSession()==""){Tell("Enable the coach during study or choose all day.");return;}
+  if(coach.GoalEnd>0){Tell("A goal is running. Use End goal to finish it first.");return;}
+  previewCard=false;ChooseReason();
+ }
  UIElement CoachLink(){
-  return Btn("Focus coach   ·   "+(Coaching?(a.casual?"Every 30 min":"Study only"):"Set up")+"   →",()=>Open(7),Mint,Ink,37,14);
+  return Btn("Mochi   ·   Focus coach   →",OpenCoach,Mint,Ink,37,14);
  }
  UIElement CoachPage(){
   coachStatus=T(CoachState(),13,Mint,true);
-  var hero=Box(Pair(Stack(T("FOCUS COACH",12,Gold,true),Gap(4),T("A pause every 30 min",19,White,true),Gap(3),coachStatus),Pic(Frame(a.coat,1,3),82,65)),Ink,14,16,Ink);
+  var hero=Box(Pair(Stack(T("MOCHI   /   FOCUS COACH",12,Gold,true),Gap(4),T("Every 30 minutes",20,White,true),Gap(3),coachStatus),MochiPortrait(92)),Ink,14,16,Ink);
   var active=Check("Enable focus coach",Coaching,x=>{
    a.coaching=x;a.monitor=x;a.snooze=0;a.watchAuto=true;
    if(!x){a.coachAI=false;a.casual=false;}
@@ -157,11 +189,11 @@ public partial class Cat {
   goalStatus=T("A small goal can help you restart.",13,Muted);
   var goal=goalButton=Btn(coach.GoalEnd==0?"Small goal":"End goal",()=>{if(CoachSession()==""){Tell("Enable the coach during study or choose all day.");return;}
    if(coach.GoalEnd>0){coach.FinishGoal();Tell("Goal cleared. Your study timer stays the same.");return;}
-   previewCard=false;ChooseReason();},Gold,Ink,35,13);
+   BeginSmallGoal();},Gold,Ink,35,13);
   var preview=Btn("Preview",()=>AskCoach(new Visit("youtube","YouTube",Activity.Video,a.videoLimit),true),Light,Ink,35,13);
-  var sleep=Btn(a.snooze>e.time?"Resume":"Snooze 30m",()=>{a.snooze=a.snooze>e.time?0:e.time+FocusCoach.Interval;ResetCoach();Save();Open(7);},Light,Ink,35,13);
+  var sleep=coachSleep=Btn(a.snooze>e.time?"Resume":"Snooze 30m",()=>{a.snooze=a.snooze>e.time?0:e.time+FocusCoach.Interval;ResetCoach();Save();Open(7);},Light,Ink,35,13);
   sleep.IsEnabled=Coaching;
-  var limits=Stack(T("Time per app",17,Ink,true),Gap(4),T("Soft limits in minutes per 30-minute window. Miso asks about the current app and never blocks it.",13,Muted),Gap(6));
+  var limits=Stack(T("Time per app",17,Ink,true),Gap(4),T("Soft limits in minutes per 30-minute window. Mochi asks about the current app and never blocks it.",13,Muted),Gap(6));
   Action<string,int,Action<int>> line=(name,value,write)=>{
    var current=T(value+" min",14,Ink,true,true);current.Width=62;
    Action<int> adjust=delta=>{value=Store.Bound(value+delta,1,30);write(value);current.Text=value+" min";Save();};
@@ -189,7 +221,7 @@ public partial class Cat {
   }
   return Padded(hero,Gap(8),Box(Stack(active,T("During focus timers and scheduled study.",13,Muted),all,T("Counts foreground time locally every 3 seconds using app names and browser titles. Skips idle time except full-screen YouTube. No screenshots or activity log.",13,Muted),Gap(4),ai,
     T("AI receives a category, limit status and any preset answer. Local questions work offline. "+(Store.Key()==""?"Add a key in Settings for AI.":""),13,Muted)),White,11),Gap(9),
-    Row(preview,goal,sleep),Gap(6),goalStatus,Gap(10),Box(limits),Gap(9),Box(custom),Gap(10),Btn("Back to Settings",()=>Open(3),Ink,White));
+    Row(preview,goal,sleep),Gap(6),goalStatus,Gap(10),Box(limits),Gap(9),Box(custom),Gap(10),Btn("AI model and key settings",()=>{Open(3);body.ScrollToEnd();},Ink,White));
  }
 }
 }

@@ -7,6 +7,8 @@ namespace Miso {
 public partial class Cat {
  static void CheckCoach(){
   var c=new Cat(true);var a=c.a;
+  Require(FocusCoach.Instructions.Contains("Mochi")&&!FocusCoach.Instructions.Contains("Miso"),"dedicated bunny persona");
+  Require(!c.MochiDoubleTap(1)&&c.MochiDoubleTap(1.01)&&!c.MochiDoubleTap(1.02)&&!c.MochiDoubleTap(10),"Mochi double-tap and expiry");
   c.e.partnerUntil=c.e.time+600000;
   Require(c.CoachSession()==""&&!a.coachAI,"coach is a separate opt-in");
   a.monitor=a.coaching=a.coachAI=true;
@@ -58,6 +60,11 @@ public partial class Cat {
   c.ChooseReason();Draw((UIElement)c.checkIn.Content,352,(int)c.checkIn.Height,"reasons");
   c.SuggestGoal(1);Draw((UIElement)c.checkIn.Content,352,(int)c.checkIn.Height,"goal");
   c.EndCard();
+  c.panel=Glass(432,708,false);c.panel.Opacity=0;
+  c.PetMenu(Pet.Mochi).Items.OfType<MenuItem>().First().RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+  Require(c.page==7&&c.coachStatus!=null&&c.goalButton!=null&&c.panel.IsVisible,"Mochi menu opens full coach");
+  Require(c.PetMenu(Pet.Mochi).Items.OfType<MenuItem>().Any(x=>System.Windows.Automation.AutomationProperties.GetName(x)=="Pause coach"),"pause from Mochi");
+  c.panel.Close();
   c.AskCoach(v,false);int ticket=c.cardId;
   a.monitor=false;c.CoachBeat();
   Require(c.cardId!=ticket&&!c.CoachBusy,"disabling cancels pending card");

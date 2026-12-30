@@ -5,8 +5,14 @@ import java.security.SignatureException;
 
 public final class TestFeed {
     public static void main(String[] args) throws Exception {
-        if (NativeFeed.CHECK_INTERVAL_MS != java.util.concurrent.TimeUnit.MINUTES.toMillis(1))
-            throw new AssertionError("Expected a 1-minute update interval");
+        if (NativeFeed.CHECK_INTERVAL_MS != java.util.concurrent.TimeUnit.SECONDS.toMillis(30))
+            throw new AssertionError("Expected a 30-second update interval");
+        int current=NativeFeed.CURRENT;
+        if (!NativeFeed.shouldDownload(current+1,current+2)
+            || NativeFeed.shouldDownload(current+2,current+2)
+            || NativeFeed.shouldDownload(current+2,current+1)
+            || NativeFeed.shouldDownload(0,current))
+            throw new AssertionError("Cached APK selection changed");
         String[] fields=Files.readAllLines(Paths.get("feed/native-android.txt")).toArray(new String[0]);
         byte[] data=Files.readAllBytes(Paths.get("feed/native-android.bin"));
         byte[] installed=Files.readAllBytes(Paths.get("mobile/artifacts/Minehealth-Community-3.7.3.apk"));

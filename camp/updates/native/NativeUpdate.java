@@ -76,7 +76,6 @@ public final class NativeUpdate extends BroadcastReceiver {
 
     private static void start(Camp activity,boolean installCached,boolean manual) {
         if (session!=-1 || !busy.compareAndSet(false,true)) return;
-        schedule(NativeFeed.CHECK_INTERVAL_MS);
         downloaded=false;
         automatic=false;
         int expected=installCached ? targetVersion : 0;
@@ -85,8 +84,12 @@ public final class NativeUpdate extends BroadcastReceiver {
         phase="checking";
         new Thread(() -> {
             try { check(activity,expected,manual); }
-            catch (Exception ex) { schedule(60000); phase="error"; android.util.Log.w("Minehealth","Native update unavailable",ex); }
-            finally { busy.set(false); }
+            catch (Exception ex) { phase="error"; android.util.Log.w("Minehealth","Native update unavailable",ex); }
+            finally {
+                // A slow download must never consume the only scheduled retry.
+                schedule(NativeFeed.CHECK_INTERVAL_MS);
+                busy.set(false);
+            }
         },"Camp update").start();
     }
     private static void check(Camp activity,int expected,boolean manual) throws Exception {
@@ -100,25 +103,37 @@ public final class NativeUpdate extends BroadcastReceiver {
                     NativeFeed.hash(Files.readAllBytes(file.toPath())).equals(cached[2])) fields=cached;
             } catch (Exception ignored) {}
         }
-        if (fields==null) {
-            file.delete(); meta.delete();
-            byte[] manifest=NativeFeed.fetch(".txt?check="+checked,2048);
-            fields=new String(manifest,StandardCharsets.UTF_8).split("\n");
-            targetVersion=NativeFeed.verify(fields);
-            if (targetVersion<=NativeFeed.CURRENT) { phase="current"; return; }
-            phase="downloading";
-            byte[] apk=NativeFeed.decode(fields,NativeFeed.fetch(".bin?v="+fields[1],32*1024*1024));
-            Files.write(file.toPath(),apk);
-            Files.write(meta.toPath(),manifest);
-            // Give the app time to finish active sessions and flush its writes.
-            automatic=!manual;
-            downloaded=true;
-            phase="ready";
-            ui.post(() -> {
-                if (activity.hasWindowFocus())
-                    Toast.makeText(activity,manual?"Update ready in App updates.":"Update ready. Camp will install it when idle.",Toast.LENGTH_LONG).show();
-            });
-            return;
+        if (fields==null) { file.delete(); meta.delete(); expected=0; }
+        if (expected==0) {
+            int cached=fields==null ? 0 : NativeFeed.verify(fields);
+            try {
+                byte[] manifest=NativeFeed.fetch(".txt?check="+checked,2048);
+                String[] offered=new String(manifest,StandardCharsets.UTF_8).split("\n");
+                int version=NativeFeed.verify(offered);
+                // A missing file during an install requires another confirmation.
+                if (NativeFeed.shouldDownload(cached,version)) {
+                    targetVersion=version;
+                    phase="downloading";
+                    byte[] apk=NativeFeed.decode(offered,NativeFeed.fetch(".bin?v="+offered[1],32*1024*1024));
+                    File tmp=new File(activity.getCacheDir(),"native-update.apk.tmp");
+                    Files.write(tmp.toPath(),apk);
+                    Files.move(tmp.toPath(),file.toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    fields=offered;
+                    Files.write(meta.toPath(),manifest);
+                    automatic=!manual;
+                    downloaded=true;
+                    phase="ready";
+                    ui.post(() -> {
+                        if (activity.hasWindowFocus())
+                            Toast.makeText(activity,manual?"Update ready in App updates.":"Update ready. Camp will install it when idle.",Toast.LENGTH_LONG).show();
+                    });
+                    return;
+                }
+                if (fields==null) { phase="current"; return; }
+            } catch (Exception ex) {
+                if (fields==null || NativeFeed.verify(fields)!=cached) throw ex;
+                // The previously verified APK is still available while offline.
+            }
         }
         targetVersion=NativeFeed.verify(fields);
         PackageManager pm=activity.getPackageManager();
@@ -129,7 +144,7 @@ public final class NativeUpdate extends BroadcastReceiver {
             file.delete(); meta.delete(); phase="error"; return;
         }
         if (expected!=targetVersion) { automatic=!manual; downloaded=true; phase="ready"; return; }
-        if (!activity.hasWindowFocus()) { phase="ready"; nextCheck=0; return; }
+        if (!activity.hasWindowFocus()) { automatic=!manual; downloaded=true; phase="ready"; return; }
         if (!pm.canRequestPackageInstalls()) {
             downloaded=true;
             phase="permission";

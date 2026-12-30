@@ -5,7 +5,7 @@
   const decode = value => Uint8Array.from(atob(value), c => c.charCodeAt(0))
   const listeners = new Set()
   let state = {revision:config.revision,message:'Automatic updates enabled'}
-  const interval = 60000
+  const interval = 30000
   let lastCheck = 0, db
   function status(changes) {
     state = {...state,...changes}

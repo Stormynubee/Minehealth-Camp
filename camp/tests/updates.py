@@ -55,7 +55,7 @@ with sync_playwright() as playwright:
             page.evaluate('campUpdates.check()')
             assert not page.evaluate('campUpdates.snapshot().pending')
             assert manifests and all(query.startswith('check=') for query in manifests)
-            assert page.evaluate('campUpdates.interval')==60000
+            assert page.evaluate('campUpdates.interval')==30000
             manifests,packages=[],[]
             mode='live' if '--live' in sys.argv else 'stale' if previous else 'normal'
             def reconnect():

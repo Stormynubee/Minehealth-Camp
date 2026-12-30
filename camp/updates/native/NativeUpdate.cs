@@ -9,7 +9,7 @@ using System.Diagnostics;
 internal static class NativeUpdate {
     const string Channel = "@CHANNEL@";
     internal const int Current = @VERSION@;
-    internal const int CheckIntervalMs = 60 * 1000;
+    internal const int CheckIntervalMs = 30 * 1000;
     const string Base = "https://raw.githubusercontent.com/Stormynubee/Minehealth-Camp/camp-updates/native-";
     static readonly string Root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "MinehealthCamp", "native", Channel);
@@ -163,7 +163,7 @@ internal static class NativeUpdate {
             // A failed network check must never discard a verified pending update.
             try { RefreshLocal(failed); }
             catch(Exception ex) { failed=true;Trace.WriteLine(ex.Message); }
-            if (failed&&poll!=null) poll.Change(60000,CheckIntervalMs);
+            if (failed&&poll!=null) poll.Change(CheckIntervalMs,CheckIntervalMs);
             Interlocked.Exchange(ref busy,0);
         }
     }

@@ -114,11 +114,11 @@ public partial class Cat {
   if(roomPet!=null)roomPet.Source=Frame(a.coat,p,frame);
  }
  UIElement Page(int n){
-  goalButton=null;coachStatus=goalStatus=null;ResetGardenRefs();ResetPartner();page=n;roomPet=null;clock=null;aiChatTitle=null;aiMessages=null;aiQuestion=null;
+  goalButton=coachSleep=null;coachStatus=goalStatus=null;ResetGardenRefs();ResetPartner();page=n;roomPet=null;clock=null;aiChatTitle=null;aiMessages=null;aiQuestion=null;
   var h=Btn("—",Hide,Light,Ink,30,16);h.Width=36;h.ToolTip="Back to desktop cat";
   var right=Btn("⋯",Menu,Light,Ink,30,17);right.Width=36;right.Margin=new Thickness(0,0,7,0);right.ToolTip="Quick actions";
-  var left=Stack(T(a.name,19,Ink,true),subtitle=T("Your study cat",12,Muted));
-  var avatar=Pic(Frame(a.coat,0,0),52,41);avatar.Margin=new Thickness(0,0,4,0);
+  var left=Stack(T(n==7?"Mochi":a.name,19,Ink,true),subtitle=T("Your study cat",12,Muted));
+  FrameworkElement avatar=n==7?(FrameworkElement)MochiPortrait(52):Pic(Frame(a.coat,0,0),52,41);avatar.Margin=new Thickness(0,0,4,0);
   var title=new DockPanel{Margin=new Thickness(12,8,14,9),Cursor=Cursors.SizeAll};
   DockPanel.SetDock(h,Dock.Right);DockPanel.SetDock(right,Dock.Right);title.Children.Add(h);title.Children.Add(right);title.Children.Add(avatar);title.Children.Add(left);
   title.MouseLeftButtonDown+=delegate(object sender,MouseButtonEventArgs evt){if(panel!=null&&evt.ButtonState==MouseButtonState.Pressed)panel.DragMove();};
@@ -190,7 +190,7 @@ public partial class Cat {
      underClock.Text=a.mode!="plan"?(a.paused>0?"PAUSED":e.Kind=="focus"?"PERSONAL FOCUS":"PERSONAL BREAK"):e.slot==null?"PERSONAL TIMER READY":"LIVE SCHEDULE    /    IST";
      if(fill.Parent is Border)fill.Width=Math.Max(0,Math.Min(1,1-(double)e.Left/e.Span))*((Border)fill.Parent).ActualWidth;
    }
-   var mode=Coaching?"Coach · "+CoachState():!a.monitor?"Watch off":a.snooze>e.time?"Snoozed until "+Engine.India(a.snooze).ToString("HH:mm"):e.OnDuty?"Watching app names":"Watch resting";
+   var mode=page==7?"Focus coach":Coaching?"Mochi · "+CoachState():!a.monitor?"Watch off":a.snooze>e.time?"Snoozed until "+Engine.India(a.snooze).ToString("HH:mm"):e.OnDuty?"Watching app names":"Watch resting";
    if(subtitle!=null)subtitle.Text=mode+"  ·  "+e.ist.ToString("HH:mm")+" IST";
    if(miniLabel!=null)miniLabel.Text=((Coaching?CoachSession()!="":e.OnDuty)?"●  ":"")+ (e.Kind=="free"?a.name:a.paused>0?"Paused":Engine.Stamp(e.Left));
    ForestRefresh();

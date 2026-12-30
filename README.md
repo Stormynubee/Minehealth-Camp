@@ -12,7 +12,7 @@
   <a href="docs/camp/BUILD.md"><img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-92ccff?style=flat-square&amp;labelColor=20243d"></a>
   <a href="docs/camp/BUILD.md#android"><img alt="Android 8+" src="https://img.shields.io/badge/Android-8%2B-b0ee78?style=flat-square&amp;labelColor=20243d"></a>
   <a href="docs/camp/SYNC.md"><img alt="Storage local first" src="https://img.shields.io/badge/Storage-local%20first-fbd389?style=flat-square&amp;labelColor=20243d"></a>
-  <a href="CHANGELOG.md"><img alt="Boss Trail 3.7.31" src="https://img.shields.io/badge/Boss_Trail-3.7.31-cdb4ff?style=flat-square&amp;labelColor=20243d"></a>
+  <a href="CHANGELOG.md"><img alt="Boss Trail 3.7.32" src="https://img.shields.io/badge/Boss_Trail-3.7.32-cdb4ff?style=flat-square&amp;labelColor=20243d"></a>
 </p>
 <p align="center">
   <b><a href="https://github.com/Stormynubee/Minehealth-Camp/archive/refs/heads/main.zip">Download source</a> · <a href="#download-minehealth-camp">Install Camp</a> · <a href="docs/camp/BUILD.md">Native builds</a> · <a href="docs/camp/SYNC.md">Pair devices</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="CONTRIBUTING.md">Contribute</a></b>
@@ -20,15 +20,15 @@
 
 ## Download Minehealth Camp
 
-### Boss Trail 3.7.31
+### Boss Trail 3.7.32
 
 **[Windows x64 with Miso](https://github.com/Stormynubee/Minehealth-Camp/releases/latest/download/Minehealth-Boss-Trail-Windows-x64.zip)** · **[Android APK](https://github.com/Stormynubee/Minehealth-Camp/releases/latest/download/Minehealth-Boss-Trail.apk)** · [Release notes and checksums](https://github.com/Stormynubee/Minehealth-Camp/releases/latest)
 
-On Windows, extract the ZIP and run **Minehealth-Boss-Trail.exe**. The optional desktop companion keeps the filename **Miso-3.7.0.exe** for existing shortcuts. In 3.7.31, either running app checks both installed Windows apps at launch and every minute, including in the tray. Each verifies its own signed build and restarts when safe. A closed app picks up a staged update on its next launch. From 3.7.17 onward, both apps restart themselves to apply a verified update when idle. If you are upgrading from an earlier version, quit each app from the tray and reopen it once after the download. Windows may show a publisher warning because the executables lack Authenticode signatures.
+On Windows, extract the ZIP and run **Minehealth-Boss-Trail.exe**. The optional desktop companion keeps the filename **Miso-3.7.0.exe** for existing shortcuts. In 3.7.32, either running app checks both installed Windows apps at launch and every 30 seconds, including in the tray. Each verifies its own signed build and restarts when safe. A closed app picks up a staged update on its next launch. From 3.7.17 onward, both apps restart themselves to apply a verified update when idle. If you are upgrading from an earlier version, quit each app from the tray and reopen it once after the download. Windows may show a publisher warning because the executables lack Authenticode signatures.
 
 **Start both apps with Windows.** On each PC, open **Miso → Settings → Desktop → Start both at sign-in** once. Keep the extracted apps together. Minehealth opens its main window and Miso appears as the desktop pet. Each shortcut uses the latest verified build available locally, even offline. The two checkboxes let you turn either one off. If Windows has disabled an entry, enable it in **Settings → Apps → Startup**. These choices stay on that Windows account.
 
-Boss Trail 3.7.31 for Android 8+ includes web build 18 and checks for signed updates every minute while in the foreground and catches up when you return. Tap the gear and look at **App updates** for a manual check, installation or a fresh download. From 3.7.17 onward, automatic downloads install when Camp is idle in the foreground. Android may require approval or a tap to return to Camp. Older versions need one last installation through **App updates** or a fresh launch. Internet sync is optional. Updates work without PC pairing.
+Boss Trail 3.7.32 for Android 8+ includes web build 19 and checks for signed updates every 30 seconds while in the foreground and catches up when you return. Tap the gear and look at **App updates** for a manual check, installation or a fresh download. From 3.7.17 onward, automatic downloads install when Camp is idle in the foreground. Android may require approval or a tap to return to Camp. Older versions need one last installation through **App updates** or a fresh launch. Internet sync is optional. Updates work without PC pairing.
 
 **Review an update** on Camp’s home screen or select the mint arrow above a pet. Compare the current and latest versions, then choose **OK** to apply a verified download or **Later** to postpone automatic installation for ten minutes. Older installations still use their previous polling interval and interface until they upgrade. The Windows apps and the Android app each need internet access.
 
@@ -152,13 +152,13 @@ Start with one quest. Camp shows the current study block, time remaining, water 
 </tr>
 </table>
 
-## A 30-minute check-in with Miso
+## Mochi’s 30-minute focus check-in
 
-On Windows, open **Miso → Focus → Focus coach**. Preview the check-in without sending anything. Enable it for focus timers and scheduled study, or select **All day** to include time outside sessions. Miso can run by itself with Minehealth closed. Snooze it for half an hour or stop watching from the pet menu.
+On Windows, double-tap Mochi or right-click the bunny and choose **Focus coach settings**. Select **Small goal** or **Preview** from the same menu. Click Mochi’s portrait on a check-in to adjust the coach. If the bunny is hidden, open **Miso → Settings → Mochi · Focus coach**. Hiding the pet leaves coach settings unchanged. Preview the check-in without sending anything. Enable it for focus timers and scheduled study, or select **All day** to include time outside sessions. Miso can run by itself with Minehealth closed. Snooze it for half an hour or stop watching from the pet menu.
 
-Miso checks in about the foreground app every 30 minutes. Set a soft limit for YouTube, Discord, social apps, browsing and other apps. For a specific app, enter its process name and a minute limit under **App exceptions**. Zero marks a study tool. Limits reset at the check-in. No app is blocked. Miso waits for activity when idle, except during full-screen YouTube. A video title can be ambiguous. Pick **For study** to correct a check-in for that page.
+Mochi checks in about the foreground app every 30 minutes. Set a soft limit for YouTube, Discord, social apps, browsing and other apps. For a specific app, enter its process name and a minute limit under **App exceptions**. Zero marks a study tool. Limits reset at the check-in. No app is blocked. Mochi waits for activity when idle, except during full-screen YouTube. A video title can be ambiguous. Pick **For study** to correct a check-in for that page.
 
-Choose **I’m stuck** and tell Miso what feels difficult. It will suggest a short goal you can start, shorten or skip. Miso checks back when the goal ends. A goal leaves your study timer intact. Optional AI questions and suggestions use your Command Code credits. Local prompts work without a key. [What stays on this PC](SECURITY.md#focus-reminders-and-together).
+Choose **I’m stuck** and tell Mochi what feels difficult. It will suggest a short goal you can start, shorten or skip. Mochi checks back when the goal ends. A goal leaves your study timer intact. Optional AI questions and suggestions use your Command Code credits. Local prompts work without a key. [What stays on this PC](SECURITY.md#focus-reminders-and-together).
 
 ## Miso’s desktop playground
 
@@ -200,7 +200,7 @@ Open **Miso-3.7.0.exe** from the latest Boss Trail Windows ZIP. Hide the study p
 - Choose **Invite Pip** or **Play fight** to bring in a second cat. They take turns batting and lean in for a truce. **Send Pip home** returns to one cat.
 - Choose **Butterfly** to see the cats follow one butterfly and pounce a beat apart. The preview above shows the desktop renderer on an illustrated background.
 - Choose **Throw yarn**, then click the ball to toss it again. Miso holds the yarn under one paw. Drag either cat and release to watch it land. One tap shows hearts. Two quick taps bring out a grumpy face. Three quick taps on the same roaming cat trigger a paw swipe.
-- Choose **Stay here** to pin Miso. Choose **Start roaming** to resume. Pip and Mochi the bunny join roaming by default in 3.7.31. Use **My cat → Bring Pip along** or **Bring Mochi the bunny along** to hide or restore each pet. **Mini** shrinks all three below Tiny. Mochi hops, grooms and naps. Tap for a wave. Select **Pause play during focus** to keep the cats still during active timers. Paused timers allow play. A waiting partner note or a trip to Android still pauses play. Windows animation effects must be enabled for roaming.
+- Choose **Stay here** to pin Miso. Choose **Start roaming** to resume. Pip and Mochi the bunny join roaming by default in 3.7.31. Use **My cat → Bring Pip along** or **Bring Mochi the focus coach along** to hide or restore each pet. **Mini** shrinks all three below Tiny. Mochi hops, grooms and naps. Tap for a wave. Select **Pause play during focus** to keep the cats still during active timers. Paused timers allow play. A waiting partner note or a trip to Android still pauses play. Windows animation effects must be enabled for roaming.
 
 On Windows and Android, open **Miso’s den → Butterfly** to watch Miso follow a visitor with their eyes. Turn on **Animate Miso and fireflies** in Camp appearance to see movement. The two roaming cats and bunny live on the Windows desktop.
 

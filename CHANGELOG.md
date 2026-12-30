@@ -1,5 +1,11 @@
 # Camp release history
 
+## Boss Trail 3.7.32 | Mochi’s focus settings and faster releases
+
+- Double-tap Mochi to open the coach. Right-click for settings, a small goal or an offline preview. Check-ins and follow-ups now come from Mochi, with a direct settings button on her portrait. Existing schedules, monitoring choices and AI preferences carry over.
+- Both Windows apps and foreground Android check for releases every 30 seconds. The Android updater looks for a newer build before offering an older cached APK on launch and schedules retries after a slow request finishes.
+- The combined publisher checks the staged source and web bundles, then advances all three native channels and both web feeds together. Version 3.7.32 ships web build 19.
+
 ## Boss Trail 3.7.31 | Focus coach, Mochi and update prompts
 
 - Windows Miso can check in every 30 minutes during study or all day. Set per-app time goals, identify study videos, or choose a reason for feeling stuck and start a short goal. AI questions are optional. No apps are blocked.
