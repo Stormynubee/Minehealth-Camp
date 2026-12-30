@@ -3,10 +3,10 @@ import React,{useEffect,useRef,useState} from 'react'
 import {Swords,BookOpen,Shield,Settings2,Volume2,Pencil,Check,ArrowRight,Clock3,ChevronRight,Timer,NotebookPen,Pause} from 'lucide-react'
 import {toast} from 'sonner'
 import {useTick} from './components/Pomodoro'
-import {get,put,uid,day,batch,useData,battleKey} from './store'
+import {get,put,uid,day,batch,update,useData,battleKey} from './store'
 import {phone,win,send,sync,status} from './bridge'
 import {subjects,shuffled} from './boardEngine'
-import {board,begin,finish,sprint,shortCard,signal,release,guard,devices,boardNative,exam} from './boardState'
+import {board,begin,finish,sprint,shortCard,signal,release,guard,devices,boardNative,exam,options} from './boardState'
 import {Drawer} from './BoardTools'
 import {AudioShelf} from './Sound'
 import './boards.css'
@@ -179,7 +179,7 @@ export default function Boards(){
  const change=async data=>{
   if('filter' in data)data.chapter=''
   study(false)
-  choose('');await batch([['config/boards',{...s,...data}],['local/boardPage',null]])
+  choose('');await update('config/boards',()=>({...options(),...data}),[['local/boardPage',null]])
   restart(n=>n+1)
  }
  const advance=async old=>{

@@ -1,4 +1,4 @@
-import {get,put,all,day,batch,uid} from './store'
+import {get,put,all,day,batch,uid,update} from './store'
 import {phone,prefs,sync,send,onNative} from './bridge'
 import {quick} from './rapid'
 import written from './practice.json'
@@ -13,7 +13,7 @@ export const exam=()=>{
 export const devices=()=>prefs().mode!=='off'
 export const guard=()=>get('local/boardGuard',{})
 export const options=()=>({goal:20,filter:'Mix',mode:'Mixed',pauses:true,...get('config/boards',{})})
-export const configureBoard=data=>put('config/boards',{...options(),...data})
+export const configureBoard=data=>update('config/boards',()=>({...options(),...data}))
 export const sprint=()=>{const r=get('boardlive/sprint');return r&&r.end>Date.now()-600000?r:null}
 export const signal=()=>all('boardevent').find(e=>e.kind==='toll'&&e.at+600000>Date.now()&&!get('release/'+e.id))
 export const shortCard=e=>quick[parseInt(e.id.replace(/-/g,'').slice(0,6),16)%quick.length]||quick[0]

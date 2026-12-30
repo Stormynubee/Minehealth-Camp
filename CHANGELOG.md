@@ -1,5 +1,16 @@
 # Camp release history
 
+## Web build 21 | Board filters that compose
+
+- Choosing a subject and question type back to back now applies both selections instead of letting the earlier one overwrite the later one.
+- Miso 3.7.33 and Boss Trail 3.7.32 receive this as an in-app web update; the native versions stay the same.
+
+## Miso 3.7.33 | Stay-put pets, climbing and free fall
+
+- Right-click any pet and choose **Stay here**, or check **Stay here · animate in place** under Pet & phone. Miso, Pip and Mochi stay on their spots while they keep breathing, waving, washing, kneading, playing peekaboo, chasing a firefly and napping. **Start roaming** or any playground game resumes movement.
+- **Climb** sends the cats up to the top of the Windows work area a beat apart. They hang on, release, spread their paws and land. The climb also comes up automatically during roaming.
+- Desktop play runs at 76% of its previous speed so footfalls, toys and reactions stay in sync. Miso 3.7.33 is a Miso-only update; Camp and Android remain on 3.7.32.
+
 ## Web build 20 | Pair your phone in one scan
 
 - On the Windows Room host, choose **Device sync + Room** to create a single encrypted, one-use QR. Android accepts it in Device sync and Room. You can still pair each service separately.

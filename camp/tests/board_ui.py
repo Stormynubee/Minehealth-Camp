@@ -18,7 +18,7 @@ with sync_playwright() as pl:
  click(p,'Next question')
  p.get_by_label('Subject',exact=True).select_option("Chemistry")
  p.get_by_label('Question type').select_option('Quick')
- assert p.locator('.bMeta b').inner_text()=='Chemistry'
+ verify(p,"()=>document.querySelector('.bMeta b')?.textContent==='Chemistry'&&document.querySelector('select[aria-label=\"Subject\"]')?.value==='Chemistry'&&document.querySelector('select[aria-label=\"Question type\"]')?.value==='Quick'")
  click(p,'Bank');p.get_by_label('Find a question').fill('Q2-1')
  p.locator('.bDrawer .bList button').first.click()
  text(p,'Bromoethane')

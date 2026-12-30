@@ -49,6 +49,11 @@ export const batch=(entries,expectedBattle)=>commit(()=>{
  return entries.map(([k,v])=>[k,{v,...(shared||{t:stamp(k),id:uid()})}])
 })
 export const put=(k,v)=>batch([[k,v]])
+// Compute the next value inside the write queue so rapid clicks compose.
+export const update=(k,fn,extra=[])=>commit(()=>{
+ const now=Date.now(),stamp=key=>Math.max(now,(records[key]?.t||0)+1)
+ return [[k,{v:fn(get(k)),t:stamp(k),id:uid()}],...extra.map(([key,v])=>[key,{v,t:stamp(key),id:uid()}])]
+})
 export function merge(data){
  if(data?.schema!=='camp.2'||typeof data.records!=='object'||!data.records)throw Error('Wrong backup format')
  const pairs=Object.entries(data.records)
