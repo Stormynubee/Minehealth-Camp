@@ -204,7 +204,17 @@ class Camp:Form {
  async void Start(object s,EventArgs e){
  try{
 #if CAMP_UPDATES
- if(!Boot.Test&&NativeUpdate.InTray)Hide();
+ if(!Boot.Test){
+  if(NativeUpdate.InTray)Hide();
+  new SignIn(false).Refresh();
+  // A standalone copy can win Miso's single-instance lock at sign-in.
+  // Repair its existing link from Camp even if that copy cannot update itself.
+  var pet=new SignIn(true);
+  if(pet.Enabled){
+   string installed=NativeUpdate.InstalledDesktop(true);
+   if(installed!=null)pet.Set(true,installed);
+  }
+ }
 #endif
  var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Boot.Home,"profile"));
  await view.EnsureCoreWebView2Async(env);

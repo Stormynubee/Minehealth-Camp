@@ -141,7 +141,28 @@ public partial class Cat {
   var work=Input(a.work.ToString(),3);var rest=Input(a.rest.ToString(),2);
   var prefs=Input(a.context,360);prefs.AcceptsReturn=true;prefs.TextWrapping=TextWrapping.Wrap;prefs.MinHeight=58;prefs.MaxHeight=120;
   var key=new PasswordBox{MaxLength=400,Padding=new Thickness(8),BorderBrush=C(Line),FontSize=14,Background=C(White)};
-  var start=Check("Open at Windows sign-in",Startup.Enabled,x=>{if(!Startup.Set(x)){Open(3);Tell("Windows prevented changing Startup. See the guide.");}else {a.onboarded=true;Save();Tell(x?"Sign-in launch enabled.":"Sign-in launch removed.");}});
+  CheckBox petStart=null;
+  petStart=Check("Start Miso at Windows sign-in",Startup.Pet.Enabled,x=>{
+   if(!Startup.Set(x)){petStart.IsChecked=Startup.Pet.Enabled;Tell("Windows could not change the Miso shortcut.");}
+   else {a.onboarded=true;Save();Tell(x?"Miso will start at sign-in.":"Miso startup turned off.");}
+  });
+  var start=Stack(petStart);
+#if CAMP_UPDATES
+  CheckBox campStart=null;
+  campStart=Check("Start Minehealth at Windows sign-in",Startup.Camp.Enabled,x=>{
+   if(!Startup.Camp.Set(x,x?Startup.CampPath():null)){campStart.IsChecked=Startup.Camp.Enabled;Tell("Check the Minehealth install and Windows Startup settings.");}
+   else Tell(x?"Minehealth will open at sign-in.":"Minehealth startup turned off.");
+  });
+  start.Children.Add(campStart);
+  start.Children.Add(Btn("Start both at sign-in",()=>{
+   string camp=Startup.CampPath();
+   bool hadPet=Startup.Pet.Enabled;
+   bool ok=File.Exists(camp)&&Startup.Set(true)&&Startup.Camp.Set(true,camp);
+   if(!ok&&!hadPet)Startup.Set(false);
+   petStart.IsChecked=Startup.Pet.Enabled;campStart.IsChecked=Startup.Camp.Enabled;
+   Tell(ok?"Miso and Minehealth will open at Windows sign-in.":"Check the Minehealth install and Windows Startup settings.");
+  },Mint));
+#endif
   Action write=()=>{int w=0,r=0;
     if(!int.TryParse(work.Text,out w)||w<1||w>180||!int.TryParse(rest.Text,out r)||r<1||r>90){Tell("Focus 1–180 min. Rest 1–90 min.");return;}
     if(Store.LooksPrivate(extra.Text+prefs.Text)){Tell("Please use the password field for keys.");return;}

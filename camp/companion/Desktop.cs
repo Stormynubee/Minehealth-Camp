@@ -13,25 +13,18 @@ using System.Threading;
 using System.Linq;
 using Forms=System.Windows.Forms;
 namespace Miso {
-public static class Startup {
- public static string LastError="";
- public static string PathName {get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup),"Miso Study Cat.lnk");}}
- public static bool Enabled {get{return File.Exists(PathName);}}
- public static bool Set(bool yes){
-  try{
-   string exe=Assembly.GetExecutingAssembly().Location;
-   if(!yes){
-    if(Enabled)File.Delete(PathName);
-    return !Enabled;
-   }
-   dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
-   dynamic lnk=shell.CreateShortcut(PathName);
-   if(Enabled&&!System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName((string)lnk.TargetPath),@"^Miso(?:-\d+\.\d+(?:\.\d+)?)?\.exe$",System.Text.RegularExpressions.RegexOptions.IgnoreCase))return false;
-   lnk.TargetPath=exe;lnk.WorkingDirectory=Path.GetDirectoryName(exe);lnk.Arguments="--signin";
-   lnk.Description="Miso study cat • visible desktop companion";lnk.IconLocation=exe+",0";lnk.Save();
-   return Enabled;
-  }catch(Exception ex){LastError=ex.GetType().Name+" 0x"+ex.HResult.ToString("X8");return false;}
+internal static class Startup {
+ internal static readonly CampForest.SignIn Pet=new CampForest.SignIn(true);
+ internal static bool Set(bool yes){return Pet.Set(yes,Assembly.GetExecutingAssembly().Location);}
+#if CAMP_UPDATES
+ internal static readonly CampForest.SignIn Camp=new CampForest.SignIn(false);
+ internal static string CampPath(){
+  string installed=NativeUpdate.InstalledDesktop(false);
+  if(installed!=null)return installed;
+  // A freshly extracted ZIP may not have downloaded an update yet.
+  return Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Minehealth-Boss-Trail.exe");
  }
+#endif
 }
 public partial class Cat {
  State a;Engine e;Watch watch=new Watch();
@@ -223,6 +216,9 @@ public partial class Cat {
 #endif
  }
  public void Start(bool signin){
+#if CAMP_UPDATES
+   if(!forestTest)Startup.Pet.Refresh();
+#endif
    first=!a.onboarded;
    if(first){a.onboarded=true;}
    Save();MakeMini();MakeTray();CampCheck();ReadForest();Refresh();
@@ -230,7 +226,7 @@ public partial class Cat {
    anim=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(210)};
    anim.Tick+=delegate{frame=(frame+1)%12;Animate();if(ChatVisible&&frame%2==0)PollChat();};anim.Start();
    tick=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};tick.Tick+=delegate{Beat();};tick.Start();
-   if(!signin){Open(0);if(first)Tell(Startup.Enabled?"Click the name tag to tuck the room away.":"Sign-in launch is optional in Settings.");}
+   if(!signin){Open(0);if(first)Tell(Startup.Pet.Enabled?"Click the name tag to tuck the room away.":"Sign-in launch is optional in Settings.");}
 #if CAMP_UPDATES
    else if(NativeUpdate.Resuming)CheckPlay();
 #endif
@@ -246,7 +242,7 @@ public partial class Cat {
 }
 public static class Program{
  [STAThread] public static int Main(string[] args){
-  if(args.Contains("--enable-startup")){bool ok=Startup.Set(true);Console.WriteLine(ok?"STARTUP_OK":"STARTUP_UNAVAILABLE "+Startup.LastError);return ok?0:4;}
+  if(args.Contains("--enable-startup")){bool ok=Startup.Set(true);Console.WriteLine(ok?"STARTUP_OK":"STARTUP_UNAVAILABLE "+Startup.Pet.LastError);return ok?0:4;}
   if(args.Contains("--no-startup"))return Startup.Set(false)?0:4;
   if(args.Contains("--self-test"))return Cat.Tests();
   bool single;

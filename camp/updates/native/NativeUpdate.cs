@@ -106,6 +106,12 @@ internal static class NativeUpdate {
             using (var input=File.OpenRead(exe)) return Hash(input)==fields[2]?version:0;
         } catch (Exception ex) { Trace.WriteLine(ex.Message);return 0; }
     }
+    internal static string InstalledDesktop(bool pet) {
+        string channel=pet?"miso":"windows";
+        string dir=Path.Combine(Path.GetDirectoryName(Root),channel);
+        int version=LocalVersion(channel,dir);
+        return version==0?null:Path.Combine(dir,channel+"-"+version+".exe");
+    }
     static void Stage(string channel,bool fresh) {
         bool own=channel==Channel;
         string dir=own?Root:Path.Combine(Path.GetDirectoryName(Root),channel);

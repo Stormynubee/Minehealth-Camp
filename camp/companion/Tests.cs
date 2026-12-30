@@ -16,6 +16,30 @@ public partial class Cat {
   var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(b));
   using(var stream=File.Create("qa/"+name+".png"))encoder.Save(stream);
  }
+ static void CheckSignIn(){
+  string dir=Path.Combine(Path.GetTempPath(),"camp startup "+Guid.NewGuid().ToString("N"));
+  Directory.CreateDirectory(dir);
+  try{
+   dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+   foreach(bool pet in new[]{true,false}){
+    var entry=new CampForest.SignIn(pet,dir);
+    entry.Refresh();
+    Require(!entry.Enabled,"no automatic opt-in");
+    string legacy=Path.Combine(dir,pet?"Miso.exe":"Minehealth-Boss-Trail.exe");
+    string current=Path.Combine(dir,pet?"miso-30730.exe":"windows-30730.exe");
+    File.WriteAllText(legacy,"fixture");File.WriteAllText(current,"fixture");
+    Require(entry.Set(true,legacy),"first sign-in shortcut");
+    File.Delete(legacy);
+    Require(entry.Set(true,current)&&entry.Set(true,current),"migrate stale shortcut and repeat");
+    dynamic saved=shell.CreateShortcut(entry.Link);
+    Require((string)saved.TargetPath==current&&(string)saved.Arguments==(pet?"--signin":""),"correct target and launch mode");
+    Require(entry.Set(false,null)&&!entry.Enabled,"disable sign-in");
+    entry.Refresh();Require(!entry.Enabled,"respect disabled sign-in");
+    saved.TargetPath=Path.Combine(dir,"Other.exe");saved.Save();
+    Require(!entry.Set(true,current)&&!entry.Set(false,null)&&entry.Enabled,"leave unrelated shortcuts alone");
+   }
+  }finally{Directory.Delete(dir,true);}
+ }
  static void CheckChatRecovery(){
   int calls=0;
   Func<int> drop=delegate{if(++calls==1)throw new WebException("dropped",WebExceptionStatus.ReceiveFailure);return calls;};
@@ -417,7 +441,7 @@ public partial class Cat {
  }
  public static int Tests(){
    try{
-    CheckPlayground();CheckChatRecovery();CheckStar();TestRoomEngine();
+    CheckSignIn();CheckPlayground();CheckChatRecovery();CheckStar();TestRoomEngine();
     var cat=new Cat(true);var a=cat.a;var e=cat.e;
     int n=0;
     Require(Engine.Days.Length==22&&Engine.All.Length==128&&Engine.All.Count(b=>b.optional)==15,"source calendar");

@@ -15,7 +15,10 @@ class PairTest {
   else NativeUpdate.Check(null);
   int expected=mode=="reject"?0:2;
   if(NativeUpdate.Pending!=expected)throw new Exception("Unexpected target "+NativeUpdate.Pending);
+  if(mode=="reject"&&NativeUpdate.InstalledDesktop(args[1]=="miso")!=null)throw new Exception("Invalid shortcut target");
   if(mode=="stage"||mode=="offline") {
+   if(Path.GetFileName(NativeUpdate.InstalledDesktop(true))!="miso-2.exe")throw new Exception("Missing Miso target");
+   if(Path.GetFileName(NativeUpdate.InstalledDesktop(false))!="windows-2.exe")throw new Exception("Verified startup target unavailable");
    foreach(string host in new[]{"windows","miso"})
     if(File.ReadAllText(Path.Combine(host,host+"-2.exe"))!=host)throw new Exception("Wrong package");
   }
@@ -58,7 +61,7 @@ try{
   & ".\$channel.exe" offline
   if($LASTEXITCODE){throw 'Offline check lost pending update'}
   Copy-Item "$channel/current.txt" "$other/current.txt" -Force
-  & ".\$other.exe" reject
+  & ".\$other.exe" reject $other
   if($LASTEXITCODE){throw 'Accepted wrong channel'}
   Rename-Item unavailable feed
   Remove-Item windows/*,miso/*

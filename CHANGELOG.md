@@ -1,5 +1,11 @@
 # Camp release history
 
+## Boss Trail 3.7.30 | Windows sign-in
+
+- Miso Settings can start both Minehealth and Miso at Windows sign-in. Each app can also be enabled or disabled separately for the current Windows account.
+- Upgrades refresh existing shortcuts. Minehealth can repair an older standalone Miso shortcut when a verified pet update is installed. A missing shortcut stays off until enabled.
+- Windows and Miso use build 30730. Android stays on 3.7.29 and both platforms retain web build 17.
+
 ## Boss Trail 3.7.29 | Android Moonrise, desktop updates and Room recovery
 
 - Camp and Miso check both installed Windows apps together. Either can stage both updates. Each restarts when safe and a closed app uses the update on launch. This release checks every five minutes on Windows and in the foreground on Android. A failed download retries after a minute.
