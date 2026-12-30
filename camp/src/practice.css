@@ -1,0 +1,56 @@
+.tryNow,.oneDesk{--paper:#fff3d4;--cool:#bfcfe9;--mint:#a2f2cf;--rim:#405775;font:15px/1.5 "Segoe UI",system-ui,sans-serif;overflow-wrap:anywhere}
+.tryNow,.pQuestion{border:1px solid #507486;background:linear-gradient(123deg,#1c3648,#17263e 62%,#1a2540);border-radius:17px;box-shadow:0 4px 12px #060e2238,inset 0 1px #ceeaff0f}
+.tryNow,.pRow,.oneDesk a,.oneDesk button,.oneDesk label,.tryNow b,.pHead small{display:flex;align-items:center;gap:10px}
+.tryNow{padding:18px clamp(18px,3vw,38px);margin:0 0 18px;justify-content:space-between;gap:20px}
+.tryNow:hover{border-color:var(--mint)}
+.tryNow small,.oneDesk .pHead small{font:700 12px/1.5 system-ui;color:var(--mint);letter-spacing:.055em;text-transform:uppercase}
+.tryNow strong{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:4;color:var(--paper);font:650 clamp(17px,1.65vw,23px)/1.35 system-ui;margin:6px 0 4px}
+.tryNow span,.oneDesk small,.oneDesk label,.oneDesk p{color:var(--cool);font:14px/1.5 system-ui;letter-spacing:0;text-transform:none}
+.tryNow b,.oneDesk button.pMain{background:var(--mint);color:#0b302d;border:0;font-weight:750}
+.tryNow b{padding:12px 19px;border-radius:11px;flex-shrink:0;justify-content:center}
+.oneDesk{max-width:735px;margin:0 auto}
+.pRow{flex-wrap:wrap}
+.pHead,.pFoot{justify-content:space-between;padding:0 4px}
+.pQuestion{margin:12px 0;padding:clamp(18px,3vw,38px)}
+.pQuestion .pHead{padding:0}
+.oneDesk a,.oneDesk button,.oneDesk select{font:600 15px/1.4 system-ui;letter-spacing:0;color:#e8f3ff;min-height:44px;justify-content:center}
+.oneDesk button,.oneDesk select{padding:10px 15px;border:1px solid var(--rim);border-radius:11px;background:#223552;text-align:left;cursor:pointer}
+.oneDesk select{background:#14253b;color:#daecff;font-size:14px;max-width:100%;width:auto}
+.oneDesk button.pPlain,.oneDesk a{color:#bbdaf9;background:none;border:0;padding:8px 0;font-size:14px}
+.oneDesk :is(button,a,select):hover{border-color:var(--mint);color:var(--mint)}
+.oneDesk button.pMain:hover{background:#bcffdc;color:#0b302d}
+.oneDesk :focus-visible,.tryNow:focus-visible{outline:3px solid #ffdc92;outline-offset:3px}
+.oneDesk .pTopic{margin-top:19px;color:#f4d194;font-weight:600}
+.oneDesk h1{font:650 clamp(21px,2.3vw,28px)/1.4 system-ui;letter-spacing:-.022em;color:var(--paper);margin:5px 0 24px;text-shadow:none}
+.pAnswers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.oneDesk .pAnswers button{background:#101e35;justify-content:flex-start;font-size:17px;min-height:60px}
+.oneDesk .pAnswers button:hover{background:#19344a}
+.pAnswers span:first-child{flex:none;padding:4px 8px;border-radius:6px;background:#283f60;color:#c4defd;font:700 14px/1.4 monospace}
+.pTools{margin-top:18px;padding-top:16px;border-top:1px solid #aecbf133;justify-content:space-between}
+.oneDesk label{cursor:pointer;gap:8px;min-height:44px}
+.oneDesk input[type=checkbox]{accent-color:var(--mint);height:17px;width:17px}
+.pHint,.pSolution,.pReset,.pFinish{padding:16px 18px;background:#101e35;border-radius:11px;margin:14px 0;font-size:16px;line-height:1.6}
+.pHint,.pSolution{border-left:3px solid var(--mint)}
+.oneDesk .pHint p,.oneDesk .pReset p{color:#ebeffa;font-size:16px;margin:6px 0 12px}
+.pResult>b,.pHint b,.pReset b,.pFinish b{color:var(--mint);font-size:17px}
+.pSolution strong{display:block;margin-bottom:7px;color:var(--paper)}
+.pResult>small{margin:12px 0}
+.pFoot small{font-size:13px}
+@media(max-width:680px){
+ .tryNow{flex-direction:column;align-items:stretch;gap:12px;margin-bottom:12px;padding:16px}
+ .tryNow small,.oneDesk .pHead small{font-size:11px}
+ main.pagePractice{padding-top:9px;padding-bottom:115px}
+ .oneDesk{margin-top:0}
+ .pQuestion{margin:5px 0}
+ .pAnswers{grid-template-columns:1fr;gap:8px}
+ .oneDesk .pAnswers button{min-height:48px;font-size:16px;padding:9px 12px}
+ .oneDesk select{padding:8px 6px;max-width:48%}
+ .pQuestion .pHead small{flex:1}
+ .oneDesk .pTopic{margin-top:10px}
+ .oneDesk h1{margin-bottom:16px}
+ .pHint,.pSolution,.pReset,.pFinish{padding:13px}
+ .pTools{gap:6px}
+}
+.pBoardLinks{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px}
+.pBoardLinks a{flex:1 1 195px;display:flex;align-items:center;justify-content:center;gap:10px}
+.pBoardLinks a:first-child{background:#a2f2cf;border-radius:12px;color:#0b302d;font-weight:700;padding:12px}

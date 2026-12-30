@@ -1,4 +1,5 @@
 import {useEffect} from 'react'
+import {openPractice} from './practiceLink'
 import {daily} from './daily'
 import {all,get,put,uid} from './store'
 import {send,onNative,win} from './bridge'
@@ -28,6 +29,7 @@ export function usePetBridge(d,g,shared,pulse){
    if(e.type!=='forest-command'||!e.action)return
    const r=e.action
    if(r.session!==session)return
+   if(r.cmd==='practice'){send('board-open');openPractice();return}
    const now=Date.now(),active=phase==='focus'&&t?.end>now
    if(r.cmd==='leaf'&&active&&joint){pulse(d,'leaf');return}
    if(r.cmd==='start'&&!t&&[25,45,60,90].includes(r.minutes)&&[0,1,2,3].includes(r.tree)){

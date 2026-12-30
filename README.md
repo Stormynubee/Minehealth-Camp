@@ -50,6 +50,18 @@ The community downloads start offline with a sample timetable. No account is nee
 
 > **Android 3.7.3** uses no Accessibility service. It keeps optional Forest reminders and removes automatic Shorts blocking and social app interruptions. Keep Play Protect enabled. Installation on a physical phone has not been verified.
 
+### Start with one question
+
+On web build 22, open **Camp → Study one question**. You can also start from Boards, Focus or a local Forest nudge. Leave the timer off if it gets in the way. Choose **Open here on launch** to go straight to a question after unlocking this device.
+
+1. Read the prompt and try one step from memory. **First step** gives a cue. **Show an example** uses a different problem. Cover it, then try yours. The 68 built-in quick checks have individual cues and examples. Other questions use general study prompts for their subject.
+2. If you lose your place, choose **I lost focus** or **Save for later**. Camp keeps the question, choices and help on this device through the current study day (IST). A question edited or hidden on another device may change the selection.
+3. After an answer, check the explanation. **Cover and recall** lets you try again without changing the first result. Stop with **Finish here** or continue. After three attempts, take a break or try a written question where available.
+
+Camp uses your review queue, active focus target, imported study block and next exam. **Pick for me** also rotates subjects when there's no plan. Changing subjects here leaves your Boards filters alone. Answering counts in Boards. Opening a timer, checking a hint or accepting a nudge earns no credit. Guided answers and guesses stay separate from independent successes.
+
+[How review works and what informed these choices](docs/camp/PRACTICE.md)
+
 ### Fight your way along the Boss trail
 
 In a build from this checkout, open **Camp → Boss trail** or **Boards → Boss trail**. Choose a subject or mix all five. Miso starts with three hearts. Pick a move before answering each quick check.
@@ -62,7 +74,7 @@ Each first win earns 50 XP and opens the next stage. Replays keep your earned XP
 
 ### Start with a chapter you know
 
-Open **Boards**, pick your subject and use **All chapters** to select a topic. Choose **Learn first** to read a worked example without scoring. Cover it and click **Try it myself**, or **Skip ungraded** to move on. **Start 90s** begins a timed attempt. If a chapter has only one item, add another in **Bank → New**.
+Open **Boards**, pick your subject and use **All chapters** to select a topic. Choose **Learn first** to read a worked example without scoring. Cover it and click **Try it myself** to keep your working and record a guided attempt, or **Skip ungraded** to move on. **Start 90s** begins a timed attempt. If a chapter has only one item, add another in **Bank → New**.
 
 On Windows you can optionally draft a new written question. Configure your own key in **Miso → Settings**, then open **Boards → Bank → New**. Enter the subject, chapter and marks, leaving the question and solution blank. Expand **Draft with Command Code → Generate one example**. This sends the topic, subject and marks to Command Code using your credits. Check the answer, edit it and choose **Save & practise**. No automatic changes to existing questions. Manual editing works offline. Android can receive saved questions through personal sync.
 
@@ -153,13 +165,15 @@ Start with one quest. Camp shows the current study block, time remaining, water 
 </tr>
 </table>
 
-## Mochi’s 30-minute focus check-in
+## Mochi’s focus check-in
+
+On Miso 3.7.34, right-click Mochi and choose **Study one question**. With Camp running, unlocked and updated to web build 22, this brings the practice screen forward. Finish any open question or draft first. If Camp is disconnected, Mochi offers a paper exercise. Manual practice and **Small goal** work with monitoring off.
 
 On Windows, double-tap Mochi or right-click the bunny and choose **Focus coach settings**. Select **Small goal** or **Preview** from the same menu. Click Mochi’s portrait on a check-in to adjust the coach. If the bunny is hidden, open **Miso → Settings → Mochi · Focus coach**. Hiding the pet leaves coach settings unchanged. Preview the check-in without sending anything. Enable it for focus timers and scheduled study, or select **All day** to include time outside sessions. Miso can run by itself with Minehealth closed. Snooze it for half an hour or stop watching from the pet menu.
 
-Mochi checks in about the foreground app every 30 minutes. Set a soft limit for YouTube, Discord, social apps, browsing and other apps. For a specific app, enter its process name and a minute limit under **App exceptions**. Zero marks a study tool. Limits reset at the check-in. No app is blocked. Mochi waits for activity when idle, except during full-screen YouTube. A video title can be ambiguous. Pick **For study** to correct a check-in for that page.
+Mochi normally checks in every 30 minutes. During a focus timer or core study block, reaching a soft limit can bring that check forward. The early check runs locally and replaces the next check. Uncheck **Check sooner at a limit during study** for the original timing. Pausing a timer or taking a timer break suspends check-ins. Set a soft limit for YouTube, Discord, social apps, browsing and other apps. For a specific app, enter its process name and a minute limit under **App exceptions**. Zero marks a study tool. Limits reset at the check-in. No app is blocked. Mochi waits for activity when idle, except during full-screen YouTube. A video title can be ambiguous. Pick **For study** to correct a check-in for that page.
 
-Choose **I’m stuck** and tell Mochi what feels difficult. It will suggest a short goal you can start, shorten or skip. Mochi checks back when the goal ends. A goal leaves your study timer intact. Optional AI questions and suggestions use your Command Code credits. Local prompts work without a key. [What stays on this PC](SECURITY.md#focus-reminders-and-together).
+Choose **I’m stuck** and pick the closest obstacle. Try a step on your own, ask for a smaller one, or choose a timed check-in during coaching. **Try smaller** after a goal uses the same obstacle so you can pick up where you left off. A goal leaves your study timer intact. Optional AI questions and suggestions use your Command Code credits. Local prompts work without a key. [What stays on this PC](SECURITY.md#focus-reminders-and-together).
 
 ## Miso’s desktop playground
 

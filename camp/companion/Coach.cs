@@ -93,26 +93,28 @@ internal sealed class FocusCoach {
  readonly HashSet<string> reached=new HashSet<string>();
  readonly Dictionary<string,int> approved=new Dictionary<string,int>();
  string previous="",scope="";
- long last,nextQuestion,nextGoal;
+ long last,nextQuestion,nextGoal,lastCheck;
  bool studying;
  internal long Due,GoalEnd;
  internal string Goal="";
+ internal int GoalReason=-1;
  internal int Used,OtherLimits;
+ internal bool Early;
  internal void Pause(){previous="";last=0;}
  internal void Reset(string session,long now){
-  Pause();scope=session;spent.Clear();reached.Clear();approved.Clear();Due=now+Interval;Goal="";GoalEnd=0;Used=OtherLimits=0;
+  Pause();scope=session;spent.Clear();reached.Clear();approved.Clear();Due=now+Interval;FinishGoal();Used=OtherLimits=0;
  }
  internal void Approve(Visit v){if(approved.Count>=40)approved.Clear();approved[v.Key]=v.Page;spent.Remove(v.Key);reached.Remove(v.Key);Pause();}
- internal void StartGoal(string task,int mins,long now){
-  Goal=task;GoalEnd=now+mins*60000L;Pause();
+ internal void StartGoal(string task,int reason,long now){
+  Goal=task;GoalReason=reason;GoalEnd=now+Durations[reason]*60000L;Pause();
  }
- internal void FinishGoal(){Goal="";GoalEnd=0;}
+ internal void FinishGoal(){Goal="";GoalEnd=0;GoalReason=-1;}
  internal bool Request(long now,bool goal){
   if(goal){if(now<nextGoal)return false;nextGoal=now+300000;}
   else{if(now<nextQuestion)return false;nextQuestion=now+Interval;}
   return true;
  }
- internal Visit Sample(string session,long now,Visit v,bool canPrompt){
+ internal Visit Sample(string session,long now,Visit v,bool canPrompt,bool early=false){
   if(scope!=session||Due==0||Due>now+Interval)Reset(session,now);
   if(v==null||session==""){Pause();return null;}
   int allowed;
@@ -127,16 +129,36 @@ internal sealed class FocusCoach {
    else reached.Remove(v.Key);
   }
   previous=v.Key;last=now;studying=focus;
-  if(!canPrompt||now<Due||GoalEnd!=0)return null;
+  if(!canPrompt||GoalEnd!=0)return null;
+  // During a real study block the first over-limit visit can bring the
+  // ordinary check forward. Never stack prompts after a pause or restart.
+  bool atLimit=early&&!focus&&v.Minutes>0&&used>=v.Minutes*60000L;
+  if(now<Due&&(!atLimit||(lastCheck>0&&now-lastCheck<Interval)))return null;
+  Early=now<Due;lastCheck=now;
   Due=now+Interval;Used=(int)Math.Min(30,used/60000);
   if(!focus)reached.Remove(v.Key);
   OtherLimits=reached.Count;reached.Clear();spent.Clear();
   if(focus)return new Visit("study","Study tools",Activity.Study,0);
   return v;
  }
- internal static readonly string[] Reasons={"Too much","Low energy","Unsure how","Lost focus"};
- internal static readonly string[] Steps={"Pick one problem and write down what it asks.","Read one paragraph and underline the key idea.","Find a worked example and copy its first step.","Return to your notes and write one fact from memory."};
- internal static readonly int[] Durations={3,2,5,4};
+ internal static readonly string[] Reasons={"Too much","I’m tired","My mind’s blank","I’m tempted","Scared to fail","I’m confused"};
+ internal static readonly string[] Steps={
+  "Cover the rest of the page. Read one question and underline what you need to find.",
+  "Read one short paragraph. Look away and say the gist in your own words.",
+  "Peek at one heading, hide it and jot down two words you remember. Check your notes.",
+  "Write the distraction on a ‘later’ list. If it pops up again, point to the next line and read it.",
+  "Make a rough guess in the margin. Check one part and mark what you’d change.",
+  "Cover a worked solution. Predict the first step, then uncover just that line and compare."
+ };
+ internal static readonly string[] Smaller={
+  "Circle the word that says what to do, like ‘find’ or ‘explain’. That’s enough.",
+  "Mark where to pick up after a break. Rest if you need to.",
+  "Look at one key word, cover it and say it once.",
+  "Write ‘later’ and the name of the distraction. Leave it on the page.",
+  "Write ‘Maybe…’ and one possible answer. It can stay private.",
+  "Put a question mark beside the first symbol or word you don’t understand."
+ };
+ internal static readonly int[] Durations={3,2,3,2,3,5};
  internal static string Prompt(Activity kind,int reason,bool overLimit){
   if(reason>=0)return "The student chose "+Reasons[reason]+". Suggest one concrete study action that fits in "+Durations[reason]+" minutes. Start with a verb.";
   if(kind==Activity.Study)return "Study tools are active. Encourage the student and ask one question ending in ? about what they learned or their next step.";

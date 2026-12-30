@@ -23,9 +23,11 @@ export function progress(attempts,date){
   if(a.result!=='clean'){
    v.review={start:a.date,step:0,due:a.date,reason:a.result,tag:a.tag,clue:a.clue,secs:a.secs}
   }else if(v.review&&v.review.due<=a.date){
-   let k=v.review.step+1
-   while(k<periods.length&&afterDay(v.review.start,periods[k])<=a.date)k++
-   v.review=k<periods.length?{...v.review,step:k,due:afterDay(v.review.start,periods[k])}:null
+   // A late review is still just one successful retrieval.
+   const k=v.review.step+1
+   v.review=k<periods.length?{...v.review,step:k,due:afterDay(a.date,periods[k]-periods[k-1])}:null
+  }else if(!v.review&&a.practice){
+   v.review={start:a.date,step:1,due:afterDay(a.date,1),reason:'Recall',secs:a.secs}
   }
   seen.set(a.qid,v)
  }

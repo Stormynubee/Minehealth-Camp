@@ -1,5 +1,12 @@
 # Camp release history
 
+## Web build 22 and Miso 3.7.34 | Study one question
+
+- Start or resume one question from Camp, Boards, Focus or Mochi. Use a first-step cue, an example, a covered recall check or an optional short set. Launching directly into practice is a per-device choice.
+- Guided and guessed answers return for review. Independent successes in One question earn a delayed check. A late review advances one interval. Boards keeps written work when you look at a worked answer.
+- Mochi offers six ways to restart, a smaller follow-up and a paper fallback. During study, a soft limit can bring the usual check forward. The coach remains opt-in.
+- Windows and Android use their existing 3.7.32 shells. Only the desktop companion receives a native update.
+
 ## Web build 21 | Board filters that compose
 
 - Changing subject or question type right after **Next question**, or back to back, now applies every selection instead of letting a pending question or earlier choice overwrite it.

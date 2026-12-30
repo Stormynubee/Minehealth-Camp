@@ -40,7 +40,7 @@ public class State: Pocket {
  public bool roam=true,showPip=true,bunny=true,pausePlayOnFocus=false;
  public bool showTree=true,forestMotion=true,allBrowsers=false;
  public bool monitor=false,edge=true,discord=true,watchAuto=true,quiet=false,onTop=true,pep=false,casual=false;
- public bool coaching=false,coachAI=false;
+ public bool coaching=false,coachAI=false,coachEarly=true;
  public int videoLimit=3,discordLimit=2,socialLimit=3,browserLimit=10,otherLimit=10;
  public Dictionary<string,int> appLimits=new Dictionary<string,int>();
  public string extra="", context="",grant="",grantedScope="";

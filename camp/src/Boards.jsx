@@ -68,19 +68,20 @@ function Clock({start,ended}){
  useTick()
  return <small className="bClock"><Clock3 size={14}/>{stamp((ended||Date.now())-start)}</small>
 }
-function Answer({learn,skip,q,m,advance,toll,edit,run,paused,pausedTotal}){
+function Answer({learn,learning,skip,q,m,advance,toll,edit,run,paused,pausedTotal}){
  const [opened]=useState(()=>Date.now()-pausedTotal),started=opened+pausedTotal,[done,mark]=useState(null),[work,type]=useState(''),[shown,reveal]=useState(false)
  const [guessed,guess]=useState(false),[tag,setTag]=useState(''),[clue,note]=useState('')
  const [prior]=useState(()=>m.seen.get(q.id)?.review)
  const [order]=useState(()=>shuffled(q,m.log.length)),pending=useRef(false),[until,rest]=useState(0),[saved,save]=useState(false)
  const [choice,pick]=useState(null),[hold,freeze]=useState(null)
+ const [guided,assist]=useState(false)
  const automatic=order.length>0
  useTick()
  async function submit(right,index){
   if(pending.current||done)return
   pending.current=true
   const at=Date.now(),secs=Math.max(1,Math.round(((hold||at)-started)/1000))
-  const result=!right?'missed':guessed?'guessed':secs>q.secs*1.5?'slow':'clean'
+  const result=!right?'missed':guided?'guided':guessed?'guessed':secs>q.secs*1.5?'slow':'clean'
   const id=run&&!run.answered?run.id:uid()
   const event={id,at,secs,date:day(),qid:q.id,subject:q.subject,result,tag:'',clue:''}
   try{
@@ -101,12 +102,13 @@ function Answer({learn,skip,q,m,advance,toll,edit,run,paused,pausedTotal}){
  }
  const pause=Math.ceil((until-Date.now())/1000)
  const correct=done&&['slow','clean'].includes(done.result)
- return <div className="bQuestion" hidden={!!paused}>
+ return <div className="bQuestion" hidden={!!paused||learning}>
  <div className="bRow"><div className="bMeta"><b>{q.subject}</b><span>{label(q)} · {q.marks} {q.marks===1?'mark':'marks'}</span>{prior&&<span className="bReview">Retry</span>}</div>
  <Clock start={started} ended={hold||done?.at||paused}/></div>
  <div className="bRow"><span className="bTopic">{q.chapter}</span>{!toll&&!done&&!run&&<button className="bIcon" aria-label="Edit this question" onClick={()=>edit(q)}><Pencil size={15}/></button>}</div>
  <h2 className="bPrompt"><Text value={q.prompt}/></h2>
- {!done&&!toll&&!run&&!shown&&<div className="bHelp"><button onClick={learn}><BookOpen size={16}/> Learn first</button><button onClick={skip}>Skip ungraded <ArrowRight size={15}/></button></div>}
+ {!done&&!toll&&!run&&!shown&&<div className="bHelp"><button onClick={()=>{assist(true);learn()}}><BookOpen size={16}/> Learn first</button><button onClick={skip}>Skip ungraded <ArrowRight size={15}/></button></div>}
+ {guided&&!done&&<small>Guided try · Saved for later recall without help.</small>}
  {automatic?<div className="bChoices">{order.map((v,i)=><button key={i} disabled={!!done} className={done?(v.correct?'right':choice===i?'wrong':'dim'):''} onClick={()=>submit(v.correct,i)}>
  <b>{'ABCD'[i]}</b><span>{v.label}</span>{done&&v.correct&&<Check size={17}/>}</button>)}</div>:
  <><textarea readOnly={shown} aria-label="Working" rows="3" placeholder="Work on paper or jot down a first step here…" value={work} onChange={e=>type(e.target.value)} maxLength="2400"/>
@@ -114,7 +116,7 @@ function Answer({learn,skip,q,m,advance,toll,edit,run,paused,pausedTotal}){
  {!done&&<div className="bRow bUnder"><label className="bCheck"><input type="checkbox" checked={guessed} onChange={e=>guess(e.target.checked)}/>I’m guessing</label>
  {!toll&&(run||shown)&&<button className="bText" onClick={()=>advance(q)}>Skip for now →</button>}</div>}
  {shown&&<section className={'bKey '+(done&&!correct?'retry':'')}>
- <div className="bRow"><b>{done?(correct?'Correct · −1 HP':done.result==='guessed'?'Guess saved for review':'Try this again later'):'Worked answer'}</b>
+ <div className="bRow"><b>{done?(correct?'Correct · −1 HP':done.result==='guided'?'Correct with help · saved for review':done.result==='guessed'?'Guess saved for review':'Try this again later'):'Worked answer'}</b>
  {done&&<small>{done.result==='slow'?'Slow · ':''}{done.secs}s</small>}</div>
  <p><Text value={q.answer}/></p>
  {prior?.clue&&<p>Your clue · {prior.clue}</p>}
@@ -209,7 +211,7 @@ export default function Boards(){
  <button onClick={()=>open('guard')} className={phone&&g.running&&g.enabled?'isOn':''}><Shield size={17}/> Guard{phone?(g.running&&g.enabled?' on':' off'):''}</button>
  <button onClick={()=>open('sound')} aria-label="Sound and guided rest"><Volume2 size={18}/></button>
  </div></div>
- {!t&&!r&&!breakStart&&<TrailLink/>}
+ {!t&&!r&&!breakStart&&<div className="pBoardLinks"><a href="#Practice">Study one question <ArrowRight size={16}/></a><TrailLink/></div>}
  <div className="bArena">
  <Boss m={m} settings={()=>open('goal')}/>
  <section className="bPanel">
@@ -231,7 +233,8 @@ export default function Boards(){
  <p>Cover the steps and explain the first one from memory.</p>
  <div className="bInline"><button className="bAction" onClick={()=>study(false)}>Try it myself</button>
  <button onClick={()=>{study(false);advance(q)}}>Skip without scoring</button></div>
- </article>:q?<Answer learn={()=>study(true)} skip={()=>advance(q)} paused={breakStart} pausedTotal={pausedTotal} key={signature+q.id} q={q} m={m} run={r} advance={advance} toll={t} edit={edit}/>:<div className="bQuestion"><h2>{s.mode==='Due'?'No reviews due in this selection.':'No questions in this selection.'}</h2><div className="bInline"><button className="bAction" onClick={()=>change({filter:'Mix',mode:'Mixed'})}>Mixed practice</button><button onClick={()=>edit(null)}>Add a question</button></div></div>}
+ </article>:null}
+ {q?<Answer learning={learn} learn={()=>study(true)} skip={()=>advance(q)} paused={breakStart} pausedTotal={pausedTotal} key={signature+q.id} q={q} m={m} run={r} advance={advance} toll={t} edit={edit}/>:<div className="bQuestion"><h2>{s.mode==='Due'?'No reviews due in this selection.':'No questions in this selection.'}</h2><div className="bInline"><button className="bAction" onClick={()=>change({filter:'Mix',mode:'Mixed'})}>Mixed practice</button><button onClick={()=>edit(null)}>Add a question</button></div></div>}
  </section>
  <div className="bSide"><AudioShelf compact/></div>
  <div className="bBase"><div><small>{m.scene?'On your schedule':'Your pace'}</small><p>{m.scene?.brief||'Work on paper. Check the method. Retry what you miss.'}</p><a href="#Focus/schedule">Timetable →</a></div>

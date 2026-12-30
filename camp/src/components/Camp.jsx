@@ -66,6 +66,7 @@ export function Habits({edit=false}){
  return <Card name="Daily habits" icon={HeartPulse} action={!edit?<a href="#Health">Manage →</a>:null}>{edit&&<Water/>}
  {list.map(([id,n])=><div key={id} className="line"><Tick done={checked(id)} label={n} on={async()=>{await tick(id);if(checked(id))celebrate("Habit checked",10)}}/><Item name={({walk:'boot',meditation:'lotus',sunlight:'sun',tidy:'book'})[id]||'star'} size={24}/><span className={'grow '+(checked(id)?'crossed':'')}>{n}</span>{edit?<button aria-label="Archive habit" className="flat" onClick={()=>{if(confirm('Archive this habit?'))put('config/habits',list.filter(h=>h[0]!==id))}}><Trash2 size={16}/></button>:<small className="gain">{checked(id)?'Done':'+10 XP'}</small>}</div>)}
  {edit&&<form className="row" onSubmit={e=>{e.preventDefault();if(name.trim()){put('config/habits',[...list,[uid(),name.trim()]]);set('')}}}><input value={name} maxLength="65" onChange={e=>set(e.target.value)} placeholder="New habit"/><button>Add</button></form>}</Card>}
+import {PracticeStart} from '../Practice'
 import {BoardLink} from '../Boards'
 export function Home(){
  useTick()
@@ -73,7 +74,7 @@ export function Home(){
  let a=alarms(),next=a.find(x=>x.time>time())||a[0],p=profile()
  let part=n<360?'night':n<720?'morning':n<1020?'afternoon':n<1320?'evening':'night',t=get('clock/current')
  const greeting='Good '+part+(p.name?', '+p.name:'')+'!'
- return <><Scene><small><Item name={part==='night'?'moon':'sun'} size={22}/>{now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short',timeZone:'UTC'})} <span>·</span> {time()} IST</small>
+ return <><PracticeStart/><Scene><small><Item name={part==='night'?'moon':'sun'} size={22}/>{now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short',timeZone:'UTC'})} <span>·</span> {time()} IST</small>
  <h1 className={greeting.length>22?'long':''}>{greeting}</h1>
  <p>{t?.id?(t.phase==='rest'?'Break':t.subject||'Focus')+' · '+stamp(remaining(t))+(t.end?' left':' paused'):slot?<><b>{slot.shortName}</b> <span>·</span> {slot.end-n} min left{slot.keep?' · KEEP':slot.optional?' · Optional +':''}</>:'Ready for your next quest?'}</p>
  {!t?.id&&slot?.ref&&<div className="reference">{slot.ref}</div>}

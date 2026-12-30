@@ -36,9 +36,10 @@ export default function Pomodoro(){
  <div className="row center lengths">{[25,45,60,90].map(m=><button className={!rest&&t.minutes===m?'chosen':''} disabled={!!t.end} key={m} onClick={()=>reset(m)}>{m}m</button>)}</div>
  <input maxLength={180} aria-label="Focus target" placeholder="One task to finish" value={t.subject||''} onChange={e=>save({...t,subject:e.target.value})}/>
  {controls}
+ {!rest&&<a href="#Practice" className="linkBtn"><Play size={15}/>Study one question</a>}
  <button className="linkBtn" onClick={()=>ref.current.showModal()}><Maximize2 size={16}/>Enter focus room</button>
  <p>20 min rest follows. Your chart stays unchanged.</p><GuardPanel solo/>
  <dialog ref={ref} className="room" aria-label="Focus room">
  <img src="lake.png" alt=""/><Motes/><button className="roomExit" aria-label="Exit focus room" onClick={()=>ref.current.close()}><X size={24}/></button>
- <div className="roomMain">{forest}{face}<div className="roomTask">{rest?'Time to stretch and rest.':t.subject||'One task at a time'}</div>{controls}</div><Pet pose={rest?3:1}/></dialog></div>
+ <div className="roomMain">{forest}{face}<div className="roomTask">{rest?'Time to stretch and rest.':t.subject||'One task at a time'}</div>{controls}{!rest&&<a href="#Practice" className="linkBtn">Study one question →</a>}</div><Pet pose={rest?3:1}/></dialog></div>
 }

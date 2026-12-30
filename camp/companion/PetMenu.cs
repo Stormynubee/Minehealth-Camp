@@ -90,9 +90,10 @@ public partial class Cat {
    ItemsPanel=new ItemsPanelTemplate(wrap),MaxHeight=SystemParameters.WorkArea.Height-12,
    HasDropShadow=false,SnapsToDevicePixels=true};
   if(who==Pet.Mochi){
+   Command(menu,PracticeLabel,Box(MenuLabel(PracticeLabel,15,Ink,true),Mint,9,8,Mint),1,46,()=>StudyOne(false));
    var link=Box(Pair(MenuLabel("Focus coach settings",14,Ink,true),MenuLabel("Open  →",13,Teal,true)),Mint,9,8,Mint);
    Command(menu,"Focus coach settings",link,1,46,OpenCoach);
-   Shortcut(menu,"Small goal","M4,17 V2 L15,4 4,9",()=>{if(CoachSession()==""||coach.GoalEnd>0)OpenCoach();BeginSmallGoal();});
+   Shortcut(menu,"Small goal","M4,17 V2 L15,4 4,9",()=>{if(coach.GoalEnd>0)OpenCoach();BeginSmallGoal();});
    Shortcut(menu,"Preview","M2,2 H16 V12 H9 L5,16 V12 H2 Z M6,7 H12",()=>AskCoach(new Visit("youtube","YouTube",Activity.Video,a.videoLimit),true));
    Divide(menu);
   }

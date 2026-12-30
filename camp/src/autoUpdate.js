@@ -31,7 +31,7 @@ export function autoUpdate(service,show){
   if(get('clock/current')?.end>now||get('local/calm')?.end>now||
      get('boardlive/sprint')?.end>now||jointEnd()>now)return true
   // Our own confirmation must not prevent a scheduled idle update.
-  if(document.querySelector('dialog[open]:not(.updatePrompt),[aria-modal="true"]:not(.updatePrompt),.duel,.bQuestion,video,[aria-busy="true"]'))return true
+  if(document.querySelector('dialog[open]:not(.updatePrompt),[aria-modal="true"]:not(.updatePrompt),.duel,.bQuestion,.pQuestion,video,[aria-busy="true"]'))return true
   if(document.activeElement?.matches(editor))return true
   for(const field of document.querySelectorAll(editor)){
    if(edited.has(field)&&(field.isContentEditable?field.textContent:field.value))return true

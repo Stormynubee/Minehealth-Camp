@@ -1,7 +1,7 @@
 import React,{useState,useEffect} from 'react'
 import {Pencil,Plus,RefreshCw,ShieldCheck,X,RotateCcw} from 'lucide-react'
 import {toast} from 'sonner'
-import {uid,day,put,get} from './store'
+import {uid,day,put,get,batch} from './store'
 import {win,onNative,phone,send,status,sync,watchSync} from './bridge'
 import {configureBoard,guard,base,devices} from './boardState'
 import {subjects} from './boardEngine'
@@ -38,7 +38,7 @@ export function SessionOptions({m,close}){
  <h3>Daily round</h3><label>Correct answers to beat the boss<input required type="number" min="1" max="200" value={goal} onChange={e=>change(e.target.value)}/></label>
  <div className="bInline">{[5,10,20,30,50].map(n=><button type="button" key={n} aria-pressed={+goal===n} onClick={()=>change(String(n))}>{n}</button>)}</div>
  <label className="bCheck"><input type="checkbox" checked={!!s.pauses} onChange={e=>configureBoard({pauses:e.target.checked})}/>Offer a 10-second rest every five attempts</label>
- <label className="bCheck"><input type="checkbox" checked={get('local/openBoards',false)} onChange={e=>put('local/openBoards',e.target.checked)}/>Open Boards first on this device</label>
+ <label className="bCheck"><input type="checkbox" checked={get('local/openBoards',false)} onChange={e=>batch([['local/openBoards',e.target.checked],['local/openPractice',false]])}/>Open Boards first on this device</label>
  <p>A correct answer removes one HP. A miss or guess goes into review. A slow correct answer still counts. After a win you can stop or keep going. A new round starts at midnight IST.</p>
  <button className="bAction">Save target</button></form>
 }
@@ -113,8 +113,8 @@ export function LibraryPanel({m,select,edit}){
 export function Reviews({m,select}){
  const rows=m.deck.filter(q=>!q.hidden&&m.seen.get(q.id)?.review).map(q=>[q,m.seen.get(q.id).review]).sort((a,b)=>a[1].due.localeCompare(b[1].due))
  return <div className="bTools"><h3>Review notebook</h3>
- <p>Missed, guessed and slow answers come back after two other questions, then on days 1, 3, 6 and 8. A fresh miss starts a new cycle. Your clue stays hidden until you try.</p>
- {!rows.length&&<div className="bInfo">No mistakes waiting. A question will appear here the first time you miss, guess or take over 1.5× the target.</div>}
+ <p>Missed, guided, guessed and slow answers return after two other questions or on another day. One question also schedules independent successes. Reviews spread out as you recall them. A fresh miss starts a new cycle. Your clue stays hidden until you try.</p>
+ {!rows.length&&<div className="bInfo">No reviews waiting. Try a question to start practising.</div>}
  {rows.map(([q,r])=><div className="bList" key={q.id}><button onClick={()=>select(q)}><small>{r.due<=day()?'Due now':r.due} · {r.tag||r.reason} · {r.secs}s</small><span>{q.subject} · {q.chapter}</span></button><button aria-label={'Retry '+q.id} onClick={()=>select(q)}><RotateCcw size={16}/></button></div>)}
  </div>
 }

@@ -3,6 +3,7 @@ import {get,all,put,day,uid} from './store'
 import {phone,win,onNative,send,status,watchSync} from './bridge'
 import {useDuo,change,syncRoom} from './duo'
 import Item from './Items'
+import {openPractice} from './practiceLink'
 import {usePetBridge} from './petBridge'
 import {celebrate} from './daily'
 import {toast} from 'sonner'
@@ -150,6 +151,7 @@ export function ForestDriver(){
  <Sparkles count={14}/><div className="miniMiso"><i className="sprite" style={{backgroundImage:'url(cat'+get('config/coat',0)+'.png)'}}/><Item name={cheer?'heart':'sprout'} size={23}/></div>
  <div><strong>{local?'Your tree is waiting':cheer?'A leaf for you':'A little boost?'}</strong>
  <small>{local?'Take a breath. Pick up where you left off.':cheer?'Your teammate is cheering you on.':'Your teammate got distracted.'}</small>
+ {local&&<button className="textbtn" onClick={()=>{show(null);openPractice()}}>Study one question →</button>}
  {!local&&!cheer&&<button className="textbtn" onClick={()=>{pulse(d,'leaf');show(null);toast('Leaf sent')}}>Send a leaf <Leaf size={14}/></button>}</div>
  <button className="flat" aria-label="Dismiss nudge" onClick={()=>show(null)}><X size={16}/></button></aside>
 }

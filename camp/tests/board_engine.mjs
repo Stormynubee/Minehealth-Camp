@@ -63,3 +63,23 @@ assert.equal(win.ended,true)
 assert.equal(danger({...initial,stage:3,hp:4}),2)
 assert.equal(resolveTurn({...heavy,hearts:1},0,false).hearts,0)
 console.log('Boss trail damage, power, guard, combo, victory and defeat passed.')
+
+const {pickPractice}=await mod('practiceEngine.js')
+const model=(log=[],deck=all)=>({deck,log,scheduled:[],...progress(log,date)})
+const guided={...correct(0,'Q0-1'),result:'guided',practice:true}
+const delayed=[guided,correct(1,'Q0-1',12)]
+assert.equal(progress(delayed,afterDay(date,12)).seen.get('Q0-1').review.due,afterDay(date,13))
+assert.equal(boss([guided],[],date,3).damage,0)
+assert.equal(progress([{...correct(0),practice:true}],date).seen.get('W01').review.due,afterDay(date,1))
+assert.equal(pickPractice(model()).q.id,'Q0-1')
+assert.equal(pickPractice(model(),{target:'Study chemistry',exam:'Maths'}).q.subject,'Chemistry')
+assert.equal(pickPractice(model(),{subject:'English',target:'Study chemistry'}).q.subject,'English')
+assert.equal(pickPractice(model(),{target:'Practise Integrals'}).q.chapter,'Integrals')
+assert.equal(pickPractice(model([],[quick[0]]),{subject:'Maths'}),null)
+const scene={entries:[{id:'custom-1',kind:'study',start:60,end:80,subject:'Maths'}]}
+assert.equal(pickPractice({...model(),scene},{minute:65,exam:'Physics'}).q.subject,'Maths')
+assert.equal(pickPractice({...model(),scene},{minute:80,exam:'English'}).q.subject,'English')
+assert.equal(pickPractice(model([guided],[quick[0]])),null)
+assert.equal(pickPractice(model([],[{...quick[0],hidden:true}])),null)
+assert.equal(pickPractice(model([guided,correct(1),correct(2,'Q0-2')])).q.id,'Q0-1')
+console.log('Practice priority, review spacing, hidden items and guided attempts passed.')
