@@ -160,6 +160,7 @@ export default function Boards(){
  useEffect(()=>{if(breakEnd&&(Date.now()>=breakEnd||t||r))endBreak()},[breakEnd,Math.ceil((breakEnd-Date.now())/1000),t?.id,r?.id])
  useEffect(()=>{if(t){open('');card(null)}},[t?.id])
  const initial=useRef(null)
+ const nav=useRef(0)
  const [learn,study]=useState(false)
  useEffect(()=>{if(t||r)study(false)},[t?.id,r?.id])
  const topics=[...new Set(m.deck.filter(x=>!x.hidden&&(s.filter==='Mix'||x.subject===s.filter)).map(x=>x.chapter))].sort()
@@ -171,12 +172,15 @@ export default function Boards(){
  }
  const q=initial.current.q
  const chooseCard=async q=>{
+  const token=++nav.current
   study(false)
   await put('local/boardPage',q?{date:day(),qid:q.id}:null)
+  if(token!==nav.current)return
   open('');choose(q?.id||'');restart(n=>n+1)
   window.scrollTo(0,0)
  }
  const change=async data=>{
+  nav.current++
   if('filter' in data)data.chapter=''
   study(false)
   choose('');await update('config/boards',()=>({...options(),...data}),[['local/boardPage',null]])

@@ -2,7 +2,7 @@
 
 ## Web build 21 | Board filters that compose
 
-- Choosing a subject and question type back to back now applies both selections instead of letting the earlier one overwrite the later one.
+- Changing subject or question type right after **Next question**, or back to back, now applies every selection instead of letting a pending question or earlier choice overwrite it.
 - Miso 3.7.33 and Boss Trail 3.7.32 receive this as an in-app web update; the native versions stay the same.
 
 ## Miso 3.7.33 | Stay-put pets, climbing and free fall
