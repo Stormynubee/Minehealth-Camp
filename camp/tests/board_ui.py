@@ -57,7 +57,8 @@ with sync_playwright() as pl:
   click(p,name)
   verify(p,"()=>{const a=document.querySelector('audio');return !a.paused&&a.currentTime>.08&&a.duration>25&&a.loop}")
   print('audio',name,p.locator('audio').evaluate('a=>[a.duration,a.currentTime,a.dataset.clip]'),flush=True)
- p.get_by_text('Guided rest',exact=True).click();text(p,'Guided rest')
+ p.get_by_text('Guided rest',exact=True).click()
+ p.locator('.bGuide a').first.wait_for()
  assert p.locator('audio').evaluate('a=>!a.paused')
  hrefs=p.locator('.bGuide a').evaluate_all('a=>a.map(i=>i.href)')
  assert 'https://www.youtube.com/watch?v=AKGrmY8OSHM&t=167s' in hrefs and 'https://www.youtube.com/watch?v=N_nYA4rCM28&t=13s' in hrefs
