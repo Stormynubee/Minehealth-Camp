@@ -553,7 +553,12 @@ with sync_playwright() as pl:
   p.evaluate("cmd=>campEvent({type:'forest-command',action:{cmd,session:petFrames.at(-1).session}})",cmd)
  wait(a,"petFrames.at(-1).joint&&petFrames.at(-1).phase==='focus'")
  wait(b,"petFrames.at(-1).joint&&petFrames.at(-1).phase==='focus'")
- assert set(a.evaluate("Object.keys(petFrames.at(-1))"))==set('session joint phase paired online invited minutes end left watch share tree total recent'.split())
+ # Local Miso frame only. Keep the exact allowlist so answers, selected
+ # subjects, page titles and partner messages cannot leak into it.
+ frame=a.evaluate("petFrames.at(-1)")
+ assert set(frame)==set('session joint phase paired online invited minutes end left watch share tree total recent recovery quietStudy working blockEnd attemptAt'.split())
+ assert frame['recovery'] is True and frame['quietStudy'] is False and frame['working'] is False
+ assert frame['blockEnd']==frame['attemptAt']==0
  a.evaluate("campEvent({type:'forest-command',action:{cmd:'watch',session:'wrong'}})")
  a.wait_for_timeout(100)
  assert not a.evaluate("petFrames.at(-1).watch")
