@@ -18,6 +18,26 @@ public static class Bus {
  public static string Home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MinehealthCamp");
  public const string Frame="camp-forest.json",Ask="miso-forest.json",Effect="camp-petal.txt",Ready="miso-ready.txt";
  public static string Location(string key){return Path.Combine(Home,key);}
+ // An edited calendar never overwrites a user's imported lecture-plan.json.
+ // Bind the copy to the original file version so a new import wins immediately.
+ public static string PlanSource(){
+  var file=new FileInfo(Location("lecture-plan.json"));
+  return file.Exists?file.LastWriteTimeUtc.Ticks.ToString():"0";
+ }
+ public static string EditedPlan(string source){return Location("timetable-"+source+".json");}
+ public static void MirrorPlan(string source,string body){
+  if(source!=PlanSource())throw new IOException();
+  string path=EditedPlan(source);
+  if(String.IsNullOrEmpty(body)){File.Delete(path);return;}
+  if(System.Text.Encoding.UTF8.GetByteCount(body)>1048576||!body.StartsWith("["))throw new InvalidDataException();
+  if(File.Exists(path)&&File.ReadAllText(path)==body)return;
+  Directory.CreateDirectory(Home);
+  string temp=path+"."+Guid.NewGuid()+".tmp";
+  try{
+   File.WriteAllText(temp,body);
+   if(File.Exists(path))File.Replace(temp,path,null);else File.Move(temp,path);
+  }finally{File.Delete(temp);}
+ }
  public static string Read(string key,int seconds,bool take=false){
   try{
    var file=new FileInfo(Location(key));if(!file.Exists||file.Length>6000)return "";

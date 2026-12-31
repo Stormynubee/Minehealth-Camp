@@ -48,7 +48,8 @@ function Recovery({slot,pack,links}){
  const times=first?attempts.filter(a=>a.subject===first.subject&&a.possible===first.marks&&a.secs>0)
   .slice(0,3).map(a=>(a.secs+a.fixSecs)/60).sort((a,b)=>a-b):[]
  const typical=times.length>=2?Math.ceil(times.length===2?(times[0]+times[1])/2:times[1]):0
- const budget={Learn:35,Short:40,Repair:60,Split:25}[slot.phase]
+ const budget=Math.round(({Learn:35,Short:40,Repair:60,Split:25}[slot.phase]||0)*
+  (slot.end-slot.start)/({Short:90,Split:90}[slot.phase]||120))
  return <>
   {!!losses.length&&<div>Cold retry · pick one loss within recall time. Skip if it would displace the next task.
    {links(losses.map(a=>a.qid.slice(3)))}</div>}
@@ -66,6 +67,7 @@ export function BlockTools({slot,day,minute}){
   return <a key={code} href={'#PCM/'+code}>{code} · {q.topic} · {marksLabel(q)}</a>
  })}</div>
  return <div className="pcmTools">
+  {day.edited&&(questions.includes('P61')||phase==='Split')&&<small>Use the updated times above. The guide keeps the original timings.</small>}
   {step&&<strong>Now · {step.label} · until {clockText(step.end)}</strong>}
   {!!steps.length&&<details><summary>{slot.credit} active minutes · see pacing</summary>
    {steps.map(s=><div key={s.start}><b>{clockText(s.start)}–{clockText(s.end)}</b> {s.label}</div>)}</details>}
@@ -151,6 +153,7 @@ export default function Pcm(){
    <p>Follow the scheduled essentials. Optional items can replace repetition. Deferred questions stay here for later. These are practice analogues.</p>
    <details><summary>Study methods, diagnostics and catch-up rules</summary>
     {pack.starters.map(item=><Starter key={item.title} item={item}/>)}
+    {studyPlan().some(d=>d.edited)&&<p>Guides show the original times. Follow your edited schedule for live timings.</p>}
     {pack.guide.map(g=><details className="pcmText" key={g.title}><summary>{g.title}</summary><p>{g.body}</p></details>)}
    </details>
    <details><summary>Official papers, marking schemes and syllabuses</summary>

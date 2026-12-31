@@ -1,5 +1,5 @@
-import {get,batch} from './store'
-import {studyPlan,validPlan,planChanges} from './studyPlan'
+import {get,batch,observe} from './store'
+import {studyPlan,validPlan,planChanges,planKey} from './studyPlan'
 import {onNative,send,win} from './bridge'
 
 const prefix='custom-lecture-'
@@ -20,16 +20,35 @@ export function lectureNow(now=Date.now(),plan=studyPlan()){
 // Preserve the old plan, never replace a later manual import on restart.
 export function receiveLectures(){
  if(!win)return
+ // Miso reads a separate, replaceable copy. Its original imported file
+ // remains the authority for a new import, never for subsequent edits.
+ let source=null,last,revision
+ function mirror(){
+  if(source===null)return
+  const days=get(planKey)
+  if(last===days&&revision===source)return
+  last=days;revision=source
+  const body=days&&days===studyPlan()&&(days[0].revision||days.some(d=>d.edited))?JSON.stringify(days):''
+  send('timetable-copy',{source,body})
+ }
+ const stop=observe(mirror)
  const off=onNative(async e=>{
-  if(e.type!=='lecture-plan'||!e.days||typeof e.version!=='string'||get('local/lectureVersion')===e.version)return
+  if(e.type==='timetable-stale'){send('lecture-plan');return}
+  if(e.type==='timetable-source'){
+   source=e.version;mirror();return
+  }
+  if(e.type!=='lecture-plan'||!e.days||typeof e.version!=='string')return
+  if(get('local/lectureVersion')===e.version){source=e.version;mirror();return}
+  source=null
   const days=e.days
   if(!validPlan(days)||!days.every(d=>d.entries.every(lectureBlock)))return
   const changes=[...planChanges(days),['local/lectureVersion',e.version]]
   const t=get('clock/current')
   if(!days[0].pcm&&!t?.id)changes.push(['clock/current',{phase:'focus',minutes:120,end:0,left:7200000,subject:t?.subject||''}])
   await batch(changes)
+  source=e.version;mirror()
   if(['#Practice','#Boards'].includes(location.hash)&&!get('local/practice')&&!get('boardlive/sprint'))location.hash='Camp'
  })
  send('lecture-plan')
- return off
+ return ()=>{off();stop()}
 }

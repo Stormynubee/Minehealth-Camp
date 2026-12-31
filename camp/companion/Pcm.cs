@@ -127,6 +127,8 @@ public partial class Cat {
  UIElement PcmBlock(Entry b){
   var p=Stack();
   if(b.steps.Length>0)p.Children.Add(Fold(b.credit+" active minutes · pacing",Stack(b.steps.Select(s=>T(Entry.Format(s.start)+"–"+Entry.Format(s.end)+"  "+s.label)).ToArray())));
+  if(e.day!=null&&e.day.edited&&(b.questions.Contains("P61")||b.phase=="Split"))
+   p.Children.Add(T("Follow the live pacing above. The guide retains its original times.",13,Muted));
   if(b.questions.Contains("P61"))p.Children.Add(Guide(Pack.starters[0]));
   if(b.phase=="Split")foreach(var g in Pack.starters.Skip(1))p.Children.Add(Guide(g));
   if(b.questions.Length>0)p.Children.Add(T("After NCERT and a model",13,Teal,true));

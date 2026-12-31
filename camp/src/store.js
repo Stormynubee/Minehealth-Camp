@@ -42,7 +42,8 @@ async function migrateBattle(){
  await batch(changes)
 }
 // Check inside the write queue so a pending import cannot be overwritten by a stale click.
-export const batch=(entries,expectedBattle)=>commit(()=>{
+export const batch=(entries,expectedBattle,expectedPlan)=>commit(()=>{
+ if(expectedPlan!==undefined&&get('config/studyPlan')!==expectedPlan)return []
  if(expectedBattle!==undefined&&get(battleKey)!==expectedBattle)return []
  const now=Date.now()
  const stamp=k=>Math.max(now,(records[k]?.t||0)+1)

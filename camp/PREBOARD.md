@@ -45,3 +45,17 @@ The existing 68 quick, 90 written and 40 guided questions retain their IDs. A co
 ## Verification
 
 The web integration and paired-device tests read the ignored private file from `artifacts/Preboard/lecture-plan.json`, or from `PCM_PLAN`. Without the file those private checks are skipped. For native coverage, copy the file to `qa/lecture-plan.json` **in an isolated Windows build directory** before running the Miso self-test. The native test visits every interval and constructs every reader view. Keep private fixtures out of release staging.
+
+## Changing the timetable
+
+Open **Adjust schedule** on the current lesson, **Focus → Schedule → Edit timetable**, or **Edit timetable in Camp** on Miso’s Day plan. On Windows, keep Camp running for Miso to receive phone edits through personal sync. Times are in IST. Editing uses local scheduling rules and works without an AI connection.
+
+- **Edit block** changes the start, end, length, name, task, reference, priority or pin. Choose **Now** to start late. Move a block to another date, or use Earlier and Later to trade places with a neighbour. Those actions operate on the saved block. Subject changes are restricted where the subject is linked to an assignment or paper.
+- **Add block** inserts study or personal time. Choose an unused date to start another day. Inserting inside a lesson splits it. The continuation keeps the original progress ID, question assignments and retries. A timed mock and marking window cannot be split. The editor keeps at least one block per day and protects linked blocks from deletion.
+- **Day start** changes the first study time on one date or on that date and subsequent study days. It skips exam days. Change an individual protected time explicitly with **Unlock** after checking the school notice.
+- **Preview changes** shows affected blocks and pacing before **Save timetable**. Gaps and unpinned free time or buffers absorb delays first. Earlier neighbours can move to make room. Automatic shifts stop at pins, travel, exams, sleep and midnight. To fit a crowded day, opt into shorter study blocks. The editor preserves KEEP blocks, timed papers, marking, split sessions and meals during automatic shortening. Each eligible block keeps at least half its current length and at least 25 minutes. Shorter blocks keep their full length. Check the preview for any change to completed work.
+- Timed steps scale with the block. Use **Study steps** to edit step names or allocate minutes explicitly. The total must equal the block length. Printed guides, source PDFs and previously exported offline copies retain their earlier times. The live schedule controls the current lesson, Miso’s plan and scheduled practice. Independent timers, alarms, Moonrise and marks are separate.
+
+**Undo edit** restores up to five consecutive edits on the editing device, including after a restart. A new import or another device’s edit starts a separate history. A stale open editor refuses to overwrite a received update. As with other schedule changes, personal sync treats the whole calendar as one record. Let devices sync before editing on another device, especially after offline use.
+
+Windows Camp writes an atomic local copy for Miso tied to the source file version. Importing a new private file supersedes the copy. The original file remains intact. No private calendars or undo records belong in the release. Use the original import as the optional PCM test fixture. Miso’s isolated self-test checks live reload, invalid copies and source changes.

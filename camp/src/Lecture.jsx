@@ -2,7 +2,7 @@ import React from 'react'
 import {get,put,uid} from './store'
 import {lectureNow,clockText} from './lectures'
 import {stamp,useTick} from './components/Pomodoro'
-import {studyPlan} from './studyPlan'
+import {studyPlan,requestTimetable} from './studyPlan'
 import {startLessonQuestion} from './Practice'
 import {BlockTools,PackLink} from './Pcm'
 import paper from './pcmPaper.json'
@@ -16,11 +16,11 @@ function Guided({slot,left}){
  const key='lesson/'+slot.id
  const stage=[0,1,2,3,4].includes(get(key))?get(key):0
  const targets=Array.isArray(slot.questions)?slot.questions.map(id=>paper.find(q=>q.id===id&&q.subject===slot.subject)).filter(Boolean):[]
- const start=[0,50,80,110,120]
+ const span=slot.end-slot.start,start=[0,50,80,110,120].map(t=>Math.round(t*span/120))
  return <>
   <div className="lessonSteps" aria-label={stage+' of 4 steps complete'}>{['Lecture','Example','Attempt','Correct'].map((s,i)=><span key={s} className={i<stage?'passed':i===stage?'doing':''}>{i<stage?'✓ ':''}{s}</span>)}</div>
   {stage<4?<><strong>{labels[stage]} · {clockText(slot.start+start[stage])}–{clockText(slot.start+start[stage+1])}</strong>
-   <p>{left<(120-start[stage+1])*60000?'Short on time? Cover one idea and one example. Save the rest and keep your break. ':''}{cues[stage]}</p>
+   <p>{left<(span-start[stage+1])*60000?'Short on time? Cover one idea and one example. Save the rest and keep your break. ':''}{cues[stage]}</p>
    <div className="row"><button className="primary" onClick={()=>put(key,stage+1)}>{actions[stage]}</button>
    {stage>=2&&targets.map(q=><button key={q.id} onClick={()=>startLessonQuestion(q.id)}>{q.chapter} · {q.marks} marks</button>)}</div></>:<strong>Steps finished. Save one weak point for your next review.</strong>}
   {stage>0&&<button className="textbtn" onClick={()=>put(key,stage-1)}>Undo last step</button>}
@@ -45,12 +45,12 @@ export default function Lecture(){
  const later=next||studyPlan().find(d=>d.date>date)?.entries[0]
  return <section className="lessonCard" aria-label="Study plan now">
   <div className="lessonTop"><Item name={study?'book':'moon'} size={28}/><strong>{slot?.subject||'Study plan'} · {slot?clockText(slot.start)+'–'+clockText(slot.end):date} IST</strong>{slot&&<b>{stamp(left)}</b>}</div>
-  <h2>{slot?.name||(!next?'Finished for today':'Before your first block')}</h2>
+  <h2>{slot?.name||(!next?'Finished for today':day.entries[0]===next?'Before your first block':'Free time until '+clockText(next.start))}</h2>
   <p>{slot?.task||day.note}</p>
   {slot&&<BlockTools key={slot.id} slot={slot} day={day} minute={view.minute}/>}
   {study&&slot.phase==='learn'&&<Guided key={slot.id} slot={slot} left={left}/>}
   {study&&<div className="row"><button onClick={()=>put('plan/'+slot.id,!get('plan/'+slot.id))}>{get('plan/'+slot.id)?'★ Done · undo':'☆ Mark block done'}</button><small>{done} of {day.entries.filter(b=>b.kind==='study').length} blocks done</small></div>}
   {slot?.kind==='break'&&(!studyPlan()[0].pcm||['Lunch','Recovery','Break'].includes(slot.phase))&&<Rest slot={slot} left={left}/>}
-  <div className="lessonFoot"><PackLink/><a href="#Focus/schedule">{later?'Next · '+clockText(later.start)+' '+later.shortName:'View schedule'} →</a></div>
+  <div className="lessonFoot"><PackLink/>{!location.hash.startsWith('#Focus')&&<button className="textbtn" onClick={requestTimetable}>Adjust schedule</button>}<a href="#Focus/schedule">{later?'Next · '+clockText(later.start)+' '+later.shortName:'View schedule'} →</a></div>
  </section>
 }

@@ -327,13 +327,21 @@ string text=await w.ExecuteScriptAsync("document.body.innerText");File.WriteAllT
   }else if(m.ContainsKey("explicit")&&object.Equals(m["explicit"],true))Emit(new{type="native-retry"});
   break;
 #endif
+ case "timetable-copy":
+ if(!Boot.Test){
+  var current=Bus.PlanSource();
+  if(current!=Convert.ToString(m["source"])){Emit(new{type="timetable-stale"});break;}
+  try{Bus.MirrorPlan(current,Convert.ToString(m["body"]));}
+  catch{Emit(new{type="feedback",text="Saved in Camp. Miso could not refresh its timetable. Reopen Camp to retry."});}
+ }
+ break;
  case "lecture-plan":
  if(!Boot.Test){
   var planFile=new FileInfo(Path.Combine(Boot.Home,"lecture-plan.json"));
   if(planFile.Exists&&planFile.Length<=1048576){
    var days=json.DeserializeObject(File.ReadAllText(planFile.FullName));
    Emit(new{type="lecture-plan",days,version=planFile.LastWriteTimeUtc.Ticks.ToString()});
-  }
+  }else if(!planFile.Exists)Emit(new{type="timetable-source",version="0"});
  }
  break;
  case "internet-code":

@@ -175,6 +175,7 @@ public partial class Cat {
   var d=Engine.Days[planIndex];
   var dates=Row(Btn("Previous",()=>{if(planIndex>0)planIndex--;Open(4);}),Btn(DateTime.ParseExact(d.date,"yyyy-MM-dd",null).ToString("dd MMM"),()=>{planIndex=-1;Open(4);},Mint),Btn("Next",()=>{if(planIndex<Engine.Days.Length-1)planIndex++;Open(4);}));
   var p=Padded(Pair(T("Focusdesk",21,Ink,true),Btn("Back",()=>{planIndex=-1;Open(0);},Blush)),Gap(11),dates,Gap(12),T(d.note,14,Muted),Gap(9));
+  p.Children.Add(Btn("Edit timetable in Camp",()=>{if(!RequestCamp("edit-plan"))Tell("Open Minehealth to edit the timetable.");},Mint));
   p.Children.Add(Btn("Load private PCM schedule",LoadPack,Light));
   if(Pack!=null){
    p.Children.Add(Btn("PCM 300 · papers and guides",()=>ShowBank(),Mint));

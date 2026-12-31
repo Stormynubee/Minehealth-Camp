@@ -22,7 +22,7 @@ public class Entry {
  public string Range(){return Format(start)+"–"+Format(end);}
  public static string Format(int t){return (t/60).ToString("00")+":"+(t%60).ToString("00");}
 }
-public class Day {public PcmPack pcm; public string mock; public int maximum; public string date,note,brief,exam; public string[] check; public Entry[] entries;}
+public class Day {public bool edited; public PcmPack pcm; public string mock; public int maximum; public string date,note,brief,exam; public string[] check; public Entry[] entries;}
 public class Message {public string role,content,image;public Message(string r,string text,string img=""){role=r;content=text;image=img??"";}}
 public class Pocket {
  public string schema="miso.1",name="Miso",mode="plan",origin="";
@@ -101,9 +101,28 @@ public static class Store{
 }
 public class Engine{
  public static bool PrivatePlan{get;private set;}
- public static void LoadLectures(){
-  var days=LecturePlan.Read(CampForest.Bus.Location("lecture-plan.json"));
-  if(days!=null)UseLectures(days);
+ static string planStamp;
+ public static bool LoadLectures(){
+  try{
+   string source=CampForest.Bus.PlanSource();
+   var file=new FileInfo(CampForest.Bus.EditedPlan(source));
+   string stamp=source+"/"+(file.Exists?file.LastWriteTimeUtc.Ticks.ToString():"0");
+   if(stamp==planStamp)return false;
+   var days=file.Exists?LecturePlan.Read(file.FullName,true):LecturePlan.Read(CampForest.Bus.Location("lecture-plan.json"));
+   if(days==null){
+    if(file.Exists||source!="0"){
+     if(planStamp!=null)return false;
+     days=LecturePlan.Read(CampForest.Bus.Location("lecture-plan.json"));
+    }else if(PrivatePlan){
+     Days=Store.Json().Deserialize<Day[]>(Store.Read("plan"));
+     All=Days.SelectMany(d=>d.entries).Where(b=>b.kind=="study").ToArray();
+     PrivatePlan=false;
+    }
+   }
+   if(days!=null)UseLectures(days);
+   planStamp=stamp;
+   return true;
+  }catch{return false;}
  }
  internal static void UseLectures(Day[] days){
   Days=days;All=days.SelectMany(d=>d.entries).Where(b=>b.kind=="study").ToArray();PrivatePlan=true;

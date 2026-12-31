@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react'
 import {pcmCode} from './preboard'
-import {studyPlan} from './studyPlan'
+import {requestTimetable,studyPlan} from './studyPlan'
 import {openPractice} from './practiceLink'
 import {daily} from './daily'
 import {all,get,put,uid,day} from './store'
@@ -48,6 +48,7 @@ export function usePetBridge(d,g,shared,pulse){
    if(e.type!=='forest-command'||!e.action)return
    const r=e.action
    if(r.session!==session)return
+   if(r.cmd==='edit-plan'){send('board-open');requestTimetable();return}
    if(r.cmd==='boss-trail'){send('board-open');location.hash='Battle';return}
    if(r.cmd==='pcm-load'){send('lecture-plan');return}
    if(typeof r.cmd==='string'&&r.cmd.startsWith('pcm-')&&pcmCode.test(r.cmd.slice(4))){
