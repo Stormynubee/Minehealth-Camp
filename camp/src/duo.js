@@ -76,6 +76,8 @@ function apply(base,op){
  }
  return d
 }
+// Existing rooms have no preference until someone toggles the switch.
+const sharesUpdates=()=>!!state.paired&&state.shareVersions!==false
 function refresh(){
  const data=state.queue.reduce(apply,state.data)
  const messages=data.messages.filter(isNote)
@@ -84,7 +86,7 @@ function refresh(){
  view={messages,star:incoming&&incoming!==localStorage.getItem(key+'.read')?incoming:'',tasks:data.tasks,focus:data.focus,side:state.side,paired:state.paired,expires:state.expires,code:state.paired?'':state.secret,
   unread:unread.length,latest:unread.at(-1)?.id,pending:state.queue.filter(op=>!privateOp(op)).length,muted:state.muted,watch:state.watch,
   pendingEmotes:state.queue.filter(op=>op.kind==='message'&&op.value.emote).map(op=>op.value.id),
-  shareVersions:!!state.shareVersions,mobile:state.mobile,hostReady:!!phoneAuth,configured:!!cloud.url,login:!!state.auth,...info}
+  shareVersions:sharesUpdates(),mobile:state.mobile,hostReady:!!phoneAuth,configured:!!cloud.url,login:!!state.auth,...info}
  emit()
 }
 refresh()
@@ -92,7 +94,7 @@ let live,tag='',decoded=new Map(),lastThread=0
 function resetLive(){
  live?.close()
  live=(win||phone)&&state.paired&&state.secret&&cloud.url?roomLive(cloud,state,digest,schedule):null
- const reports=deviceChannel(live,state.side,()=>state.paired&&state.shareVersions&&info.online)
+ const reports=deviceChannel(live,state.side,()=>sharesUpdates()&&info.online)
  if(live)live.onDevices=reports
  decoded.clear()
  tag=uid()

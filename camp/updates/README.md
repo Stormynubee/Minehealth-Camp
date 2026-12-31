@@ -84,7 +84,7 @@ For every Android release, attach the same signed APK to the latest GitHub Relea
 
 ## Check linked device versions
 
-In Windows Camp open **Sync & backup → Device updates → Check all devices**. The local row works without a room. For remote reports, link the other PC and your phone in Moonrise. On each responding device, enable **Share this device’s update status** under **Sync & backup**. This setting is local to the current room and defaults to off. Keep Camp open and connected during the check.
+In Windows Camp open **Sync & backup → Device updates → Check all devices**. The local row works without a room. For remote reports, link the other PC and your phone in Moonrise. From web build 31, linked devices reply automatically when a PC requests status. This applies to new and existing rooms. Turning off **Share this device’s update status** under **Sync & backup** stops replies on that device for the current room. An existing off setting stays off. Keep Camp open and connected during the check.
 
 Reports show running native and web versions, the updater’s last known state, a pending build when present, and the time the reply arrived. Windows reads Miso’s running build from a session-local memory mapping. Closed or older Miso versions may have no report. This check does not request an install or start a download.
 

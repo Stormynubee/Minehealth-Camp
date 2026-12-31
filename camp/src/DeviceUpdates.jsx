@@ -44,11 +44,11 @@ export default function DeviceUpdates(){
      <RefreshCw size={16}/>{waiting?'Waiting for replies…':'Check all devices'}</button>
     <small>Reads the running versions and last update check. Nothing is installed.</small>
     {started&&!waiting&&(!reports.partner||!reports.phone||reports.partner.id!==reports.checkId||reports.phone.id!==reports.checkId)&&
-     <p>Missing a reply? Open Camp on that device, check the Moonrise link and enable version sharing in Sync &amp; backup. Older builds may need to update first.</p>}
+     <p>Missing a reply? Keep Camp open and connected to the same Moonrise room. A device may have sharing turned off or need an update.</p>}
    </>}
    {room.paired?<><label><input type="checkbox" checked={room.shareVersions}
     onChange={e=>preference({shareVersions:e.target.checked})}/>Share this device’s update status</label>
-    <small>Allow encrypted version and update details to be sent to this Moonrise room on request. Turn this on separately on each device you want to check.</small>
+    <small>By default, this device replies automatically when a linked PC checks for updates. Everyone in this Moonrise room can read the encrypted version and update details. Turn this off to stop replies.</small>
     {!room.online&&<small>Moonrise is reconnecting. Remote checks need a connection.</small>}</>
    :<p><a href="#Together">Link Moonrise</a> to check devices in the same room.</p>}
   </div>
