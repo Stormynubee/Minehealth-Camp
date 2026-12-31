@@ -12,17 +12,26 @@ if not fixture.is_file():
     raise SystemExit()
 days = json.loads(fixture.read_bytes())
 pack = days[0]['pcm']
+late = next(b for b in days[0]['entries'] if b['kind']=='study')['start']==570
+start = 570 if late else 420
 bank = {q['code']:q for q in pack['bank']}
 assert len(days)==16 and len(bank)==300
 assert [d['exam'] for d in days if d.get('exam')]==['Physics','Computer Science','Chemistry','Maths','English']
 for d in days:
     assert sum(b['end']-b['start'] for b in d['entries'])==1440
     assert sum(b['end']-b['start'] for b in d['entries'] if b['phase']=='Sleep')==510
+    if not d.get('exam'):
+        assert next(b for b in d['entries'] if b['kind']=='study')['start']==start
+    else:
+        assert next(b for b in d['entries'] if b['kind']=='exam')['start']==510
+    assert [0]+[b['end'] for b in d['entries']]==[b['start'] for b in d['entries']]+[1440]
     for b in d['entries']:
+        if b['steps']:
+            assert b['steps'][0]['start']==b['start'] and b['steps'][-1]['end']==b['end']
         if b['phase']=='Mock':
-            assert (b['start'],b['end'])==(420,600)
+            assert (b['start'],b['end'])==(start,start+180)
         if b['phase']=='Mark':
-            assert (b['start'],b['end'])==(620,680)
+            assert (b['start'],b['end'])==(start+200,start+260)
         for codes,priority in [('questions','Essential'),('extras','Optional')]:
             assert all(bank[c]['priority']==priority for c in b[codes])
 origin='https://camp.minehealth.invalid/'
@@ -38,7 +47,7 @@ with sync_playwright() as pw:
                    if r.request.url.startswith(origin) else r.abort())
         def clock(index,time):
             page.clock.set_fixed_time(days[index]['date']+'T'+time+':00+05:30')
-        clock(0,'07:03')
+        clock(0,'09:33' if late else '07:03')
         if width>600:
             page.add_init_script("window.chrome=window.chrome||{};window.chrome.webview={addEventListener(){},postMessage(){}}")
         page.goto(origin+'index.html')
@@ -97,19 +106,68 @@ with sync_playwright() as pw:
             page.get_by_role('heading',name='C4 · Initial rates').wait_for()
         go('Camp')
         card.get_by_text('Done · undo',exact=False).wait_for()
-        clock(1,'07:05')
+        clock(1,'09:35' if late else '07:05')
         page.reload()
         card.get_by_text('Cold retry',exact=False).wait_for()
         card.locator('a[href="#PCM/P61"]').wait_for()
-        clock(1,'17:50')
+        if width>600:
+            page.evaluate("window.campEvent({type:'forest-command',action:{cmd:'boss-trail',session:''}})")
+        else:
+            go('Battle')
+        page.locator('.studySwitch').get_by_text('PCM 300').click()
+        filters=page.locator('.battleDeck select')
+        filters.nth(0).select_option('Physics')
+        filters.nth(1).select_option('Today')
+        filters.nth(2).select_option('Essential')
+        fits()
+        filters.nth(1).select_option('Retry')
+        page.get_by_role('button',name='Start battle').click()
+        turn=page.locator('.studyTurn')
+        turn.get_by_text('P61 · Physics').wait_for()
+        def solve(confidence,reload=False):
+            assert not turn.locator('details').count()
+            turn.get_by_role('button',name=confidence,exact=True).click()
+            turn.get_by_text('Reveal worked solution').click()
+            turn.locator('details[open]').wait_for()
+            if reload:
+                page.reload()
+                turn.get_by_text('Confidence locked · '+confidence).wait_for()
+                assert page.locator('.duelSkills button:enabled').count()==0
+            fits()
+            score=turn.locator('select')
+            score.select_option(index=score.locator('option').count()-1)
+            turn.get_by_text('Save attempt ·',exact=False).click()
+            page.locator('.duelFinish').wait_for()
+            fits()
+        solve('Confident',True)
+        assert page.locator('meter').get_attribute('value')=='4'
+        page.get_by_text('Set complete',exact=False).wait_for()
+        page.get_by_text('Continue · Full bank').click()
+        turn.get_by_text('Confident',exact=True).wait_for()
+        assert page.locator('meter').get_attribute('value')=='4'
+        assert 'P61 · Physics' not in turn.locator('.bMeta b').inner_text()
+        first=turn.locator('.bMeta b').inner_text()
+        solve('Guessed')
+        turn.get_by_text('Saved for retry',exact=False).wait_for()
+        assert page.locator('meter').get_attribute('value')=='4'
+        page.get_by_role('button',name='Next turn').click()
+        turn.get_by_text('Confident',exact=True).wait_for()
+        assert first!=turn.locator('.bMeta b').inner_text()
+        page.get_by_role('button',name='End battle').click()
+        page.locator('.trailMap').wait_for()
+        go('PCM')
+        page.get_by_text('2 / 300 attempted').wait_for()
+        go('Camp')
+        card.wait_for()
+        clock(1,'20:30' if late else '17:50')
         page.reload()
         card.get_by_text('Now · Maths screen',exact=False).wait_for()
-        clock(3,'08:15')
+        clock(3,'10:45' if late else '08:15')
         page.reload()
         card.get_by_text('Sample paper',exact=False).wait_for()
         assert not card.get_by_role('link',name='Marking scheme').count()
         assert card.locator('a[target="_blank"]').get_attribute('href')==pack['papers'][0]['paper']
-        clock(3,'10:23')
+        clock(3,'12:53' if late else '10:23')
         page.reload()
         card.get_by_role('link',name='Marking scheme').wait_for()
         card.get_by_text('Record mock score',exact=False).click()

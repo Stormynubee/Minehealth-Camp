@@ -188,7 +188,58 @@ def retries(days, bank):
                 windows[int(date),letter]['retryCodes'].append(q['code'])
 
 
-def build(plan, folder, out):
+def later_start(days):
+    """Move study days to 09:30 IST without moving school or changing progress IDs."""
+    def fmt(t):
+        return f'{t//60:02}:{t%60:02}'
+
+    def shift(text, delta):
+        return re.sub(r'\b\d{2}:\d{2}\b',lambda m:fmt(minutes(m[0])+delta),text)
+
+    for d in days:
+        if d.get('exam'):
+            continue
+        sleep,breakfast,a,pause,b,walk,c,lunch,dblock,snack,e,dinner,review,buffer,routine,wind,night = d['entries']
+        assert a['phase'] in ('Learn','Repair','Mock') and e['phase'] in ('Learn','Short','Split')
+        morning = dict(breakfast,id=breakfast['id']+'-free',phase='Free',name='Morning',shortName='Morning',
+                       task='Free time. Keep breakfast and set out the material for 09:30.')
+        if a['phase']=='Mock':
+            pause['task'] = pause['task'].replace('10:20','12:50')
+        if e['phase']=='Learn':
+            e.update(phase='Short',name=e['name'].replace('Learn','Short'),credit=75)
+        if e['phase']=='Split':
+            e['task'] = shift(e['task'].split('18:20–18:50')[0].strip(),160)
+        review['credit']=20
+        review['task']=review['task'].replace('30 min','20 min')
+        routine['task']='Set out tomorrow’s materials and wash up.'
+        breakfast['task']='Finish breakfast, fill your bottle and check the day’s plan.'
+        d['entries']=[sleep,morning,breakfast,a,pause,b,lunch,c,walk,dblock,dinner,e,review,buffer,routine,wind,night]
+        first_end=750 if d.get('mock') else 690
+        ends=[390,540,570,first_end,first_end+20,830,870,990,1010,1130,1170,1260,1280,1290,1300,1320,1440]
+        for task,lo,hi in zip(d['entries'],[0]+ends[:-1],ends,strict=True):
+            task.update(start=lo,end=hi)
+            if task is e:
+                # The final half-hour of the source Short / Split window is free.
+                task['steps']=pacing(task['phase'],lo,hi+30,task['credit'],False)[:-1]
+            else:
+                task['steps']=pacing(task['phase'],lo,hi,task['credit'],'P61' in task['questions'])
+            assert task['credit']<=hi-lo and (not task['steps'] or task['steps'][-1]['end']==hi)
+    pack=days[0]['pcm']
+    for i,s in enumerate(pack['starters']):
+        s['body']=shift(s['body'],150 if i==0 else 160).replace('Take the remaining 30 min off.','Stop for evening retrieval.')
+    for g in pack['guide']:
+        if g['title']=='Time audit':
+            g['body']='Planned active study, excluding breaks, buffers and school. Sleep stays at 22:00–06:30 IST.\n\n'+'\n'.join(
+                d['date']+' · '+fmt(sum(b['credit'] for b in d['entries'])) for d in days)
+        else:
+            g['body']=g['body'].replace('19:30','21:00 (19:30 on school days)').replace('07:00','09:30').replace('07:03','09:33').replace('10:00','12:30').replace('10:20','12:50').replace('11:20','13:50')
+    pack['guide'].insert(0,dict(title='09:30 timetable · IST',body=(
+        'Study and mock days start at 09:30. School days keep the original recall, travel and exam windows. '
+        'On study days lunch follows B, dinner follows D and E uses 90 minutes. Stop after the buffer or the Maths screen. '
+        'Keep evening retrieval to 20 minutes. If tired, cut optional work. The original PDF and workbook retain the earlier times.')))
+
+
+def build(plan, folder, out, start_0930=False):
     w = load_workbook(plan/'Study-tracker.xlsx')
     bank = books(folder,{r[0]:r for r in list(w['Bank'].values)[1:]})
     days = timetable(w,bank)
@@ -225,6 +276,8 @@ def build(plan, folder, out):
         dict(title='Chemistry baseline',body='1 JAN'+other.split('1 JAN')[0],check=chem),
         dict(title='Maths screen',body='1 JAN'+other.split('1 JAN')[1].split('Score\n')[0]+'\n1 January'+screen,
              check=maths+'\nScore\n'+other.split('Score\n')[1])])
+    if start_0930:
+        later_start(days)
     raw = json.dumps(days,ensure_ascii=False,separators=(',',':')).encode()
     assert len(raw)<=1048576
     out.mkdir(parents=True,exist_ok=True)
@@ -244,4 +297,9 @@ def build(plan, folder, out):
 
 
 if __name__=='__main__':
-    build(*map(Path,sys.argv[1:]))
+    import argparse
+    parser=argparse.ArgumentParser(description=__doc__)
+    for name in ('plan','folder','out'):
+        parser.add_argument(name,type=Path)
+    parser.add_argument('--start-0930',action='store_true',help='Use a 09:30 start except on school exam days')
+    build(**vars(parser.parse_args()))

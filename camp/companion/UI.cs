@@ -159,7 +159,8 @@ public partial class Cat {
     Pack!=null&&e.Kind=="study"?PcmBlock(e.slot):null),White,14,15,Line);
   var buttons=Row(Btn("Focus "+a.work+"m",()=>Personal("focus"),Gold,Ink,36),Btn("Rest "+a.rest+"m",()=>Personal("break"),Light),Btn("Play",()=>Play(5),Blush));
   var contents=Padded(main,Gap(10),buttons,Gap(10),Pair(T("UP NEXT",12,Muted,true),T(e.Next(),13,Ink,true)),Gap(10),
-   CoachLink(),Gap(8),Btn("Open Focusdesk",LaunchDesk,Light,Ink,33,13));
+   CoachLink(),Gap(8),Row(Btn("Open Focusdesk",LaunchDesk,Light,Ink,35,13),
+    Btn("Boss trail",()=>{if(!RequestCamp("boss-trail"))Tell("Open Minehealth to start a battle.");},Gold,Ink,35,13)));
   if(Pack!=null)contents.Children.Add(Btn("PCM 300 · papers and guides",()=>ShowBank(),Mint));
   contents.Margin=new Thickness(14,10,14,9);
   return Stack(room,contents);

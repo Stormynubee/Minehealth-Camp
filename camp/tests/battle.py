@@ -52,6 +52,9 @@ with sync_playwright() as pl:
   click(p,'Trail map')
   p.locator('.trailMap').wait_for()
   assert p.locator('.trailMap button:disabled').count()==2
+  p.locator('.trailMap button').first.click()
+  assert '3 in a row' in p.locator('.earnedMedal').inner_text()
+  p.locator('.trailMap button').nth(1).click()
   if width==1280:
    p.locator('.trailMap button').first.click()
    click(p,'Start battle')

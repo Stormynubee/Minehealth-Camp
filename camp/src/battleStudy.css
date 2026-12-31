@@ -1,0 +1,42 @@
+.battleDeck,.studyTurn,.studyTurn form,.studyTurn label{display:grid;gap:10px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.duel .battleDeck select{margin-top:4px;min-width:0;max-width:100%;text-overflow:ellipsis}
+.studySwitch,.studyRatings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.duel .studySwitch button,.duel .studyRatings button{min-height:44px;padding:7px 4px;font-size:13px;gap:5px}
+.duel :is(.studySwitch,.studyRatings) button[aria-pressed=true]{background:#214044;border-color:var(--mint);color:var(--mint);box-shadow:inset 0 -2px #78e3bf}
+.battleDeck small,.studyTurn small,.studyTurn label{color:var(--faint);font:500 14px/1.5 system-ui}
+.studyTurn .bPrompt,.studyTurn .bKey,.studyTurn label textarea{margin:0}
+.studyTurn p,.studyTurn strong{white-space:pre-wrap;margin:0;line-height:1.65}
+.studyTurn>p{font-size:clamp(16px,2vw,19px);padding:6px 0 12px;color:#f4f7ff}
+.studyTurn strong{color:#ffda91;font-size:14px}
+.studyTurn .bMeta span{color:#ffda91}
+.studySolution{background:#121e35;border:1px solid var(--border);padding:0 15px;border-radius:12px}
+.studySolution summary{cursor:pointer;padding:14px 0;color:var(--mint);font-weight:700}
+.studySolution p{padding-bottom:15px}
+.studySolution img{display:block;max-width:100%;height:auto;margin:0 auto 15px;border-radius:8px;background:white}
+.studyTurn label{gap:4px}
+.studyTurn select{font:inherit;background:#101b31;color:white;border-radius:9px;border:1px solid #435679;padding:10px;min-height:44px}
+.studyTurn .bAction{justify-self:start}
+@media(min-width:600px){
+ .studyRatings{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .studyTurn form{grid-template-columns:1fr 2fr}
+ .studyTurn form>:not(label),.studyTurn form label:last-of-type{grid-column:1/-1}
+ .studyTurn form strong{grid-row:2}
+}
+@media(max-width:599px){
+ .studyTurn .bAction{justify-self:stretch}
+ .studyTurn select{font-size:16px}
+}
+.trailMedals,.trailMedals span,.earnedBanner{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.trailMedals{margin-top:12px}
+.trailMedals span{font:600 12px system-ui;padding:6px 8px;border-radius:6px;background:#111a31;border:1px solid #344363;color:#b5c3dc}
+.trailMedals span:not(.earnedMedal) .item{filter:grayscale(1);opacity:.72}
+.trailMedals .earnedMedal,.earnedBanner{color:#ffe59c;border-color:#c78845;background:#412d30}
+.earnedBanner{margin-top:12px;padding:8px 12px;border-radius:8px;font-weight:bold}
+.trailLoadout,.trailPrep>*,.studyTurn form>*,.studyTurn input,.studyTurn textarea,.studyTurn select{min-width:0;max-width:100%}
+.studyTurn input,.studyTurn textarea{width:100%;font:inherit}
+.studyTurn{overflow-wrap:anywhere}
+.trailPrep:has(.studySwitch button:last-child[aria-pressed=true]) .trailBrief{align-self:start}
+.trailPreview{display:grid;gap:6px;padding:12px 14px;margin-top:18px;border-radius:9px;background:#101a30;border-left:3px solid var(--mint);overflow-wrap:anywhere}
+.trailPreview small{font:600 13px system-ui;color:var(--mint)}
+.trailPreview span{font-size:13px;color:#c5d6ed}
+@media(max-width:740px){.trailPreview{margin-top:10px;gap:3px;padding:8px 10px}}

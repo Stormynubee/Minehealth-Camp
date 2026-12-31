@@ -74,7 +74,8 @@ public partial class Cat {
    foreach(var q in Pack.bank)c.QuestionPage(q);
    var bad=Pack.bank[0];string key=bad.answer;
    bad.answer="";Require(!Pack.Valid(days),"PCM missing answer");bad.answer=key;
-   c.e.Tick(DateTimeOffset.Parse(days[0].date+"T07:03:00+05:30").ToUnixTimeMilliseconds());
+   long firstMorning=DateTimeOffset.Parse(days[0].date+"T00:00:00+05:30").ToUnixTimeMilliseconds();
+   c.e.Tick(firstMorning+(days[0].entries.First(b=>b.kind=="study").start+3)*60000L);
    Require(c.CurrentStep().Contains("diagnostic"),"PCM first step");
    c.FocusPage();
   }finally{Engine.Days=original;}

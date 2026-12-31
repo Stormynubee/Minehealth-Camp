@@ -15,6 +15,7 @@ export function Shortcuts(){
  return <div className="footpath">{[
  ['Tasks','quest','To-do list',open?open+' open':'Add a task'],
  ['Rest','moon','Quiet time',t?'Back to session':v.quiet+' min today'],
+ ['Creative','gem','Creative','Open studio'],
  ['Profile','star','My goals',count?done+' of '+count+' reached':'Edit profile']
  ].map(([id,icon,title,sub])=><a href={'#'+id} key={id}><Item name={icon} size={26}/><div>{title}<small>{sub}</small></div><ChevronRight size={16}/></a>)}</div>
 }

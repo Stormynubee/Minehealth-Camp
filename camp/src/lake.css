@@ -76,7 +76,7 @@ dialog.numbersPreview{width:min(560px,calc(100vw - 28px));max-width:none;max-hei
 .campNumbers{margin:14px 0}
 .campNumbers>div,.quietLog{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid #b8ceec26;color:#c5d4ef;font-size:14px}
 .campNumbers dd{font-variant-numeric:tabular-nums;color:#ffe0a7;font-weight:600}
-.footpath{display:grid;grid-template-columns:repeat(3,1fr);margin:18px 0;gap:8px;background:#0d1629e0;border:1px solid #b3aed633;padding:5px;border-radius:11px}
+.footpath{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:18px 0;gap:8px;background:#0d1629e0;border:1px solid #b3aed633;padding:5px;border-radius:11px}
 .footpath a{gap:14px;padding:8px 18px;justify-content:center;color:#f9f6eb;font-size:15px;font-weight:600;border-radius:7px}
 .footpath a:hover{background:#2a3954}
 .footpath small,.practice small,.todoText small,.earned small{display:block;font:400 12px/1.6 system-ui;letter-spacing:0;color:#b8cbe4;text-transform:none}
@@ -206,3 +206,17 @@ dialog.numbersPreview{width:min(560px,calc(100vw - 28px));max-width:none;max-hei
 @media(prefers-reduced-motion:reduce){.earned,.earned *,.quietClock.flow:after{animation:none!important}.pixelDust{display:none}}
 html[data-motion=false] .quietClock.flow:after,html[data-motion=false] .earned,html[data-motion=false] .earned *{animation:none!important}
 html[data-motion=false] .pixelDust{display:none}
+
+/* Keep the hydration control in the fourth slot during scheduled study too. */
+.meterrow .waterStat{background:linear-gradient(112deg,#20466277,transparent 75%),var(--bg-2,#19263c)}
+.waterCount{display:block;min-width:0}
+.waterCount:hover small{color:#abf5ff}
+.glassTrack{display:block;background:#0b1728;border-radius:2px;height:4px;margin-top:6px;max-width:104px;overflow:hidden}
+.glassTrack>span{display:block;height:100%;background:linear-gradient(90deg,#38b6ef,#93faeb)}
+.waterStat .glassAdd{color:#072836;background:#8ce4fa;border:1px solid #b8faff;box-shadow:inset 0 -3px #1d83a6;font-weight:800}
+.waterStat .glassAdd:hover{background:#bbf4ff}
+.waterLog ol{display:flex;flex-wrap:wrap;gap:8px;padding:0;list-style:none}
+.waterLog li{font-size:13px;color:#bde8f9;background:#1a3652;padding:6px 10px;border-radius:6px}
+@media(max-width:1050px){.footpath{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:850px){.footpath a{flex-direction:row;text-align:left;gap:10px}}
+@media(max-width:440px){.meterrow .waterStat{gap:3px;padding-inline:5px}.waterCount small{letter-spacing:0}.waterStat .pourBottle{min-width:25px}.footpath a{gap:6px}}

@@ -1,4 +1,5 @@
 import {useSyncExternalStore} from 'react'
+import {validStudyTurn} from './battleStudy.js'
 import syllabus from './boards.json'
 export const uid=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')
 export const day=(offset=0)=>new Date(Date.now()+19800000+offset*86400000).toISOString().slice(0,10)
@@ -64,8 +65,9 @@ export function merge(data){
    const {generation,run}=r.v||{}
    if(!Number.isSafeInteger(generation)||generation<1||!(run===null||
      (typeof run?.id==='string'&&Number.isSafeInteger(run.origin)&&Number.isSafeInteger(run.turn)&&run.turn>0&&
-      Number.isInteger(run.stage)&&run.stage>=0&&run.stage<4&&Array.isArray(run.order)&&
-      Array.isArray(run.q?.choices)&&run.order.length===4&&run.q.choices.length===4)))throw Error('Invalid battle')
+      Number.isInteger(run.stage)&&run.stage>=0&&run.stage<4&&
+      (run.study?validStudyTurn(run):Array.isArray(run.order)&&Array.isArray(run.q?.choices)&&
+       run.order.length===4&&run.q.choices.length===4))))throw Error('Invalid battle')
    const old=prev?.v
    if(generation!==old?.generation)return generation>(old?.generation||0)
    // Starting, retrying and closing increment generation. Within a fight,
@@ -77,6 +79,7 @@ export function merge(data){
     }
     if(run.turn!==old.run.turn)return run.turn>old.run.turn
     if(!!run.result!==!!old.run.result)return !!run.result
+    if(!!run.revealed!==!!old.run.revealed)return !!run.revealed
    }
   }
   if(k==='pet/journey'){

@@ -48,6 +48,7 @@ export function usePetBridge(d,g,shared,pulse){
    if(e.type!=='forest-command'||!e.action)return
    const r=e.action
    if(r.session!==session)return
+   if(r.cmd==='boss-trail'){send('board-open');location.hash='Battle';return}
    if(r.cmd==='pcm-load'){send('lecture-plan');return}
    if(typeof r.cmd==='string'&&r.cmd.startsWith('pcm-')&&pcmCode.test(r.cmd.slice(4))){
     send('board-open')

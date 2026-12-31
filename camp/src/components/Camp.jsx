@@ -38,6 +38,8 @@ function Water({stat=false}){
   if(list.length+1===goal)toast.success('Water goal reached for today.')
  }
  const size=stat?40:28
+ const count=<><small>Water</small><strong aria-live="polite">{list.length}<span className="units"> {list.length===1?'glass':'glasses'}</span><span className="sr-only"> today</span></strong>
+  {goal>0&&<span className="glassTrack" aria-hidden="true"><span style={{width:Math.min(100,list.length/goal*100)+'%'}}/></span>}</>
  return <div data-hydration="" className={stat?'waterStat':'line'}>
   <button type="button" className="pourBottle" aria-label="Log a glass" title="Add a glass of water" onClick={pour}>
    <svg className="item" data-item="water" aria-hidden="true" shapeRendering="crispEdges" viewBox="0 0 16 16" width={size} height={size}>
@@ -57,14 +59,20 @@ function Water({stat=false}){
     <path fill="#c0faff" d="M6 5h1v2H6zM5 7h1v1H5zM4 8h1v2H4zM3 10h1v2H3zM6 14h3v1H6z"/>
    </svg>
   </button>
-  <div className="grow"><small>Water</small><strong aria-live="polite">{list.length}<span className="units"> {list.length===1?'glass':'glasses'}</span><span className="sr-only"> today</span></strong></div>
+  {stat?<a className="grow waterCount" href="#Health" title="Today’s water log">{count}</a>:<div className="grow">{count}</div>}
   <button data-pour="out" aria-label="Undo water" disabled={!list.length} onClick={()=>put('water/'+list[0].id,null)}>-</button>
-  <button aria-label="Add water" onClick={pour}>+</button>
+  <button className="glassAdd" aria-label="Add water" title="Log a glass" onClick={pour}>+</button>
  </div>
+}
+function WaterLog(){
+ const logs=all('water').filter(row=>row.date===day())
+ return <details className="waterLog"><summary>Today’s water log · {logs.length}</summary>
+  {logs.length?<ol>{logs.map((row,i)=><li key={row.id}>Glass {logs.length-i} · {row.created_at?.slice(11,16)||'Today'}</li>)}</ol>:<p>Tap the bottle or + after a drink.</p>}
+ </details>
 }
 export function Habits({edit=false}){
  let [name,set]=useState(''),list=habits()
- return <Card name="Daily habits" icon={HeartPulse} action={!edit?<a href="#Health">Manage →</a>:null}>{edit&&!lectureNow()&&<Water/>}
+ return <Card name="Daily habits" icon={HeartPulse} action={!edit?<a href="#Health">Manage →</a>:null}>{edit&&<><Water/><WaterLog/></>}
  {list.map(([id,n])=><div key={id} className="line"><Tick done={checked(id)} label={n} on={async()=>{await tick(id);if(checked(id))celebrate("Habit checked",10)}}/><Item name={({walk:'boot',meditation:'lotus',sunlight:'sun',tidy:'book'})[id]||'star'} size={24}/><span className={'grow '+(checked(id)?'crossed':'')}>{n}</span>{edit?<button aria-label="Archive habit" className="flat" onClick={()=>{if(confirm('Archive this habit?'))put('config/habits',list.filter(h=>h[0]!==id))}}><Trash2 size={16}/></button>:<small className="gain">{checked(id)?'Done':'+10 XP'}</small>}</div>)}
  {edit&&<form className="row" onSubmit={e=>{e.preventDefault();if(name.trim()){put('config/habits',[...list,[uid(),name.trim()]]);set('')}}}><input value={name} maxLength="65" onChange={e=>set(e.target.value)} placeholder="New habit"/><button>Add</button></form>}</Card>}
 import Lecture from '../Lecture'
@@ -82,7 +90,7 @@ export function Home(){
  <p>{t?.id?(t.phase==='rest'?'Break':t.subject||'Focus')+' · '+stamp(remaining(t))+(t.end?' left':' paused'):slot?.id.startsWith('example-')?'Example schedule · Use your own study plan':slot?<><b>{slot.shortName}</b> <span>·</span> {slot.end-n} min left{slot.keep?' · KEEP':slot.optional?' · Optional +':''}</>:'Ready for your next quest?'}</p>
  {!t?.id&&slot?.ref&&!slot.id.startsWith('example-')&&<div className="reference">{slot.ref}</div>}
  <a className="primary" href={!t?.id&&slot?'#Focus/schedule':'#Focus'}>{t?.id?'Return to timer':slot?'Open schedule':'Open focus timer'} <ChevronRight size={17}/></a></Scene>
- <div className="meterrow">{[['focus','Focus today',minToday()+' min','Focus'],['flame','Streak',p.streak+(p.streak===1?' day':' days'),'Awards'],['clock','Next alarm',next?next.time:'Set alarm','Alarms']].map(([icon,label,value,dest])=><a key={label} href={'#'+dest}><Item name={icon} size={40}/><div className="grow"><small>{label}</small><strong>{value}</strong></div><ChevronRight size={17}/></a>)}{!lectureNow()&&<Water stat/>}</div>
+ <div className="meterrow">{[['focus','Focus today',minToday()+' min','Focus'],['flame','Streak',p.streak+(p.streak===1?' day':' days'),'Awards'],['clock','Next alarm',next?next.time:'Set alarm','Alarms']].map(([icon,label,value,dest])=><a key={label} href={'#'+dest}><Item name={icon} size={40}/><div className="grow"><small>{label}</small><strong>{value}</strong></div><ChevronRight size={17}/></a>)}<Water stat/></div>
  <BoardLink/><Shortcuts/><TravelKit><QuestList/><Habits/></TravelKit></>}
 export function Schedule(){
  useTick()
