@@ -26,14 +26,15 @@ function Guided({slot,left}){
   {stage>0&&<button className="textbtn" onClick={()=>put(key,stage-1)}>Undo last step</button>}
  </>
 }
+const meditation=slot=>slot.phase==='Routine'&&/meditation/i.test(slot.name)
 function Rest({slot,left}){
- const index=/yoga nidra/i.test(slot.name)?1:0
- const mins=Math.min(10,Math.floor(left/60000))
+ const index=meditation(slot)?2:/yoga nidra/i.test(slot.name)?1:0
+ const mins=Math.min(index===2?5:10,Math.floor(left/60000))
  async function go(){
   if(!get('local/calm')&&mins>0)await put('local/calm',{id:uid(),index,m:mins,left:mins*60000,voice:false,end:Date.now()+mins*60000})
   location.hash='Rest'
  }
- return <>{mins>0&&<button className="primary" onClick={go}>{get('local/calm')?'Return to quiet time':(index?'Yoga nidra':'NSDR')+' · '+mins+' min'}</button>}</>
+ return <>{mins>0&&<button className="primary" onClick={go}>{get('local/calm')?'Return to quiet time':['NSDR','Yoga nidra','Meditation'][index]+' · '+mins+' min'}</button>}</>
 }
 export default function Lecture(){
  useTick()
@@ -50,7 +51,7 @@ export default function Lecture(){
   {slot&&<BlockTools key={slot.id} slot={slot} day={day} minute={view.minute}/>}
   {study&&slot.phase==='learn'&&<Guided key={slot.id} slot={slot} left={left}/>}
   {study&&<div className="row"><button onClick={()=>put('plan/'+slot.id,!get('plan/'+slot.id))}>{get('plan/'+slot.id)?'★ Done · undo':'☆ Mark block done'}</button><small>{done} of {day.entries.filter(b=>b.kind==='study').length} blocks done</small></div>}
-  {slot?.kind==='break'&&(!studyPlan()[0].pcm||['Lunch','Recovery','Break'].includes(slot.phase))&&<Rest slot={slot} left={left}/>}
+  {slot?.kind==='break'&&(!studyPlan()[0].pcm||meditation(slot)||['Lunch','Recovery','Break'].includes(slot.phase))&&<Rest slot={slot} left={left}/>}
   <div className="lessonFoot"><PackLink/>{slot?.phase!=='Sleep'&&!location.hash.startsWith('#Focus')&&<button className="textbtn" onClick={requestTimetable}>Adjust schedule</button>}<a href="#Focus/schedule">{later?'Next · '+clockText(later.start)+' '+later.shortName:'View schedule'} →</a></div>
  </section>
 }

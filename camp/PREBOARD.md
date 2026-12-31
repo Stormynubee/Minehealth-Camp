@@ -11,6 +11,14 @@ Camp keeps the study pack in the existing personal schedule. The supplied calend
 - Open the generated **Miso-Pocket.html** or **Focusdesk.html** in a browser for offline study. Extract the entire directory first so local PDF links work. The portable pages keep local ticks and support their existing return or export files. Scored question history lives in Camp.
 - The official links in Camp and Miso require a connection. The accompanying folder includes the original PDFs, tracker, worked HTML, practice books and mock archives. Use the school notice to verify curriculum, reporting time and English course. School times in the plan are provisional.
 
+## Daily pacing
+
+In Camp, open **PCM 300 → Today in order**. This view follows the current IST day and saved block order, including timetable edits. The active time is the sum of planned study minutes, including mocks and marking. Completion ticks and question attempts are separate. Only essential questions appear in this list. Optional exercises remain on the block and all questions remain searchable.
+
+A private pack can link a diagnostic to a specific study block using the starter’s optional `blockId`. Camp and newly generated offline readers use this link even when diagnostics fall on different days. Older packs keep the original optics and split-session rules. In native Miso all three diagnostics remain available in **PCM 300 → Study methods and diagnostics**. Steps marked `practice: true` give Camp the combined time for attempts and corrections. Other blocks use the existing phase estimate.
+
+A routine named Meditation offers a five-minute quiet session. Scheduled lunch and recovery breaks can offer NSDR or yoga nidra. Starting quiet time is optional and the proposed length respects the time left in the block.
+
 ## Boss Trail
 
 Open **Boards → Boss trail**, or use **Boss trail** on Miso’s Focus page with Camp running. **Quick** uses the existing multiple-choice deck. **PCM 300** appears with a private pack. It starts with today’s assigned questions when available, with essentials ahead of extras among unattempted cards. Choose **Full bank** or **Retry mistakes** and narrow the subject, chapter or priority as needed.

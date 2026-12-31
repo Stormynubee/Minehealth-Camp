@@ -13,3 +13,6 @@
 .pcmRow:hover,.pcmRow:focus-visible{background:#79beaa20}
 .pcmRow small{display:block;opacity:.8;margin-top:5px;font-size:13px}
 .pcmRow span:last-child{text-align:right}
+.pcmDay>div{border-left:3px solid #899ebc55;padding:6px 12px;margin:6px 0}
+.pcmDay>div[aria-current=time]{border-color:#5fdaae;background:#5fdaae14}
+.pcmDay .pcmLinks{margin-bottom:0}

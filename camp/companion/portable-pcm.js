@@ -89,8 +89,9 @@ function portablePcm(pack,host,format,localFiles=false){
   tools.className='pcmBook'
   tools.append(node('p',b.task))
   if(b.steps.length)tools.append(fold(b.credit+' active minutes · pacing',node('p',b.steps.map(s=>format(s.start)+'–'+format(s.end)+'  '+s.label).join('\n'))))
-  if(b.questions.includes('P61'))tools.append(guide(pack.starters[0]))
-  if(b.phase==='Split')tools.append(guide(pack.starters[1]),guide(pack.starters[2]))
+  pack.starters.forEach((item,i)=>{
+   if(item.blockId?item.blockId===b.id:i===0?b.questions.includes('P61'):b.phase==='Split')tools.append(guide(item))
+  })
   if(['Mock','Mark'].includes(b.phase))for(const p of pack.papers)if(p.subject.startsWith(b.subject==='Maths'?'Mathematics':b.subject))tools.append(paper(p,b.phase))
   for(const code of [...b.questions,...b.extras])tools.append(question(pack.bank.find(q=>q.code===code)))
   parent.append(tools)

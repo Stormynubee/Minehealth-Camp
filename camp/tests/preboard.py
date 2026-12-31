@@ -14,12 +14,23 @@ days = json.loads(fixture.read_bytes())
 pack = days[0]['pcm']
 late = next(b for b in days[0]['entries'] if b['kind']=='study')['start']==570
 start = 570 if late else 420
+linked = all(item.get('blockId') for item in pack['starters'])
+def at(block,offset=3):
+    minute=block['start']+offset
+    return f'{minute//60:02}:{minute%60:02}'
+def first_study(day):
+    return next(b for b in day['entries'] if b['kind']=='study')
 bank = {q['code']:q for q in pack['bank']}
 assert len(days)==16 and len(bank)==300
 assert [d['exam'] for d in days if d.get('exam')]==['Physics','Computer Science','Chemistry','Maths','English']
 for d in days:
     assert sum(b['end']-b['start'] for b in d['entries'])==1440
-    assert sum(b['end']-b['start'] for b in d['entries'] if b['phase']=='Sleep')==510
+    sleep=sum(b['end']-b['start'] for b in d['entries'] if b['phase']=='Sleep')
+    if linked:
+        assert sleep>=480 and sum(b['credit'] for b in d['entries'])<=450
+        start=first_study(d)['start']
+    else:
+        assert sleep==510
     if not d.get('exam'):
         assert next(b for b in d['entries'] if b['kind']=='study')['start']==start
     else:
@@ -47,7 +58,7 @@ with sync_playwright() as pw:
                    if r.request.url.startswith(origin) else r.abort())
         def clock(index,time):
             page.clock.set_fixed_time(days[index]['date']+'T'+time+':00+05:30')
-        clock(0,'09:33' if late else '07:03')
+        clock(0,at(first_study(days[0])))
         if width>600:
             page.add_init_script("window.chrome=window.chrome||{};window.chrome.webview={addEventListener(){},postMessage(){}}")
         page.goto(origin+'index.html')
@@ -91,7 +102,18 @@ with sync_playwright() as pw:
         page.reload()
         page.get_by_text('← Bank',exact=True).click()
         page.get_by_text('1 / 300 attempted').wait_for()
-        for priority,count in [('Essential',41),('Optional',45),('Deferred',214),('',300)]:
+        order=page.locator('.pcmDay')
+        order.locator('summary').click()
+        assert order.locator('a').evaluate_all('(links)=>links.map(a=>a.hash)')==[
+            '#PCM/'+code for b in days[0]['entries'] for code in b['questions']]
+        assert 'P61 · attempted' in order.inner_text() and '✓ Done' in order.inner_text()
+        assert order.locator('[aria-current=time]').count()==1
+        fits()
+        order.locator('summary').click()
+        counts=[sum(q['priority']==p for q in bank.values()) for p in ('Essential','Optional','Deferred')]
+        if not linked:
+            assert counts==[41,45,214]
+        for priority,count in zip(['Essential','Optional','Deferred',''],counts+[300]):
             page.get_by_label('Priority',exact=True).select_option(priority)
             assert page.locator('.pcmRow').count()==count
         page.get_by_label('Search PCM').fill('M22')
@@ -106,7 +128,7 @@ with sync_playwright() as pw:
             page.get_by_role('heading',name='C4 · Initial rates').wait_for()
         go('Camp')
         card.get_by_text('Done · undo',exact=False).wait_for()
-        clock(1,'09:35' if late else '07:05')
+        clock(1,at(next(b for b in days[1]['entries'] if 'P61' in b['retryCodes'])))
         page.reload()
         card.get_by_text('Cold retry',exact=False).wait_for()
         card.locator('a[href="#PCM/P61"]').wait_for()
@@ -159,15 +181,31 @@ with sync_playwright() as pw:
         page.get_by_text('2 / 300 attempted').wait_for()
         go('Camp')
         card.wait_for()
-        clock(1,'20:30' if late else '17:50')
-        page.reload()
-        card.get_by_text('Now · Maths screen',exact=False).wait_for()
-        clock(3,'10:45' if late else '08:15')
+        if linked:
+            for guide in pack['starters'][1:]:
+                idx,b=next((i,b) for i,d in enumerate(days) for b in d['entries'] if b['id']==guide['blockId'])
+                clock(idx,at(b))
+                page.reload()
+                card.get_by_text(guide['title'],exact=True).click()
+                assert card.locator('.pcmText').count()==1
+                card.get_by_text('Check after attempting').click()
+                fits()
+            for label in ('Meditation','NSDR','Yoga nidra'):
+                idx,b=next((i,b) for i,d in enumerate(days) for b in d['entries']
+                           if label.lower() in b['name'].lower() and b['kind']=='break')
+                clock(idx,at(b))
+                page.reload()
+                card.get_by_role('button',name=label+' ·').wait_for()
+        else:
+            clock(1,'20:30' if late else '17:50')
+            page.reload()
+            card.get_by_text('Now · Maths screen',exact=False).wait_for()
+        clock(3,at(first_study(days[3]),75))
         page.reload()
         card.get_by_text('Sample paper',exact=False).wait_for()
         assert not card.get_by_role('link',name='Marking scheme').count()
         assert card.locator('a[target="_blank"]').get_attribute('href')==pack['papers'][0]['paper']
-        clock(3,'12:53' if late else '10:23')
+        clock(3,at(first_study(days[3]),203))
         page.reload()
         card.get_by_role('link',name='Marking scheme').wait_for()
         card.get_by_text('Record mock score',exact=False).click()
@@ -192,7 +230,7 @@ with sync_playwright() as pw:
         page=browser.new_page(viewport=dict(width=width,height=800))
         page.set_default_timeout(6000)
         page.route('https://**/*',lambda r:r.abort())
-        page.clock.set_fixed_time(days[0]['date']+'T07:05:00+05:30')
+        page.clock.set_fixed_time(days[0]['date']+'T'+at(first_study(days[0]))+':00+05:30')
         page.goto(html.resolve().as_uri())
         if name=='Miso-Pocket':
             page.locator('[data-go=plan]').click()

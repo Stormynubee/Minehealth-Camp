@@ -4,12 +4,32 @@ import {all,batch,day as today,get,put,uid} from './store'
 import {progress} from './boardEngine'
 import {studyPlan} from './studyPlan'
 import {isPreboard,pcmId} from './preboard'
-import {clockText} from './lectures'
+import {clockText,lectureNow} from './lectures'
+import {useTick} from './components/Pomodoro'
 import './pcm.css'
 
 const marksLabel=q=>q.marks+(q.marks===1?' mark':' marks')
 export function PackLink(){
  return studyPlan()[0].pcm?<a className="pcmLink" href="#PCM">PCM 300 · papers & guides →</a>:null
+}
+function Today({seen}){
+ useTick()
+ const view=lectureNow()
+ if(!view)return null
+ const blocks=view.day.entries.filter(b=>b.kind==='study')
+ if(!blocks.length)return null
+ const minutes=blocks.reduce((n,b)=>n+b.credit,0)
+ return <details key={view.date} className="pcmDay">
+  <summary>Today in order · {Math.floor(minutes/60)} h {minutes%60} min planned</summary>
+  <p>{view.day.brief}</p>
+  {blocks.map(b=><div key={b.id} aria-current={view.slot===b?'time':undefined}>
+   <b>{clockText(b.start)} · {b.shortName}</b> {get('plan/'+b.id)?'✓ Done':view.slot===b?'· Now':''}
+   {!!b.questions.length&&<div className="pcmLinks">{b.questions.map(code=>
+    <a key={code} href={'#PCM/'+code}>{code}{seen.has(pcmId(code))?' · attempted':''}</a>
+   )}</div>}
+  </div>)}
+  <small>IST · Active study includes timed practice. Leave optional work for spare time.</small>
+ </details>
 }
 function Starter({item}){
  return <details className="pcmText"><summary>{item.title}</summary><p>{item.body}</p>
@@ -48,7 +68,8 @@ function Recovery({slot,pack,links}){
  const times=first?attempts.filter(a=>a.subject===first.subject&&a.possible===first.marks&&a.secs>0)
   .slice(0,3).map(a=>(a.secs+a.fixSecs)/60).sort((a,b)=>a-b):[]
  const typical=times.length>=2?Math.ceil(times.length===2?(times[0]+times[1])/2:times[1]):0
- const budget=Math.round(({Learn:35,Short:40,Repair:60,Split:25}[slot.phase]||0)*
+ const practice=slot.steps.filter(s=>s.practice===true)
+ const budget=practice.length?practice.reduce((n,s)=>n+s.end-s.start,0):Math.round(({Learn:35,Short:40,Repair:60,Split:25}[slot.phase]||0)*
   (slot.end-slot.start)/({Short:90,Split:90}[slot.phase]||120))
  return <>
   {!!losses.length&&<div>Cold retry · pick one loss within recall time. Skip if it would displace the next task.
@@ -61,18 +82,20 @@ export function BlockTools({slot,day,minute}){
  const pack=studyPlan()[0].pcm
  if(!pack||!isPreboard(slot)||slot.kind!=='study')return null
  const {phase,steps,questions,extras}=slot
+ // Older packs placed both later diagnostics in one split block.
+ const starters=pack.starters.filter((item,i)=>item.blockId?item.blockId===slot.id:
+  i===0?questions.includes('P61'):phase==='Split')
  const step=steps.find(s=>s.start<=minute&&minute<s.end)
  const links=codes=><div className="pcmLinks">{codes.map(code=>{
   const q=pack.bank.find(x=>x.code===code)
   return <a key={code} href={'#PCM/'+code}>{code} · {q.topic} · {marksLabel(q)}</a>
  })}</div>
  return <div className="pcmTools">
-  {day.edited&&(questions.includes('P61')||phase==='Split')&&<small>Use the updated times above. The guide keeps the original timings.</small>}
+  {day.edited&&!!starters.length&&<small>Use the updated times above. The guide keeps the original timings.</small>}
   {step&&<strong>Now · {step.label} · until {clockText(step.end)}</strong>}
   {!!steps.length&&<details><summary>{slot.credit} active minutes · see pacing</summary>
    {steps.map(s=><div key={s.start}><b>{clockText(s.start)}–{clockText(s.end)}</b> {s.label}</div>)}</details>}
-  {questions.includes('P61')&&<Starter item={pack.starters[0]}/>}
-  {phase==='Split'&&pack.starters.slice(1).map(item=><Starter key={item.title} item={item}/>)}
+  {starters.map(item=><Starter key={item.title} item={item}/>)}
   {(!!slot.retryCodes.length||!!questions.length)&&<Recovery slot={slot} pack={pack} links={links}/>}
   {!!questions.length&&<div>After NCERT and a model{links(questions)}</div>}
   {!!extras.length&&<details><summary>Optional · replace repetition only</summary>{links(extras)}</details>}
@@ -150,6 +173,7 @@ export default function Pcm(){
  return <div className="pcm">
   <section className="lessonCard">
    <div className="pcmLinks"><a href="#Focus/schedule">← Schedule</a><a href="#Camp">Current block</a><b>{count} / 300 attempted</b></div>
+   <Today seen={seen}/>
    <p>Follow the scheduled essentials. Optional items can replace repetition. Deferred questions stay here for later. These are practice analogues.</p>
    <details><summary>Study methods, diagnostics and catch-up rules</summary>
     {pack.starters.map(item=><Starter key={item.title} item={item}/>)}
