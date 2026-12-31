@@ -15,6 +15,22 @@ internal static class NativeUpdate {
         "MinehealthCamp", "native", Channel);
     static readonly string Manifest = Path.Combine(Root, "current.txt");
     static Timer poll,watch;
+    // The mapping exists only while Miso runs. A downloaded file can be newer
+    // than the actual process, so never infer the running build from current.txt.
+    static System.IO.MemoryMappedFiles.MemoryMappedFile companion;
+    static void AnnounceCompanion() {
+        try {
+            companion=System.IO.MemoryMappedFiles.MemoryMappedFile.CreateNew(PairLock+".Miso",4);
+            using(var view=companion.CreateViewAccessor()) view.Write(0,Current);
+        } catch(Exception ex) { Trace.WriteLine(ex.Message); }
+    }
+    internal static int CompanionVersion() {
+        try {
+            using(var map=System.IO.MemoryMappedFiles.MemoryMappedFile.OpenExisting(PairLock+".Miso",System.IO.MemoryMappedFiles.MemoryMappedFileRights.Read))
+            using(var view=map.CreateViewAccessor(0,4,System.IO.MemoryMappedFiles.MemoryMappedFileAccess.Read))
+                return view.ReadInt32(0);
+        } catch(Exception) { return 0; }
+    }
     static long observed;
     static readonly string PairLock=@"Local\Minehealth.Desktop.Update."+System.Security.Principal.WindowsIdentity.GetCurrent().User.Value;
     static int busy;
@@ -214,6 +230,7 @@ internal static class NativeUpdate {
             Directory.CreateDirectory(Root);
             if (Launch(0,signIn?"--signin":"")) return true;
         } catch (Exception ex) { Trace.WriteLine(ex.Message); }
+        if (Channel.Equals("miso")) AnnounceCompanion();
         watch = new Timer(NoticeInstall,null,500,3000);
         poll = new Timer(Check,null,1500,CheckIntervalMs);
         GC.KeepAlive(watch);

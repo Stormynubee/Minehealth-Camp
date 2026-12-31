@@ -9,6 +9,7 @@ class Handoff {
         if (args.Length>0) {
             if (NativeUpdate.Start(Array.IndexOf(args,"--signin")>=0)) return 5;
             bool tray=args[0]=="--tray";
+            if (NativeUpdate.CompanionVersion()!=(tray?0:2)) return 8;
             if (!NativeUpdate.Resuming || NativeUpdate.InTray!=tray || !File.Exists("closed")) return 6;
             File.WriteAllText("resumed",args[0]);
             return 0;
@@ -26,6 +27,7 @@ foreach($channel in 'windows','miso'){
  Push-Location $root.FullName
  try {
   $source=Get-Content -Raw -LiteralPath "$PSScriptRoot\NativeUpdate.cs"
+  $source=$source.Replace("Minehealth.Desktop.Update.","Test.$([guid]::NewGuid()).")
   $source=$source.Replace('@XML@',$rsa.ToXmlString($false)).Replace('@CHANNEL@',$channel)
   $source=$source -replace '(?s)string Root = Path.Combine\(.*?;','string Root = AppDomain.CurrentDomain.BaseDirectory;'
   if(!$source.Contains('string Root = AppDomain.CurrentDomain.BaseDirectory;')){throw "Isolation failed"}

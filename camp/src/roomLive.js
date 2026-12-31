@@ -1,7 +1,7 @@
 import {sealChat,readChat} from './roomChat'
 import {uid} from './store'
 
-// A relay hint can only wake the versioned sync or light a short-lived indicator.
+// Encrypted relay hints, typing indicators and read-only device status requests.
 // The socket never carries drafts, room credentials, messages or media.
 export function roomLive(cloud,session,digest,wake){
  const {secret,side}=session
@@ -46,9 +46,11 @@ export function roomLive(cloud,session,digest,wake){
     if(['phx_error','phx_close'].includes(msg.event)){socket.close();return}
     if(!ready||msg.event!=='broadcast'||msg.payload.event!=='signal')return
     const m=msg.payload.payload
-    if(m.by!==other||!Number.isSafeInteger(m.time)||Math.abs(Date.now()-m.time)>30000||!m.body)return
+    if((m.by!==other&&m.by!==side)||!Number.isSafeInteger(m.time)||Math.abs(Date.now()-m.time)>30000||!m.body)return
     const {text}=await readChat(m,signalKey)
     if(closed)return
+    if(text.startsWith('devices:'))return await transport.onDevices?.(text,m.by)
+    if(m.by!==other)return
     if(text==='refresh')wake()
     else if(m.time>lastSignal&&['typing','stop'].includes(text)){
      lastSignal=m.time
@@ -58,7 +60,8 @@ export function roomLive(cloud,session,digest,wake){
   }
  }
  digest('camp-room-live:'+secret).then(value=>{topic='realtime:'+value;connect()}).catch(()=>{})
- return {
+ const transport={
+  get ready(){return ready&&!closed},
   get typing(){return until>Date.now()},
   async signal(text){
    if(!ready||closed)return
@@ -70,4 +73,5 @@ export function roomLive(cloud,session,digest,wake){
   },
   close(){closed=true;clearTimeout(retry);clearInterval(beat);socket?.close()}
  }
+ return transport
 }

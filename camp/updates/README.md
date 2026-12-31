@@ -81,3 +81,13 @@ try { & ./android/build.ps1 } finally { Pop-Location }
 From the repo root run `node camp/updates/native/build.cjs pack-android "$STAGE" "$DEST" "$VERSION"`. Copy TestFeed.java to DEST. From DEST compile with `javac --release 8 -d . mobile/camp/android/NativeFeed.java TestFeed.java` and run `java -cp . org.minehealth.camp.TestFeed`. Verify that the APK certificate matches the prior release. After testing, publish with `python3 camp/updates/publish.py "$DEST" --android-native`. Run TestFeed again with `--live` to verify the served bytes.
 
 For every Android release, attach the same signed APK to the latest GitHub Release as **Minehealth-Boss-Trail.apk**, targeting the staged source commit. Include its SHA-256 in the release notes. The in-app fallback and README rely on this stable filename. Verify the downloaded file from the latest release against the native feed hash before announcing it.
+
+## Check linked device versions
+
+In Windows Camp open **Sync & backup → Device updates → Check all devices**. The local row works without a room. For remote reports, link the other PC and your phone in Moonrise. On each responding device, enable **Share this device’s update status** under **Sync & backup**. This setting is local to the current room and defaults to off. Keep Camp open and connected during the check.
+
+Reports show running native and web versions, the updater’s last known state, a pending build when present, and the time the reply arrived. Windows reads Miso’s running build from a session-local memory mapping. Closed or older Miso versions may have no report. This check does not request an install or start a download.
+
+The existing encrypted room socket carries short-lived requests and replies. All members with the room key can decrypt them. A matching request ID and room side distinguish the other PC from the same-side phone. These are self-reported versions, not device attestations. The panel waits eight seconds, labels earlier results separately, and expires fresh status after one minute. A missing reply can indicate sharing is off, a disconnected app, an older build or a clock discrepancy. Reopening Camp clears the panel history. Leaving the room clears it immediately.
+
+Run `python3 -B tests/device_updates.py` from Camp after a stock build to exercise the three-client flow with an isolated relay. Run the native handoff test to verify companion reporting.

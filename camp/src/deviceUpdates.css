@@ -1,0 +1,12 @@
+.deviceUpdates,.deviceList,.deviceList article{display:grid;gap:10px;min-width:0}
+.deviceUpdates{margin-top:12px;overflow-wrap:anywhere}
+.deviceList{grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr))}
+.deviceList article{align-content:start;gap:5px;border:1px solid #96b9d04d;background:#10284324;border-radius:14px;padding:14px}
+.deviceList article>div,.deviceUpdates label,.deviceUpdates button{display:flex;align-items:center;gap:8px}
+.deviceList article>div{justify-content:space-between;flex-wrap:wrap;margin-bottom:5px}
+.deviceList article>div small{padding:3px 8px;border-radius:12px;background:#95adc329}
+.deviceList article>div .answered{background:#48c59135}
+.deviceList strong,.deviceList span{font-size:.9rem}
+.deviceUpdates button{justify-content:center;justify-self:start}
+.deviceUpdates label{cursor:pointer;margin-top:4px}
+.deviceUpdates label input{width:18px;height:18px;flex-shrink:0}

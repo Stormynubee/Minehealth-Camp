@@ -37,7 +37,7 @@ if (mode==='prepare') {
   template(pc+'/windows','NativeUpdate.cs','windows')
   template(pc+'/companion','NativeUpdate.cs','miso')
   edit(pc+'/windows/App.cs',['Test=args.Contains("--check");','Test=args.Contains("--check");\n if(!Test && NativeUpdate.Start(false))return 0;'])
-  edit(pc+'/windows/App.cs',['case "internet-code":','case "native-check":NativeUpdate.Manual();break;\n case "native-status":Emit(new{type="native-status",status=NativeUpdate.Status()});break;\n case "internet-code":'])
+  edit(pc+'/windows/App.cs',['case "internet-code":','case "companion-version":Emit(new{type="companion-version",current=NativeUpdate.CompanionVersion()});break;\n case "native-check":NativeUpdate.Manual();break;\n case "native-status":Emit(new{type="native-status",status=NativeUpdate.Status()});break;\n case "internet-code":'])
   edit(pc+'/windows/build.ps1',['/target:winexe','/define:CAMP_UPDATES /target:winexe'],['windows\\App.cs','windows\\NativeUpdate.cs windows\\App.cs'])
   edit(pc+'/companion/Desktop.cs',['bool single;','if(NativeUpdate.Start(args.Contains("--signin")))return 0;\n  bool single;'])
   edit(pc+'/companion/build.ps1',["'/t:winexe'","'/define:CAMP_UPDATES','/t:winexe'"],[' Engine.cs UI.cs',' NativeUpdate.cs Engine.cs UI.cs'])
