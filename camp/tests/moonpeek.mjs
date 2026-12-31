@@ -51,17 +51,50 @@ test('pending pictures are revoked on stop, loss of either client or clock rollb
   assert.ok(s.run().error)
  }
 })
-test('heartbeats cannot extend a session past 30 minutes or renew consent',()=>{
- const {run,signal,advance}=session()
- for(let i=0;i<599;i++){
-  advance(3000)
-  signal('ready')
-  assert.ok(run().mutual)
+test('a joined pair stays live for hours and either side can stop it',()=>{
+ for(const stopper of [0,1]){
+  let now=1_800_000_000_000
+  const keys=[local,peer],queue=[]
+  const links=keys.map((_,i)=>({ready:true,signal:text=>queue.push([1-i,text,now])}))
+  const pair=links.map(link=>moonpeek(link,()=>true,()=>now))
+  function run(i,op='tick'){
+   const result=pair[i].control('moon-'+op,keys[i])
+   while(queue.length){
+    const [to,text,time]=queue.shift()
+    links[to].onMoon(text,time)
+   }
+   return result
+  }
+  assert.ok(run(0,'start').accepted)
+  assert.ok(run(1,'start').accepted)
+  for(let i=0;i<8*60*20;i++){
+   now+=3000
+   assert.ok(run(0).mutual)
+   assert.ok(run(1).mutual)
+  }
+  assert.ok(run(0,'ask').accepted)
+  assert.ok(run(1).shot)
+  assert.ok(pair[1].consume(peer))
+  assert.ok(run(1,'ask').accepted)
+  assert.ok(run(0).shot)
+  assert.ok(run(stopper,'stop').accepted)
+  assert.equal(pair[0].consume(local),false)
+  assert.ok(run(0).error)
+  assert.ok(run(1).error)
+  assert.ok(run(0,'start').accepted)
+  assert.equal(run(0).mutual,false)
  }
- advance(3000)
- signal('ready')
- assert.ok(run().error)
- assert.ok(run('start',other).accepted)
- signal('ask')
- assert.equal(run('tick',other).shot,false)
+})
+test('waiting alone cannot leave an invitation open indefinitely',()=>{
+ let now=1_800_000_000_000
+ const live={ready:true,signal(){}}
+ const {control}=moonpeek(live,()=>true,()=>now)
+ assert.ok(control('moon-start',local).accepted)
+ for(let i=0;i<599;i++){
+  now+=3000
+  assert.equal(control('moon-tick',local).mutual,false)
+ }
+ now+=3000
+ live.onMoon('moon:ready:'+peer+':'+local,now)
+ assert.ok(control('moon-tick',local).error)
 })

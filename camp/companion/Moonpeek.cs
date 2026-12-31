@@ -54,7 +54,7 @@ public partial class Cat {
   readonly DispatcherTimer ticker=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(750)};
   CoreWebView2Controller controller;
   bool ended,joined,polling,requested;
-  long deadline;
+  long pickerDeadline;
   public MoonWindow(Cat owner,string handle){
    cat=owner;room=handle;
    bar=new Window{Title="Moonpeek · Screen sharing",Width=392,Height=336,Topmost=true,
@@ -70,7 +70,7 @@ public partial class Cat {
   }
   bool Visible(){
    return !ended&&!cat.exiting&&cat.chatRoom==room&&cat.moonBar==bar&&bar.IsVisible&&bar.Topmost&&
-    bar.WindowState==WindowState.Normal&&Engine.Now()<deadline&&
+    bar.WindowState==WindowState.Normal&&(joined||Engine.Now()<pickerDeadline)&&
     (!joined||bar.Opacity==1&&SystemParameters.WorkArea.Contains(new Rect(bar.Left,bar.Top,bar.Width,bar.Height)));
   }
   [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(System.Drawing.Point point);
@@ -94,7 +94,7 @@ public partial class Cat {
   }
   public async System.Threading.Tasks.Task Open(){
    cat.moonBar=bar;cat.stopMoon=Close;cat.moonSession=session;
-   deadline=Engine.Now()+120000;
+   pickerDeadline=Engine.Now()+120000;
    bar.Show();cat.MoonControls();ticker.Start();
    var profile=cat.forestTest?Path.GetFullPath("qa/moon-"+session):
     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MinehealthCamp","Moonpeek");
@@ -149,7 +149,7 @@ public partial class Cat {
     if(msg.kind=="stop"){Close();return;}
     if(msg.kind=="joined"&&!joined){
      if(cat.forestTest){Close();return;}
-     joined=true;deadline=Engine.Now()+1800000;
+     joined=true;
      bar.Width=222;bar.Height=42;
      var work=SystemParameters.WorkArea;
      bar.Left=work.Left+(work.Width-bar.Width)/2;bar.Top=work.Top+10;

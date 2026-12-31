@@ -139,7 +139,12 @@ def picker(browser):
     ui.locator('#stop').wait_for()
     ui.evaluate("receive('shot')")
     assert ui.evaluate('events.length===1')
-    ui.evaluate("receive('mutual'); receive('shot')")
+    ui.evaluate("receive('mutual')")
+    ui.get_by_text('Sharing · 0 sent').wait_for()
+    ui.evaluate("const startTime=Date.now(); Date.now=()=>startTime+8*3600000")
+    ui.wait_for_timeout(650)
+    assert ui.evaluate("events.length===1&&source.getVideoTracks()[0].readyState==='live'")
+    ui.evaluate("receive('shot')")
     ui.wait_for_function('events.length===2')
     image=ui.evaluate('events[1].image')
     assert image.startswith('data:image/jpeg;base64,') and len(image)<=185000
