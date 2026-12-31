@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Moonpeek</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#202339;color:#faf7f1;font:14px/1.4 "Segoe UI",sans-serif}
+main{padding:18px 20px}
+b{font-size:18px;color:#a7e4cb}
+p{margin:10px 0}
+button{font:600 14px "Segoe UI";border:0;border-radius:9px;cursor:pointer;padding:9px 13px;background:#404561;color:white}
+button:focus-visible{outline:2px solid white;outline-offset:2px}
+button:hover{filter:brightness(1.16)}
+#start{background:#a7e4cb;color:#192a30}
+#why{color:#ffe0ae;font-size:13px;min-height:20px}
+aside{padding:4px 6px;align-items:center;gap:7px;height:42px}
+aside:not([hidden]){display:flex}
+i{background:#ff937f;border-radius:50%;height:10px;width:10px;flex:none}
+#status{font-weight:600;flex:1;font-size:13px}
+#stop{background:#ffbcab;color:#481c24;padding:6px 12px}
+</style>
+<main>
+ <b>Moonpeek · 30 minute session</b>
+ <p>Once you both join, either person can take a picture of the other’s shared screen at any time, without asking again.</p>
+ <p>Each picture stays in Moonrise chat, including on linked phones. Hide private information first.</p>
+ <p>Keep the sharing bar visible. Stop ends sharing for both of you. Closing chat also stops sharing.</p>
+ <button id="start">Choose screen &amp; join</button> <button id="cancel">Cancel</button>
+ <div id="why" role="alert"></div>
+</main>
+<aside hidden>
+ <i></i><span id="status" role="status">Sharing · Waiting</span>
+ <button id="stop" aria-label="Stop screen sharing">Stop</button>
+</aside>
+<video hidden muted playsinline></video>
+<script>
+const host=window.chrome.webview, video=document.querySelector('video')
+const button=document.querySelector('#start'), statusLine=document.querySelector('#status')
+let stream,until=0,closed=false,mutual=false,count=0,last=0
+function end(){
+ if(closed)return
+ closed=true
+ stream?.getTracks().forEach(t=>t.stop())
+ video.srcObject=null
+ host.postMessage({kind:'stop'})
+}
+document.querySelector('#cancel').onclick=document.querySelector('#stop').onclick=end
+window.addEventListener('pagehide',end)
+document.addEventListener('keydown',e=>{if(e.key==='Escape')end()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&stream)end()})
+function refresh(){
+ if(!stream||closed)return
+ if(Date.now()>=until||document.hidden||stream.getVideoTracks()[0].readyState!=='live')return end()
+ if(Date.now()-last<4500)return
+ const remaining=Math.ceil((until-Date.now())/60000)
+ statusLine.textContent=mutual?'Sharing · '+remaining+'m · '+count+' sent':'Sharing · Waiting'
+}
+button.onclick=async e=>{
+ if(!e.isTrusted||closed||button.disabled||document.hidden)return
+ button.disabled=true
+ try{
+  const media=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:2,max:5}},audio:false})
+  if(closed||document.hidden){media.getTracks().forEach(t=>t.stop());end();return}
+  stream=media
+  const track=stream.getVideoTracks()[0]
+  track.addEventListener('ended',end)
+  video.srcObject=stream
+  await video.play()
+  if(closed)return
+  until=Date.now()+1800000
+  document.querySelector('main').hidden=true
+  document.querySelector('aside').hidden=false
+  host.postMessage({kind:'joined'})
+  setInterval(refresh,500)
+ }catch(err){
+  if(stream)return end()
+  button.disabled=false
+  document.querySelector('#why').textContent=err.name==='NotAllowedError'?'Sharing canceled. Nothing was sent.':'Screen sharing unavailable. Check Microsoft Edge WebView2.'
+ }
+}
+host.addEventListener('message',e=>{
+ if(closed||!stream)return
+ if(e.data==='stop')return end()
+ if(e.data==='mutual'){mutual=true;refresh();return}
+ if(e.data==='sent'||e.data==='failed'){
+  last=Date.now()
+  statusLine.textContent=e.data==='sent'?'Shared shot #'+(++count):'Shot not sent'
+  return
+ }
+ if(e.data!=='shot'||!mutual||Date.now()>=until||document.hidden)return
+ const track=stream.getVideoTracks()[0]
+ if(track.readyState!=='live'||track.muted||video.readyState<2)return end()
+ last=Date.now()
+ statusLine.textContent='Sharing shot…'
+ const canvas=document.createElement('canvas')
+ for(const size of [1440,1120,880,640,480]){
+  const scale=Math.min(1,size/Math.max(video.videoWidth,video.videoHeight))
+  canvas.width=Math.max(1,Math.round(video.videoWidth*scale))
+  canvas.height=Math.max(1,Math.round(video.videoHeight*scale))
+  canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height)
+  const image=canvas.toDataURL('image/jpeg',.82)
+  if(image.length<=185000&&image.startsWith('data:image/jpeg;base64,')){
+   host.postMessage({kind:'image',image})
+   return
+  }
+ }
+ end()
+})
+</script></html>

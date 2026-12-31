@@ -137,12 +137,15 @@ public partial class Cat {
   pchat.ToggleSearch();pchat.question.Text="draft";pchat.AttachBitmap(Art("room"));
   Require(pchat.pendingImage.StartsWith("data:image/jpeg")&&pchat.pendingImage.Length>4096,"photo encoding");
   Draw(view,440,580,"chat-compact");
+  Require(pchat.moonButton.Content.ToString()=="Moonpeek"&&pchat.moonBar==null,"no automatic sharing");
+  Require(pchat.moonButton.ActualWidth>70&&pchat.quickButtons.Last().ActualWidth>=32,"compact sharing and reaction buttons");
+  Require(Store.Read("moonpeek").Contains("Stop screen sharing"),"visible sharing control bundled");
   pchat.ShowLightbox(Art("room"));
   Require(((UIElement)pchat.lightbox.Child).Visibility==Visibility.Visible,"photo viewer");
   pchat.ApplyChat(new Mailbox{paired=true,room="other",chats=new ChatLine[0]});
   Require(pchat.chats.Count==0&&pchat.question.Text==""&&pchat.pendingImage==""&&pchat.lightboxImage.Source==null,"room changed");
   pchat.ApplyChat(new Mailbox{paired=true,room="legacy"});
-  Require(!pchat.chatMeowBtn.IsEnabled&&pchat.chatRoom=="","old room client blocked");
+  Require(!pchat.moonButton.IsEnabled&&!pchat.chatMeowBtn.IsEnabled&&pchat.chatRoom=="","old room client blocked");
   var gate=new Cat(true);
   gate.EnsureChat();gate.chat.ShowActivated=false;gate.chat.Opacity=0;gate.chat.Show();
   gate.ApplyChat(new Mailbox{paired=true,room="fixture",chats=new[]{new ChatLine{id="1",text="fixture"}}});
@@ -691,6 +694,8 @@ public partial class Cat {
  static async System.Threading.Tasks.Task CheckRoomRuntime(){
   var win=Glass(120,120,false);win.Opacity=0;win.Show();
   try{
+   var tester=new Cat(true){chatRoom="fixture"};
+   await new MoonWindow(tester,tester.chatRoom).CheckPicker();
    using(var worker=new RoomWorker()){
     string dir=Path.GetFullPath("qa/worker-"+Guid.NewGuid().ToString("N"));
     await worker.Start(new System.Windows.Interop.WindowInteropHelper(win).Handle,dir,true);

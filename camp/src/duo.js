@@ -6,6 +6,7 @@ import {emoteFor,validCoat} from './emoteCatalog'
 import {isChat,isNote,validImage,sealChat,readChat,appendChat,validThread,thread,migrateChat} from './roomChat'
 import cloud from './roomConfig'
 import {deviceChannel} from './deviceReports'
+import {moonpeek} from './moonpeek'
 import {roomLive} from './roomLive'
 
 // A separate local store and separate endpoint. Never read the personal snapshot.
@@ -76,12 +77,15 @@ function apply(base,op){
  }
  return d
 }
+// A shared session already shows a local capture receipt. Leave the unread
+// marker for ordinary messages alone, including any earlier unread message.
+const incomingChat=()=>thread(state.data).filter(m=>m.by!==state.side&&m.moonpeek!==true).at(-1)?.id||''
 // Existing rooms have no preference until someone toggles the switch.
 const sharesUpdates=()=>!!state.paired&&state.shareVersions!==false
 function refresh(){
  const data=state.queue.reduce(apply,state.data)
  const messages=data.messages.filter(isNote)
- const incoming=phone&&state.paired?thread(state.data).filter(m=>m.by!==state.side).at(-1)?.id:''
+ const incoming=phone&&state.paired?incomingChat():''
  const unread=messages.filter(m=>m.emote&&m.by!==state.side&&!state.seen.includes(m.id))
  view={messages,star:incoming&&incoming!==localStorage.getItem(key+'.read')?incoming:'',tasks:data.tasks,focus:data.focus,side:state.side,paired:state.paired,expires:state.expires,code:state.paired?'':state.secret,
   unread:unread.length,latest:unread.at(-1)?.id,pending:state.queue.filter(op=>!privateOp(op)).length,muted:state.muted,watch:state.watch,
@@ -90,10 +94,11 @@ function refresh(){
  emit()
 }
 refresh()
-let live,tag='',decoded=new Map(),lastThread=0
+let moon,live,tag='',decoded=new Map(),lastThread=0
 function resetLive(){
  live?.close()
  live=(win||phone)&&state.paired&&state.secret&&cloud.url?roomLive(cloud,state,digest,schedule):null
+ moon=live&&win&&!phone?moonpeek(live,()=>info.online&&state.paired):null
  const reports=deviceChannel(live,state.side,()=>sharesUpdates()&&info.online)
  if(live)live.onDevices=reports
  decoded.clear()
@@ -327,7 +332,7 @@ async function petMail(r){
  // Compare the committed incoming ID only. A background peek must never
  // open message bodies, or count a local send, note or meow as new mail.
  if(paired&&(r.op==='peek'||r.op==='thread'||r.op==='chat-list'))
-  info.incomingId=thread(state.data).filter(m=>m.by!==state.side).at(-1)?.id||''
+  info.incomingId=incomingChat()
  if(r.op==='thread'||r.op==='chat-list'){
   const pending=new Set(state.queue.filter(op=>isChat(op)||op.kind==='reaction').map(op=>op.value.id))
   lastThread=Date.now()
@@ -365,6 +370,9 @@ async function petMail(r){
  }
  if(r.op==='status')return info
  if(r.room!==petHandle)return {...info,error:'Room changed. Check your teammate before sending.'}
+ if(['moon-start','moon-tick','moon-stop','moon-ask'].includes(r.op)){
+  return moon?moon.control(r.op,r.value):{error:'Open Moonrise on an updated PC.'}
+ }
  if(r.op==='dismiss'){
   decoded.clear();tag=uid()
   return {...info,accepted:true}
@@ -391,17 +399,23 @@ async function petMail(r){
   try{change('emote',{id:r.value,coat:r.coat});return {...info,accepted:true,pending:view.pending,meowAt:meowAt()}}
   catch(e){return {...info,error:e.message}}
  }
- if(r.op==='chat'||r.op==='thread-send'||r.op==='chime'){
+ const shot=r.op==='moon-share'
+ if(shot||r.op==='chat'||r.op==='thread-send'||r.op==='chime'){
   try{
    const sound=r.op==='chime'
+   if(shot&&(!moon||!r.image?.startsWith('data:image/jpeg;base64,')))throw Error('Screenshot unavailable.')
    const meta={id:uid(),by:state.side,time:Date.now()}
-   const value=sound?{...meta,coat:r.coat}:await sealChat({...meta,text:r.value,image:r.image,replyTo:r.replyTo},state.secret)
+   const value=sound?{...meta,coat:r.coat}:await sealChat({...meta,text:shot?'Moonpeek · Shared screen':r.value,image:r.image,replyTo:shot?'':r.replyTo},state.secret)
    if(r.room!==petHandle||!state.paired)throw Error('Room changed.')
    if(state.queue.length>=80)throw Error('Reconnect before sending more.')
    if(!sound){
     const pending=state.queue.filter(op=>op.kind==='chat')
     if(pending.length>=60||pending.reduce((n,op)=>n+op.value.body.length,value.body.length)>620000)
      throw Error('Let queued messages sync before sending more.')
+   }
+   if(shot){
+    if(!moon?.consume(r.value))throw Error('Sharing ended or the request expired.')
+    value.moonpeek=true
    }
    if(sound&&(!validCoat(r.coat)||meowLeft()>0))throw Error('Meow is resting.')
    save({...state,queue:[...state.queue,{kind:sound?'chime':'chat',value}]})

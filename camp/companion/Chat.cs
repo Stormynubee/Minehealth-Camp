@@ -330,6 +330,7 @@ public partial class Cat {
  [DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr owner);
  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h,uint msg,IntPtr w,IntPtr l);
  void ClearThread(){
+  if(stopMoon!=null)stopMoon();
   loadedIds=null;showHistory=false;reconnecting=false;threadTag="";otherTyping=false;typingAt=0;
   chats.Clear();chatListKey="";chatRoom="";chatPaired=false;
   pendingImage=partnerDraft="";emojiCategory="All";SetReply(null);
@@ -504,6 +505,9 @@ public partial class Cat {
   chatMeowBtn=Btn("Meow",ChatSendMeow,ChatSubtle,ChatInk,34,13);
   chatMeowBtn.ToolTip="Send a meow · once every 10 minutes";
   chatMeowBtn.MinWidth=94;strip.Children.Add(chatMeowBtn);
+  moonButton=Btn("Moonpeek",MoonClick,ChatMine,ChatInk,34,13);
+  moonButton.Margin=new Thickness(4,0,4,0);
+  strip.Children.Add(moonButton);MoonControls();
   foreach(var glyph in new[]{"❤️","🌙","🐾","😹","✨"}){
    var sendGlyph=Btn(EmojiGlyph(glyph,19),()=>SendReaction(glyph),ChatPaper,ChatInk,34);
    sendGlyph.Width=38;sendGlyph.ToolTip="Send "+glyph;
@@ -512,7 +516,7 @@ public partial class Cat {
   }
   var keys=T("Shift + Enter   ·   New line",11,ChatDim);
   keys.HorizontalAlignment=HorizontalAlignment.Right;keys.Margin=new Thickness(0,0,5,0);
-  strip.SizeChanged+=delegate{keys.Visibility=strip.ActualWidth>460?Visibility.Visible:Visibility.Collapsed;};
+  strip.SizeChanged+=delegate{keys.Visibility=strip.ActualWidth>565?Visibility.Visible:Visibility.Collapsed;};
   strip.Children.Add(keys);quickRow.Children.Add(strip);
   composer.Children.Add(quickRow);
   replyText=MenuLabel("",13,ChatInk,false);
@@ -1031,6 +1035,7 @@ public partial class Cat {
   }finally{chatSending=false;UpdateChatControls();}
  }
  void UpdateChatMeow(){
+  MoonControls();
   if(chatMeowBtn==null)return;
   long left=MeowLeft();bool ready=left<=0;
   chatMeowBtn.IsEnabled=chatPaired&&chatRoom!=""&&!chatSending&&String.IsNullOrEmpty(chatError)&&ready;

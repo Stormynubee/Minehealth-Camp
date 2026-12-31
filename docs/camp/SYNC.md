@@ -130,3 +130,16 @@ On both devices choose **Private HTTPS server**. Enter the HTTPS origin, server 
 - Ordinary record conflicts use timestamps and a record ID tie-breaker. Keep device clocks accurate. Simultaneous edits to one record can overwrite one another.
 - The snapshot limit is 12 MiB, including encoding. Large photo collections can exceed it. Keep a separate backup.
 - For a stuck trip, reopen both apps, confirm the same connection method and run a manual sync. If the sender closed before uploading, the recipient must wait for it to reopen.
+
+## Moonpeek study sessions
+
+Use Camp and Miso 3.7.44 with web build 33 or newer on both Windows PCs. Update linked phones too. Keep both PC clocks synchronized and check that you are in the intended Moonrise room.
+
+1. Each person opens Moonrise and clicks **Moonpeek** beside **Meow**. Hide private information. Click **Choose screen & join** and approve a study window or screen in the system picker. Each PC chooses once per session. Cancel leaves sharing off.
+2. Keep the small top bar visible. **Waiting** means the other side has not joined yet. When the time and photo count appear, either person can click **Moonpeek** in chat to request one photo of the other person’s selected surface. No further preview or approval appears for individual pictures. Each side can request one every 15 seconds.
+3. The sharing PC shows a receipt in the bar. The photo appears as **Moonpeek · Shared screen** from that PC in both chats, including linked phones. There is no extra star or sound on updated clients. Phones can view photos only. The count reflects pictures queued locally. Delivery depends on room sync.
+4. Use **Stop** on either PC to end sharing. Closing Moonrise, locking Windows or quitting Miso stops local sharing. Minimizing chat to the pet leaves sharing active with the bar visible. Sessions last up to 30 minutes from joining. Rejoin manually for another session.
+
+The selected surface is live locally throughout the session. Only requested stills enter chat. A covered indicator or Stop target blocks capture. Requests expire after five seconds. Loss of the live connection or missing heartbeats ends the session, with up to nine seconds for a peer timeout plus polling time. If a session ends unexpectedly, check that both PCs are online, keep the bar uncovered and rejoin on both sides.
+
+Closing chat hides earlier rows locally. Type 🍪🍪 into an empty composer to see retained history. The ordinary size and message limits apply, so several large photos can push older entries out of history. Stop cannot retract a photo already queued, delivered or saved.

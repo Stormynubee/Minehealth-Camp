@@ -14,6 +14,7 @@ export function roomLive(cloud,session,digest,wake){
  function reconnect(){
   clearInterval(beat)
   ready=false
+  transport.onDisconnect?.()
   until=0
   if(closed)return
   retry=setTimeout(connect,delay)
@@ -51,6 +52,7 @@ export function roomLive(cloud,session,digest,wake){
     if(closed)return
     if(text.startsWith('devices:'))return await transport.onDevices?.(text,m.by)
     if(m.by!==other)return
+    if(text.startsWith('moon:'))return transport.onMoon?.(text,m.time)
     if(text==='refresh')wake()
     else if(m.time>lastSignal&&['typing','stop'].includes(text)){
      lastSignal=m.time

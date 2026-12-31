@@ -253,7 +253,7 @@ public partial class Cat {
  }
 #endif
  bool UpdateBlocked(){
-   return exiting||aiBusy||CoachBusy||posting||chatSending||menuOpen||clicked||pickingImage||
+   return exiting||moonBar!=null||aiBusy||CoachBusy||posting||chatSending||menuOpen||clicked||pickingImage||
      aiDraft!=""||partnerDraft!=""||pendingImage!=""||replyId!=""||
      (shortcutSheet!=null&&shortcutSheet.IsVisible)||
      (panel!=null&&panel.IsVisible&&(page!=0||!panel.IsEnabled||Keyboard.FocusedElement is TextBox))||
@@ -306,7 +306,7 @@ public partial class Cat {
    else Say("Good to see you. I'm "+a.name+". "+(e.OnDuty?"I’ll watch for detours.":"I’ll be here when you study."));
  }
  void Quit(){
-   exiting=true;RememberHistory();StopWorker();if(secretHook!=null){secretHook.Dispose();secretHook=null;}
+   exiting=true;if(stopMoon!=null)stopMoon();RememberHistory();StopWorker();if(secretHook!=null){secretHook.Dispose();secretHook=null;}
    if(chat!=null)chat.Close();if(meowMoon!=null)meowMoon.Close();if(star!=null)star.Close();
    StopPlay();if(!forestTest)CampForest.Bus.Clear(CampForest.Bus.Ready);Save();if(tick!=null)tick.Stop();if(anim!=null)anim.Stop();
    if(tray!=null){tray.Visible=false;tray.Dispose();}if(icon!=null)icon.Dispose();
