@@ -23,6 +23,17 @@ with sync_playwright() as pl:
  assert room.locator('.digits').inner_text()=='90:00'
  room.get_by_text('Start',exact=True).click()
  room.get_by_text('Pause',exact=True).wait_for()
+ # A timetable edit must leave this independent countdown running.
+ p.get_by_label('Exit focus room').click()
+ p.evaluate("location.hash='Focus/schedule'")
+ p.get_by_role('button',name='Edit timetable').click()
+ p.get_by_label('Block name').fill('Edited during focus')
+ p.get_by_role('button',name='Preview changes',exact=False).click()
+ p.get_by_role('button',name='Save timetable').click()
+ p.locator('.planner summary',has_text='Edited during focus').wait_for()
+ p.evaluate("location.hash='Focus'")
+ p.get_by_text('Enter focus room').click()
+ room.get_by_text('Pause',exact=True).wait_for()
  p.clock.fast_forward(10000)
  room.get_by_text('Pause',exact=True).click()
  room.get_by_text('Resume',exact=True).wait_for()

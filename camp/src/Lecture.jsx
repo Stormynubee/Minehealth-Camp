@@ -51,6 +51,6 @@ export default function Lecture(){
   {study&&slot.phase==='learn'&&<Guided key={slot.id} slot={slot} left={left}/>}
   {study&&<div className="row"><button onClick={()=>put('plan/'+slot.id,!get('plan/'+slot.id))}>{get('plan/'+slot.id)?'★ Done · undo':'☆ Mark block done'}</button><small>{done} of {day.entries.filter(b=>b.kind==='study').length} blocks done</small></div>}
   {slot?.kind==='break'&&(!studyPlan()[0].pcm||['Lunch','Recovery','Break'].includes(slot.phase))&&<Rest slot={slot} left={left}/>}
-  <div className="lessonFoot"><PackLink/>{!location.hash.startsWith('#Focus')&&<button className="textbtn" onClick={requestTimetable}>Adjust schedule</button>}<a href="#Focus/schedule">{later?'Next · '+clockText(later.start)+' '+later.shortName:'View schedule'} →</a></div>
+  <div className="lessonFoot"><PackLink/>{slot?.phase!=='Sleep'&&!location.hash.startsWith('#Focus')&&<button className="textbtn" onClick={requestTimetable}>Adjust schedule</button>}<a href="#Focus/schedule">{later?'Next · '+clockText(later.start)+' '+later.shortName:'View schedule'} →</a></div>
  </section>
 }
