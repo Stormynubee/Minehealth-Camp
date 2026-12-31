@@ -7,7 +7,7 @@ namespace Miso {
 public partial class Cat {
  // One small, reusable pixel canvas per pet. Draw the far legs behind the
  // torso, then the near legs, collar and face. All layers share one grid.
- sealed class Player:FrameworkElement {
+ sealed partial class Player:FrameworkElement {
   public Kitten pet;
   public Game game;
   public int coat;
@@ -111,10 +111,34 @@ public partial class Cat {
   void Dot(int x,int y,uint c){
    if(x>=0&&x<W&&y>=0&&y<H)pixels[y*W+x]=0xFF000000|c;
   }
+  // Strokes stamp many identical ovals per frame. Share their rounded
+  // scanline widths across pets, keeping the original math for unusual sizes.
+  const int Radii=19,Rows=2*Radii-1;
+  static readonly byte[] ovalWidths=BuildOvalWidths();
+  static int HalfWidth(int rx,int ry,int i){
+   return R(rx*Math.Sqrt(1-i*i/(double)(ry*ry+ry)));
+  }
+  static byte[] BuildOvalWidths(){
+   var widths=new byte[Radii*Radii*Rows];
+   for(int rx=0;rx<Radii;rx++)for(int ry=1;ry<Radii;ry++){
+    int start=(rx*Radii+ry)*Rows;
+    for(int i=-ry;i<=ry;i++)widths[start+i+ry]=(byte)HalfWidth(rx,ry,i);
+   }
+   return widths;
+  }
   void Oval(int x,int y,int rx,int ry,uint c){
-   for(int i=-ry;i<=ry;i++){
-    int w=R(rx*Math.Sqrt(1-i*i/(double)(ry*ry+ry)));
-    Bar(x-w,y+i,2*w+1,1,c);
+   if(rx<0||rx>=Radii||ry<=0||ry>=Radii){
+    for(int i=-ry;i<=ry;i++){
+     int w=HalfWidth(rx,ry,i);
+     Bar(x-w,y+i,2*w+1,1,c);
+    }
+    return;
+   }
+   int start=(rx*Radii+ry)*Rows,top=y-ry,bottom=Math.Min(H,y+ry+1);
+   for(int row=Math.Max(0,top);row<bottom;row++){
+    int w=ovalWidths[start+row-top],offset=row*W;
+    int end=offset+Math.Min(W,x+w+1);
+    for(int p=offset+Math.Max(0,x-w);p<end;p++)pixels[p]=0xFF000000|c;
    }
   }
   void Stroke(int x,int y,int u,int v,int radius,uint c){
@@ -138,12 +162,13 @@ public partial class Cat {
    double wave=Math.Sin(time*1.75)+.35*Math.Sin(time*2.9);
    double curl=angry?Math.Sin(time*7)*2:wave*3;
    double fold=1-Math.Abs(pet.facing);
+   double bend=5+Math.Sin(time*1.75+.8)*2;
    int tipX=R(11+curl+4*rest);
    int tipY=R(20+Math.Sin(time*1.4)*3+rest*17+airborne*4-Clinging*4-Falling*11);
    for(int layer=0;layer<2;layer++){
     for(int j=0;j<=24;j++){
      double u=j/24.0,v=1-u;
-     int x=R(22*v*v*v+3*9*v*v*u+3*(5+Math.Sin(time*1.75+.8)*2)*v*u*u+tipX*u*u*u);
+     int x=R(22*v*v*v+3*9*v*v*u+3*bend*v*u*u+tipX*u*u*u);
      x=R(x+(38-x)*fold);
      int y=R(baseY*v*v*v+3*(baseY+3)*v*v*u+3*(tipY+6)*v*u*u+tipY*u*u*u);
      int r=(j<6?3:4)-layer;

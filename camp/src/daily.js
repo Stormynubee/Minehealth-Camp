@@ -10,9 +10,9 @@ export function targets(){
  return Object.fromEntries(fields.map(([key,,,base,max])=>[key,Number.isInteger(saved[key])&&saved[key]>=0&&saved[key]<=max?saved[key]:base]))
 }
 export function daily(){
- const today=k=>all(k).filter(r=>r.date===day())
+ const date=day(),today=k=>all(k).filter(r=>r.date===date)
  const focus=today('focus'),rest=today('calm'),tasks=all('task'),p=profile()
- const values={water:today('water').length,tasks:tasks.filter(r=>r.completed&&r.date===day()).length,rounds:focus.length,quiet:sum(rest,'duration_mins')}
+ const values={water:today('water').length,tasks:tasks.filter(r=>r.completed&&r.date===date).length,rounds:focus.length,quiet:sum(rest,'duration_mins')}
  const goals=targets()
  const rows=fields.map(([key,label])=>[label,values[key],goals[key]])
  const extra=[

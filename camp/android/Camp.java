@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import org.json.*;
 public final class Camp extends Activity{
+ private static final java.util.regex.Pattern ASSET_NAME=java.util.regex.Pattern.compile("[a-z0-9._-]+");
  static final String ORIGIN="https://camp.minehealth.invalid/";
  static java.lang.ref.WeakReference<Camp> current=new java.lang.ref.WeakReference<>(null);
  static void signal(String key,String session){Camp c=current.get();if(c!=null)c.event(key,session);}
@@ -61,7 +62,7 @@ public final class Camp extends Activity{
    public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){
     Uri u=r.getUrl();if(!u.toString().startsWith(ORIGIN))return null;
     String name=u.getLastPathSegment();
-    if(name!=null&&name.matches("[a-z0-9._-]+")&&!name.contains(".."))try{
+    if(name!=null&&ASSET_NAME.matcher(name).matches()&&!name.contains(".."))try{
      if(name.endsWith(".ogg"))return new WebResourceResponse("audio/ogg",null,getAssets().open(name));
      return new WebResourceResponse(name.endsWith(".js")?"application/javascript":name.endsWith(".png")?"image/png":"text/html","UTF-8",getAssets().open(name));
     }catch(IOException ignored){}
@@ -216,15 +217,25 @@ public final class Camp extends Activity{
  case "backup":export=m.getString("body");startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,"Minehealth.camp"),20);break;
  }}catch(Exception e){event("feedback","Action unavailable. Check phone settings.");}
  }
+ // The validated MH2 body is ASCII. Bound temporary encoding buffers even for a 12 MiB transfer.
+ static void writePairBody(OutputStream out,String body)throws IOException{
+  byte[] chunk=new byte[Math.min(16384,body.length())];
+  for(int offset=0;offset<body.length();offset+=chunk.length){
+   int size=Math.min(chunk.length,body.length()-offset);
+   for(int i=0;i<size;i++)chunk[i]=(byte)body.charAt(offset+i);
+   out.write(chunk,0,size);
+  }
+  out.flush(); // Keep the socket open for the response.
+ }
  void pair(JSONObject m){
  try(Socket s=new Socket()){
   String ip=m.getString("ip"),route=m.getString("route"),body=m.getString("body");
-  if(!ip.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}")||!route.matches("[a-f0-9]{12}")||!body.matches("MH2\\.[a-zA-Z0-9+/=.]+")||body.length()>12582912)throw new IOException();
+  if(body.length()>12582912||!ip.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}")||!route.matches("[a-f0-9]{12}")||!body.matches("MH2\\.[a-zA-Z0-9+/=.]+"))throw new IOException();
   InetAddress address=InetAddress.getByName(ip);if(!address.isSiteLocalAddress()||!(address instanceof Inet4Address))throw new IOException();
   s.connect(new InetSocketAddress(address,48763),3500);s.setSoTimeout(6000);
   OutputStream out=s.getOutputStream();
   out.write(("POST /pair/"+route+" HTTP/1.1\r\nHost: "+ip+":48763\r\nContent-Length: "+body.length()+"\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
-  out.write(body.getBytes(StandardCharsets.US_ASCII));out.flush();
+  writePairBody(out,body);
   BufferedReader rd=new BufferedReader(new InputStreamReader(s.getInputStream(),StandardCharsets.US_ASCII));
   if(!"HTTP/1.1 200 OK".equals(rd.readLine()))throw new IOException();
   String line;int len=0;while(!(line=rd.readLine()).isEmpty())if(line.startsWith("Content-Length: "))len=Integer.parseInt(line.substring(16));

@@ -32,7 +32,8 @@ export function board(){
  }
  const bossState=boss(log,events,day(),settings.goal)
  const {due,seen}=progress(log,day())
- return {deck,log,events,settings,scene,scheduled,bossState,due:due.filter(d=>deck.some(q=>q.id===d.id&&!q.hidden)),seen,
+ const visible=new Set(deck.filter(q=>!q.hidden).map(q=>q.id))
+ return {deck,log,events,settings,scene,scheduled,bossState,due:due.filter(d=>visible.has(d.id)),seen,
   next:(opts={})=>nextCard(deck,log,{date:day(),scheduled,first:exam()?.[1]||'Physics',...settings,...opts})}
 }
 export async function begin(q){

@@ -15,11 +15,48 @@ export function init(){return new Promise((resolve,reject)=>{
  const op=indexedDB.open('minehealth.camp',1)
  op.onupgradeneeded=()=>op.result.createObjectStore('records')
  op.onerror=()=>reject(op.error)
- op.onsuccess=()=>{db=op.result;let c=db.transaction('records').objectStore('records').openCursor()
- c.onerror=()=>reject(c.error);c.onsuccess=()=>{let row=c.result;if(row){records[row.key]=row.value;row.continue()}else migrateBattle().then(resolve,reject)}}
+ op.onsuccess=()=>{
+  db=op.result
+  const tx=db.transaction('records'),store=tx.objectStore('records')
+  tx.onabort=()=>reject(tx.error||Error('Could not load records'))
+  tx.oncomplete=()=>migrateBattle().then(resolve,reject)
+  // Both requests use the same read transaction and key order. Bound temporary
+  // arrays and avoid scheduling a separate browser callback for every row.
+  function load(range){
+   const keys=store.getAllKeys(range,512),values=store.getAll(range,512)
+   values.onsuccess=()=>{
+    const ids=keys.result
+    for(let i=0;i<ids.length;i++)records[ids[i]]=values.result[i]
+    if(ids.length===512)load(IDBKeyRange.lowerBound(ids[511],true))
+   }
+  }
+  if(store.getAllKeys&&store.getAll)load()
+  else{
+   const c=store.openCursor()
+   c.onsuccess=()=>{const row=c.result;if(row){records[row.key]=row.value;row.continue()}}
+  }
+ }
 })}
+// Publish cached views only after a successful write. Local preferences never
+// change the encrypted snapshot, but still notify React as before.
+const lists=new Map()
+let tickCounts,sharedVersion=0,profileCache
+export const syncVersion=()=>sharedVersion
+function invalidate(k){
+ for(let i=k.indexOf('/');i>=0;i=k.indexOf('/',i+1))lists.delete(k.slice(0,i))
+ if(k.startsWith('tick/'))tickCounts=null
+ if(!k.startsWith('local/'))sharedVersion++
+}
 export const get=(k,f=null)=>records[k]?.v??f
-export const all=prefix=>Object.keys(records).filter(k=>k.startsWith(prefix+'/')&&get(k)!==null).sort((a,b)=>records[b].t-records[a].t).map(k=>get(k))
+export function all(prefix){
+ let rows=lists.get(prefix)
+ if(!rows){
+  rows=Object.keys(records).filter(k=>k.startsWith(prefix+'/')&&get(k)!==null)
+   .sort((a,b)=>records[b].t-records[a].t).map(k=>get(k))
+  if(lists.size<128)lists.set(prefix,rows)
+ }
+ return rows.slice() // Several callers sort or reverse the result.
+}
 export const snapshot=()=>({schema:'camp.2',records:Object.fromEntries(Object.entries(records).filter(([k])=>!k.startsWith('local/')))})
 const validKey=k=>/^[a-z]+\/.{1,250}$/i.test(k)&&!k.startsWith('local/')
 function commit(make){
@@ -27,7 +64,7 @@ function commit(make){
  let pairs=make()
  if(!pairs.length){ok(0);return}
  const tx=db.transaction('records','readwrite'),s=tx.objectStore('records')
- tx.oncomplete=()=>{for(const [k,r] of pairs)records[k]=r;changed();ok(pairs.length)}
+ tx.oncomplete=()=>{for(const [k,r] of pairs){records[k]=r;invalidate(k)}changed();ok(pairs.length)}
  tx.onabort=()=>bad(tx.error||Error('Storage full'))
  try{for(const [k,r] of pairs)s.put(r,k)}catch(e){tx.abort();bad(e)}
  })
@@ -103,19 +140,35 @@ export function waterTimes(){
  return rows
 }
 export const alarms=()=>[...all('alarm'),...waterTimes(),...all('med').map(m=>({...m,kind:'med',name:'Medication reminder'}))].filter(x=>x.on!==false&&/^([01]\d|2[0-3]):[0-5]\d$/.test(x.time)).sort((a,b)=>a.time.localeCompare(b.time))
-export const checks=d=>Object.keys(records).filter(k=>k.startsWith('tick/'+d+'/')&&get(k)).length
+export function checks(d){
+ if(!tickCounts){
+  tickCounts=new Map()
+  for(const k of Object.keys(records)){
+   if(!k.startsWith('tick/')||!get(k))continue
+   const end=k.indexOf('/',5)
+   if(end<0)continue
+   const date=k.slice(5,end)
+   tickCounts.set(date,(tickCounts.get(date)||0)+1)
+  }
+ }
+ return tickCounts.get(d)||0
+}
 export function profile(){
+ const today=day()
+ if(profileCache?.version===sharedVersion&&profileCache.today===today)return {...profileCache.value}
  const xp=Math.max(0,50*all('victory').length+sum(all('task').filter(t=>t.completed),'xp')+all('tick').filter(Boolean).length*10+sum(all('focus'),'duration_mins')+2*sum(all('calm'),'duration_mins')+all('ideas').length*25+sum(all('career'),'xp')+all('topic').reduce((s,t)=>s+(t.status===3?30:0)+10*(t.revisions||0),0)+sum(all('distraction'),'xp_penalty'))
  const dates=new Set([...all('focus'),...all('calm'),...all('career'),...all('ideas'),...all('task').filter(t=>t.completed)].map(t=>t.date))
  let streak=0;for(let i=dates.has(day())||checks(day())?0:1;i<3650&&(dates.has(day(-i))||checks(day(-i)));i++)streak++
- return {...get('config/profile',{}),level:1+Math.floor(xp/500),total_xp:xp,streak}
+ const value={...get('config/profile',{}),level:1+Math.floor(xp/500),total_xp:xp,streak}
+ profileCache={version:sharedVersion,today,value}
+ return {...value}
 }
 export function topics(){
  let out={},total=0,done=0,mastered=0
  for(let t of syllabus){let x={...t,status:0,...get('topic/'+t.id,{})};((out[t.subject]??={})[t.class]??=[]).push(x);total++;done+=x.status>=2;mastered+=x.status===3}
  return {syllabus:out,total,done,mastered}
 }
-export const minToday=()=>sum(all('focus').filter(x=>x.date===day()),'duration_mins')
+export const minToday=()=>{const today=day();return sum(all('focus').filter(x=>x.date===today),'duration_mins')}
 export function tick(id){let k='tick/'+day()+'/'+id;return put(k,!get(k))}
 export const checked=id=>!!get('tick/'+day()+'/'+id)
 export function importOld(d){

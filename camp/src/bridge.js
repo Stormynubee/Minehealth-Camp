@@ -1,5 +1,5 @@
 import {locationOf,travel} from './travel'
-import {uid,alarms,get,put,snapshot,merge,observe,day} from './store'
+import {uid,alarms,get,put,snapshot,syncVersion,merge,observe,day} from './store'
 export const win=!!window.chrome?.webview, phone=!!window.CampAndroid
 const listeners=new Set()
 export const onNative=f=>{listeners.add(f);return ()=>listeners.delete(f)}
@@ -15,9 +15,10 @@ function b64(buf){let a=new Uint8Array(buf),s='';for(let i=0;i<a.length;i+=8192)
 const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0))
 async function key(pass,salt){const raw=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey'])
  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},raw,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
-export async function seal(value,pass){
+export async function seal(value,pass){return sealText(JSON.stringify(value),pass)}
+async function sealText(text,pass){
  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12))
- const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await key(pass,salt),enc.encode(JSON.stringify(value)))
+ const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await key(pass,salt),enc.encode(text))
  return ['MH2',b64(salt),b64(iv),b64(ct)].join('.')
 }
 export async function openBox(s,pass){
@@ -36,10 +37,12 @@ const report=o=>{state={...state,...o,...(o.ok?{last:Date.now(),pending:false}:o
 export const prefs=()=>get('local/link',{mode:'off'})
 export async function configure(cfg){
  if(busy)throw Error('Sync in progress. Try again in a moment.')
- send('stop');stamp='';cache=cipher=lastInput='';revision=0;await put('local/link',cfg)
+ send('stop');sentVersion=-1;stamp='';cache=cipher=lastInput='';revision=0;await put('local/link',cfg)
  report({text:cfg.mode==='off'?'Local only':'Connecting…',ip:'',ok:false});sync()
 }
-let revision=0,cache='',cipher='',lastInput='',lastPlace=''
+// Capture the generation before encryption or network awaits. A concurrent
+// write must still be sent on the next poll. Always check remote revisions.
+let sentVersion=-1,revision=0,cache='',cipher='',lastInput='',lastPlace=''
 const side=phone?'phone':'pc'
 function place(){
  const {here,waiting}=locationOf(side),p=here?'pc':waiting?'travel':'phone'
@@ -66,13 +69,16 @@ async function cloud(cfg){
  const rev=r.headers.get('etag');if(!rev)throw Error('Missing version')
  const data=await r.text()
  const remote=data&&revision!==rev?await accept(data,cfg.pass):null
- const payload=snapshot(),str=JSON.stringify(payload)
+ const generation=syncVersion()
+ if(generation===sentVersion&&rev===revision&&!remote)return report({text:'Cloud synced',ok:true})
+ const payload = snapshot(),str=JSON.stringify(payload)
  if(remote&&Object.entries(payload.records).every(([k,v])=>remote.records[k]?.id===v.id)){
  revision=rev;stamp=str
  }else if(str!==stamp||revision!==rev){
- const s=await call('PUT',await seal(payload,cfg.pass),rev)
+ const s=await call('PUT',await sealText(str,cfg.pass),rev)
  if(!s.ok)throw Error('Update pending')
  revision=s.headers.get('etag');stamp=str}
+ sentVersion=generation
  report({text:'Cloud synced',ok:true})
 }
 // The publishable API key identifies the project. Only a paired client has
@@ -110,16 +116,19 @@ async function paired(cfg){
   rev=fresh.revision
   remote=await accept(fresh.envelope,cfg.pass)
  }
- const payload=snapshot(),str=JSON.stringify(payload)
+ const generation=syncVersion()
+ if(generation===sentVersion&&rev===revision&&!remote)return report({text:'Minehealth cloud connected',ok:true})
+ const payload = snapshot(),str=JSON.stringify(payload)
  const same=remote&&Object.entries(payload.records).every(([k,v])=>remote.records[k]?.id===v.id)
  if(!same&&(str!==stamp||rev!==revision)&&Object.keys(payload.records).length){
-   const envelope=await seal(payload,cfg.pass)
+   const envelope=await sealText(str,cfg.pass)
    if(envelope.length>12582912)throw Error('size')
    const saved=await request('&select=revision&revision=eq.'+rev,{revision:rev+1,envelope})
    if(saved.revision!==rev+1)throw Error('retry')
    rev=saved.revision
  }
  revision=rev;stamp=str
+ sentVersion=generation
  report({text:'Minehealth cloud connected',ok:true})
 }
 // Only the receiving client polls on Wi-Fi. Windows serves the latest
@@ -157,8 +166,12 @@ export async function sync(){
  if(cfg.mode==='paired')await paired(cfg)
  else if(cfg.mode==='cloud')await cloud(cfg)
  else{
- const value=snapshot(),serialized=JSON.stringify(value)
- if(cache!==serialized){cipher=await seal(value,cfg.pass);cache=serialized}
+ const generation=syncVersion()
+ if(generation!==sentVersion){
+  const serialized=JSON.stringify(snapshot())
+  if(cache!==serialized){cipher=await sealText(serialized,cfg.pass);cache=serialized}
+  sentVersion=generation
+ }
  const body=cipher
  const route=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode('camp-route:'+cfg.pass))).slice(0,6),v=>v.toString(16).padStart(2,'0')).join('')
  if(cfg.mode==='host'){send('host',{body,route});return}

@@ -247,7 +247,26 @@ public partial class Cat {
   Canvas.SetLeft(pip,24);Canvas.SetTop(pip,44);scene.Children.Add(pip);
   Draw(scene,200,180,"pip-star");
  }
+ sealed partial class Player {
+  public static void CheckOvals(){
+   var art=new Player();
+   var expected=new uint[W*H];
+   foreach(int x in new[]{-2,W/2,W-1})
+    foreach(int y in new[]{0,H/2,H+1})
+     for(int rx=0;rx<=19;rx++)for(int ry=1;ry<=19;ry++){
+      Array.Clear(art.pixels,0,W*H);Array.Clear(expected,0,W*H);
+      art.Oval(x,y,rx,ry,Peach);
+      for(int i=-ry;i<=ry;i++){
+       int w=(int)Math.Round(rx*Math.Sqrt(1-i*i/(double)(ry*ry+ry)));
+       if(y+i<0||y+i>=H)continue;
+       for(int j=Math.Max(0,x-w);j<=Math.Min(W-1,x+w);j++)expected[(y+i)*W+j]=0xFF000000|Peach;
+      }
+      for(int i=0;i<expected.Length;i++)Require(expected[i]==art.pixels[i],"oval pixels and clipping");
+     }
+  }
+ }
  static void CheckStride(){
+  Player.CheckOvals();
   // A planted paw offsets the same distance that the body travels.
   Require(Math.Abs(Player.Plant(.12)-Player.Plant(.38)-.26)<1e-8,"planted foot");
   Require(Math.Abs(Player.Plant(0)-Player.Plant(1))<1e-8,"continuous stride");

@@ -1,0 +1,9 @@
+# Performance regression checks
+
+Run `python3 -B tests/store_cache.py` from Camp with Playwright and Chromium available. This also runs in `check.py`. The test uses a disposable origin and a fake encrypted endpoint. It checks exact batch boundaries, stable ordering, independent lists, commit visibility, rollback, imported deletions, the IST day boundary and a write during upload. An unchanged poll must still contact the server and must skip save serialization.
+
+For a local comparison, use a fresh Chromium context for each sample. Seed IndexedDB with 90 consecutive daily habit ticks starting today, 1,000 earlier half-hour focus entries, 1,910 board attempts and a synthetic 540,000-character study plan. Reload and time store initialization after importing the module. Separately time ten consecutive calls to the group of `profile()`, `minToday()` and `all('boardtry')`. Compare medians across five runs per version, alternating versions, and check that the returned totals agree. These measurements cover the data layer only. Avoid timing assertions in CI.
+
+Miso's `--self-test` compares oval pixels against the original formula at the edges, in the center and beyond the cached radii. The cache uses 13,357 bytes shared by all pets. The web store retains up to 128 list views of record references, plus counts per active habit date. Lists invalidate on writes to their prefix. The profile uses the shared record generation and IST day. Callers must use store writes to change records.
+
+For Android, compile the app Java sources together with `android/tests/NativePathsTest.java` using Java 8 compatibility and the Android 35 platform jar. Run `org.minehealth.camp.NativePathsTest` with those classes and the same jar on the host JVM. Repeat in the output of `android/prepare_compat.py`. The test checks exact Wi-Fi request bytes up to the 12 MiB limit, a 16 KiB maximum encoding buffer, socket ownership and focus package matching.

@@ -1,5 +1,5 @@
 import Text from './QuestionText'
-import React,{useEffect,useRef,useState} from 'react'
+import React,{useEffect,useMemo,useRef,useState} from 'react'
 import {Swords,BookOpen,Shield,Settings2,Volume2,Pencil,Check,ArrowRight,Clock3,ChevronRight,Timer,NotebookPen,Pause} from 'lucide-react'
 import {toast} from 'sonner'
 import {useTick} from './components/Pomodoro'
@@ -147,8 +147,9 @@ function TollNotice({t}){
  {phone&&<div className="bInline">{devices()&&<button onClick={()=>sync()}>Sync again</button>}<button disabled={!!seconds} onClick={()=>release(t.id,'exit')}>{seconds?'Exit in '+seconds+'s':'Exit pause'}</button></div>}</div>
 }
 export default function Boards(){
- useTick();useData()
- const m=board(),s=m.settings,t=signal(),g=guard(),r=sprint(),examNext=exam()
+ useTick()
+ const dataVersion=useData(),boardDate=day()
+ const m=useMemo(()=>board(),[dataVersion,boardDate]),s=m.settings,t=signal(),g=guard(),r=sprint(),examNext=exam()
  const [tab,open]=useState(''),[editing,card]=useState(null)
  const [selected,choose]=useState(()=>get('local/boardPage')?.date===day()?get('local/boardPage').qid:'')
  const [version,restart]=useState(0),[blockStart,reset]=useState(Date.now),[breakEnd,take]=useState(0)

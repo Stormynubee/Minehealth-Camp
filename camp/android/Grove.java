@@ -11,16 +11,17 @@ public final class Grove extends Service {
  static boolean allowed(Context c){
   return c.getSystemService(AppOpsManager.class).checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,android.os.Process.myUid(),c.getPackageName())==AppOpsManager.MODE_ALLOWED;
  }
- static boolean tracked(String pkg,boolean browsers,String extra){
+ private static final Set<String> APPS=new HashSet<>(Arrays.asList("com.google.android.youtube","com.instagram.android","com.discord","com.google.android.apps.youtube.kids","com.reddit.frontpage","com.zhiliaoapp.musically","com.snapchat.android","com.roblox.client"));
+ private static final Set<String> BROWSERS=new HashSet<>(Arrays.asList("com.android.chrome","org.mozilla.firefox","com.brave.browser","com.opera.browser","com.microsoft.emmx","com.sec.android.app.sbrowser","com.duckduckgo.mobile.android"));
+ static boolean tracked(String pkg,boolean browsers,Set<String> extra){
   if(pkg==null||pkg.equals("org.minehealth.camp"))return false;
-  if(Arrays.asList("com.google.android.youtube","com.instagram.android","com.discord","com.google.android.apps.youtube.kids","com.reddit.frontpage","com.zhiliaoapp.musically","com.snapchat.android","com.roblox.client").contains(pkg))return true;
-  if(browsers&&Arrays.asList("com.android.chrome","org.mozilla.firefox","com.brave.browser","com.opera.browser","com.microsoft.emmx","com.sec.android.app.sbrowser","com.duckduckgo.mobile.android").contains(pkg))return true;
-  return Arrays.asList(extra.split(",")).contains(pkg);
+  return APPS.contains(pkg)||(browsers&&BROWSERS.contains(pkg))||extra.contains(pkg);
  }
  final Handler timer=new Handler(Looper.getMainLooper());
  long start,since,cool,until,previous,poll;
  boolean flagged,browsers;
- String extra="",session="";
+ Set<String> extra=Collections.emptySet();
+ String session="";
  boolean joint;
  public IBinder onBind(Intent i){return null;}
  public int onStartCommand(Intent i,int flags,int id){
@@ -34,7 +35,9 @@ public final class Grove extends Service {
     .setOngoing(true).setContentIntent(open).addAction(new Notification.Action.Builder(null,"Stop",stop).build()).build());
   start=previous=System.currentTimeMillis();
   joint=i.getBooleanExtra("joint",false);session=i.getStringExtra("session");until=i.getLongExtra("until",0);
-  browsers=i.getBooleanExtra("browsers",false);extra=i.getStringExtra("extra");
+  browsers=i.getBooleanExtra("browsers",false);
+  String packages=i.getStringExtra("extra");
+  extra=packages==null?Collections.emptySet():new HashSet<>(Arrays.asList(packages.split(",")));
   flagged=false;since=0;
   timer.removeCallbacks(tick);timer.post(tick);return START_NOT_STICKY;
  }
