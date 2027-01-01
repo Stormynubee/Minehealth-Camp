@@ -2,6 +2,8 @@ import React,{useEffect,useRef,useState,useSyncExternalStore} from 'react'
 import {ArrowRight,ChevronLeft,ImagePlus,Smile,Send,Reply,X,Bell,BellOff} from 'lucide-react'
 import {phoneChat,useDuo,syncRoom,earlierProof} from './duo'
 import {onNative,send,status as deviceStatus,watchSync} from './bridge'
+import RoomActivity from './RoomActivity'
+import {EmoteTray,withPacks} from './MoonPacks'
 import './pocketChat.css'
 
 // Earlier Android shells receive the web update before native assets arrive.
@@ -90,6 +92,7 @@ export default function PocketChat(){
 }
 
 function Conversation({mode,close}){
+ const [partner,setPartner]=useState('')
  const dialog=useRef(),log=useRef(),input=useRef(),picker=useRef(),picking=useRef(false)
  const session=useRef({tag:'',room:'',ids:null,writing:0,closed:false,hidden:prior(),show:mode==='history',proof:mode.length===64?mode:'',pages:[],generation:0,edit:0})
  const [show,reveal]=useState(mode!=='new'),[page,display]=useState(null),[loading,load]=useState(false)
@@ -171,6 +174,7 @@ function Conversation({mode,close}){
     if(s.closed)return
     if(!box.paired||s.room&&box.room!==s.room){close();return}
     s.room=box.room
+    setPartner(box.partnerActivity||'')
     if(first&&s.proof)browse(true)
     if(box.chime&&localStorage.getItem('camp.pocket.heard')!==box.chime.id){
      localStorage.setItem('camp.pocket.heard',box.chime.id)
@@ -196,7 +200,8 @@ function Conversation({mode,close}){
   }
   const off=onNative(e=>{if(e.type==='chat-close'&&!picking.current)close()})
   const hide=()=>{if(!document.hidden)picking.current=false;else if(!picking.current)close()}
-  const key=e=>{if(e.key==="'"||e.key==='Escape'){e.preventDefault();close()}}
+  const key=e=>{if(e.target.closest?.('.activityEditor'))return
+  if(e.key==="'"||e.key==='Escape'){e.preventDefault();close()}}
   document.addEventListener('visibilitychange',hide)
   document.addEventListener('keydown',key,true)
   window.addEventListener('pagehide',close)
@@ -251,7 +256,8 @@ function Conversation({mode,close}){
  return <dialog ref={dialog} className="moonPhone" aria-label="Moonrise" onCancel={e=>{e.preventDefault();close()}}>
   <header>
    <button onClick={close} aria-label="Close Moonrise"><ChevronLeft/></button>
-   <div><strong>Moonrise</strong><small role="status">{status}</small></div>
+   <div><strong>Moonrise</strong><small role="status">{status}</small>{partner&&<small className="partnerStatus" dir="auto">{partner}</small>}</div>
+   <RoomActivity compact/>
    {native&&<button onClick={setAlerts} aria-label="Star notifications" aria-pressed={alerts}>{alerts?<Bell/>:<BellOff/>}</button>}
   </header>
   {show&&<div role="group" className="moonHistory" aria-label="Saved history">
@@ -272,7 +278,7 @@ function Conversation({mode,close}){
      <button className="moonBubble" onClick={()=>select(selected===m.id?'':m.id)} aria-expanded={selected===m.id}>
       {original&&<small>↳ {rich(original.text.slice(0,65),faces)||'Image'}</small>}
       {m.image&&<img src={m.image} alt="Attachment" onLoad={()=>{if(log.current&&m===items.at(-1))log.current.scrollTop=log.current.scrollHeight}}/>}
-      {rich(m.text,faces)}
+      {withPacks(m.text,t=>rich(t,faces))}
      </button>
      <small>{rich(m.mineReaction,faces)}{rich(m.otherReaction,faces)} {page&&new Date(m.time).toLocaleDateString()} {time(m.time)}{m.mine?(m.pending?' · Queued':'  ✓'):''}</small>
      {selected===m.id&&<div className="moonReact">
@@ -287,7 +293,7 @@ function Conversation({mode,close}){
    {error&&<small role="alert">{error}</small>}
    {reply&&<div className="moonPreview"><span>↳ {reply.text||'Image'}</span><button aria-label="Cancel reply" onClick={()=>quote(null)}><X/></button></div>}
    {image&&<div className="moonPreview"><img src={image} alt="Preview"/><button aria-label="Remove image" onClick={()=>attach('')}><X/></button></div>}
-   {board&&<div className="moonFaces">{[...new Set([...emoji,...(faces?.keys()||[])])].map((g,i)=><button key={i} onClick={()=>change(text+g)}>{rich(g,faces)}</button>)}</div>}
+   {board&&<EmoteTray disabled={busy} insert={token=>{change(text+token);toggle(false)}}><div className="moonFaces">{[...new Set([...emoji,...(faces?.keys()||[])])].map((g,i)=><button key={i} onClick={()=>change(text+g)}>{rich(g,faces)}</button>)}</div></EmoteTray>}
    <div className="moonQuick">
     <button disabled={busy||!!cool} onClick={()=>action('chime')}>{cool?Math.floor(cool/60)+':'+String(cool%60).padStart(2,'0'):'Meow'}</button>
     {['❤️','🌙','🐾','😹','✨'].map(g=><button key={g} disabled={busy} onClick={()=>change(text+g)}>{rich(g,faces)}</button>)}

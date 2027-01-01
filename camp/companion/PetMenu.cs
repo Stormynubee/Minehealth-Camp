@@ -91,6 +91,7 @@ public partial class Cat {
    HasDropShadow=false,SnapsToDevicePixels=true};
   if(who==Pet.Mochi){
    Command(menu,PracticeLabel,Box(MenuLabel(PracticeLabel,15,Ink,true),Mint,9,8,Mint),1,46,()=>StudyOne(false));
+   Shortcut(menu,"Breathe · 30s","M9,1 A8,8 0 1 0 9.1,1 M9,5 A4,4 0 1 0 9.1,5",()=>StartMeditation(null),true);
    var link=Box(Pair(MenuLabel("Focus coach settings",14,Ink,true),MenuLabel("Open  →",13,Teal,true)),Mint,9,8,Mint);
    Command(menu,"Focus coach settings",link,1,46,OpenCoach);
    Shortcut(menu,"Small goal","M4,17 V2 L15,4 4,9",()=>{if(coach.GoalEnd>0)OpenCoach();BeginSmallGoal();});

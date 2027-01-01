@@ -10,6 +10,7 @@ namespace Miso {
 // The sampler discards the title before returning. No activity is written to State.
 internal enum Activity { App, Browser, Video, Social, Study }
 internal sealed class Visit {
+ internal IntPtr Window;
  internal readonly string Key,Label;
  internal readonly Activity Kind;
  internal readonly int Minutes,Page;
@@ -84,7 +85,7 @@ internal sealed class FocusCoach {
   return new Visit(proc,browser?"Browser":proc,browser?Activity.Browser:Activity.App,browser?a.browserLimit:a.otherLimit,page);
  }
 
- [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+ [DllImport("user32.dll")] internal static extern IntPtr GetForegroundWindow();
  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h,StringBuilder title,int count);
  [StructLayout(LayoutKind.Sequential)] struct Input {public uint size,tick;}
@@ -115,7 +116,9 @@ internal sealed class FocusCoach {
     }
     // A full-screen lecture or video often runs without input for an entire interval.
     if(idle&&!CountIdleVideo(proc,title,true))return null;
-    return GetForegroundWindow()==h?Classify(a,proc,title):null;
+    var visit=GetForegroundWindow()==h?Classify(a,proc,title):null;
+    if(visit!=null)visit.Window=h;
+    return visit;
    }
   }catch{return null;}
  }

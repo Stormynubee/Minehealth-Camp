@@ -21,8 +21,8 @@ public partial class Cat {
  sealed class GifClip {
   internal BitmapSource poster;
   internal ObjectAnimationUsingKeyFrames animation=new ObjectAnimationUsingKeyFrames{RepeatBehavior=RepeatBehavior.Forever};
-  internal GifClip(string url){
-   if(!url.StartsWith(GifPrefix)||url.Length>200000)throw new InvalidDataException();
+  internal GifClip(string url,bool bundled=false){
+   if(!url.StartsWith(GifPrefix)||url.Length>(bundled?550000:200000))throw new InvalidDataException();
    var bytes=Convert.FromBase64String(url.Substring(GifPrefix.Length));
    if(bytes.Length<13||bytes[0]!='G'||bytes[1]!='I'||bytes[2]!='F')throw new InvalidDataException();
    int w=BitConverter.ToUInt16(bytes,6),h=BitConverter.ToUInt16(bytes,8);
@@ -31,7 +31,7 @@ public partial class Cat {
    using(var gif=Drawing.Image.FromStream(stream,false,false)){
     var time=Drawing.Imaging.FrameDimension.Time;
     int count=gif.GetFrameCount(time);
-    if(count<1||count>100||w*h*count>4000000||gif.Width!=w||gif.Height!=h)throw new InvalidDataException();
+    if(count<1||count>(bundled?120:100)||w*h*count>4000000||gif.Width!=w||gif.Height!=h)throw new InvalidDataException();
     var delays=gif.PropertyIdList.Contains(0x5100)?gif.GetPropertyItem(0x5100).Value:new byte[0];
     int ms=0;
     using(var canvas=new Drawing.Bitmap(w,h,Drawing.Imaging.PixelFormat.Format32bppPArgb))

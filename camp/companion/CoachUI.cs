@@ -30,7 +30,7 @@ public partial class Cat {
  int cardId;
  long cardUntil;
  bool previewCard,returnCard;
- bool CoachBusy {get{return checkIn!=null||coach.GoalEnd!=0;}}
+ bool CoachBusy {get{return meditationWindow!=null||checkIn!=null||coach.GoalEnd!=0;}}
  bool Coaching {get{return a.coaching&&a.monitor;}}
  string CoachSession(){
   if(e.ProtectedTime||!Coaching||exiting||campPlace!="pc"||a.snooze>e.time)return "";
@@ -71,6 +71,10 @@ public partial class Cat {
   if(coachSleep!=null)coachSleep.Content=a.snooze>e.time?"Resume":"Snooze 30m";
   if(goalButton!=null)goalButton.Content=coach.GoalEnd==0?"Small goal":"End goal";
   if(goalStatus!=null)goalStatus.Text=coach.GoalEnd==0?"Pick what’s getting in the way for a step you can try now.":coach.Goal+"   ·   "+Engine.Stamp(coach.GoalEnd-e.time);
+  if(meditationWindow!=null){
+   if(automaticMeditation&&(session==""||!a.meditation||!a.coachEarly))meditationWindow.Close();
+   return;
+  }
   if(session==""||forestTest||counts%3!=0)return;
   bool free=checkIn==null&&!menuOpen&&!clicked&&!ChatVisible&&(bubble==null||!bubble.IsVisible);
 #if CAMP_UPDATES
@@ -88,10 +92,10 @@ public partial class Cat {
     visit=new Visit(visit.Key,"Camp",Activity.App,a.otherLimit);
    if(a.coachEarly){
     var cue=recovery.Sample(e.time,coach.GoalEnd==0?visit:null,trusted,free,Linked?camp.attemptAt:0,intensive);
-    if(cue!=""){coach.Due=e.time+FocusCoach.Interval;coach.Pause();Recover(visit,cue);return;}
+    if(cue!=""){coach.Due=e.time+FocusCoach.Interval;coach.Pause();if(!TryMeditation(visit,trusted))Recover(visit,cue);return;}
    }
    var due=coach.Sample(session,e.time,visit,free,a.coachEarly&&block);
-   if(due!=null){recovery.Notified(e.time);AskCoach(due,false);}
+   if(due!=null){recovery.Notified(e.time);if(!coach.Early||!TryMeditation(due,trusted))AskCoach(due,false);}
   }
  }
  void QuietCoach(int minutes){
@@ -269,6 +273,8 @@ public partial class Cat {
   var ai=Check("Ask with AI using my Command Code credits",a.coachAI,x=>{a.coachAI=x;EndCard();Save();});
   var early=Check("Early limits and quick returns",a.coachEarly,x=>{a.coachEarly=x;ResetCoach();Save();Open(7);});
   all.IsEnabled=ai.IsEnabled=early.IsEnabled=Coaching;
+  var meditate=Check("Offer a 30-second breathing reset",a.meditation,x=>{a.meditation=x;Save();});
+  meditate.IsEnabled=Coaching&&a.coachEarly;
   goalStatus=T("Pick what’s getting in the way for a step you can try now.",13,Muted);
   var goal=goalButton=Btn(coach.GoalEnd==0?"Small goal":"End goal",()=>{
    if(coach.GoalEnd>0){coach.FinishGoal();Tell("Goal cleared. Your study timer stays the same.");return;}
@@ -302,7 +308,9 @@ public partial class Cat {
    custom.Children.Add(Gap(5));
    custom.Children.Add(Pair(T(key+"   ·   "+(rule.Value==0?"Study":rule.Value+" min"),13,Ink,true),Choice("Remove",()=>{a.appLimits.Remove(key);Save();redraw();},Blush)));
   }
-  return Padded(Choice(PracticeLabel,()=>StudyOne(false),Mint),Gap(8),hero,Gap(8),Box(Stack(active,T("Every 30 minutes during focus timers and scheduled study.",13,Muted),early,T("After sustained video or social activity, try one step. Up to two rapid prompts per 15 minutes.",13,Muted),all,T("With quick returns, also checks time in editors, other apps and Camp outside study. Choose For study to keep working. Paper 30m silences checks.",13,Muted),T("Counts foreground time locally every 3 seconds using app names and browser titles. Skips idle time except full-screen YouTube. No screenshots or activity log.",13,Muted),Gap(4),ai,
+  return Padded(Choice(PracticeLabel,()=>StudyOne(false),Mint),Gap(8),hero,Gap(8),Box(Stack(active,T("Every 30 minutes during focus timers and scheduled study.",13,Muted),early,T("After sustained video or social activity, try one step. Up to two rapid prompts per 15 minutes.",13,Muted),
+    meditate,T("With early limits, sustained video or social use can bring up a calming screen every 30 minutes at most. Supported videos may pause. Esc closes it. Resume playback yourself.",13,Muted),
+    Gap(5),Choice("Breathe with the pets now",()=>StartMeditation(null),Mint),Gap(6),all,T("With quick returns, also checks time in editors, other apps and Camp outside study. Choose For study to keep working. Paper 30m silences checks.",13,Muted),T("Counts foreground time locally every 3 seconds using app names and browser titles. Skips idle time except full-screen YouTube. No screenshots or activity log.",13,Muted),Gap(4),ai,
     T("AI can choose recall, an example or paper. It gets only category, reset type, limit status or preset answer. Local questions work offline. "+(Store.Key()==""?"Add a key in Settings for AI.":""),13,Muted)),White,11),Gap(9),
     Row(preview,goal,sleep),Gap(6),goalStatus,Gap(10),Box(limits),Gap(9),Box(custom),Gap(10),Btn("AI model and key settings",()=>{Open(3);body.ScrollToEnd();},Ink,White));
  }

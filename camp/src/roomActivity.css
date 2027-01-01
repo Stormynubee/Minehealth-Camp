@@ -1,0 +1,15 @@
+.activityStrip,.activityTop,.activityChoices{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.activityStrip{background:#17283b;border:1px solid #425979;border-radius:14px;padding:13px 16px;margin:0 0 16px;gap:14px}
+.activityStrip>div{flex:1 1 138px;min-width:0}
+.activityStrip small,.activityEditor small{display:block;color:#a5ddce;overflow-wrap:anywhere}
+.activityStrip b{font-size:14px;display:block;overflow-wrap:anywhere}
+dialog.activityEditor[open]{position:fixed;inset:0;margin:auto;padding:18px;width:min(420px,94vw);max-height:90dvh;background:#1c2538;border:1px solid #536987;border-radius:18px;color:#fff7ef;font:15px/1.4 system-ui;box-sizing:border-box;overflow:auto}
+.activityEditor::backdrop{background:#0a1221b3}
+dialog.activityEditor form{display:grid;gap:15px;margin:0;padding:0;background:transparent;border:0;min-width:0;grid-template-columns:minmax(0,1fr)}
+.activityTop{justify-content:space-between}
+.activityEditor .activityTop strong{font-size:18px}
+dialog.activityEditor form button,dialog.activityEditor form input,dialog.activityEditor form select{display:flex;align-items:center;width:auto;height:auto;min-height:38px;max-width:100%;padding:7px 11px;border:1px solid #4b607b;background:#293954;color:#f4f1fb;border-radius:11px;box-shadow:none;font:inherit}
+dialog.activityEditor form input{width:100%;font-size:16px;box-sizing:border-box}
+.activityEditor form label{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+dialog.activityEditor form button[aria-pressed=true],dialog.activityEditor form button[type=submit]{background:#a0e5cb;color:#142d3a}
+.activityEditor button:disabled{opacity:.55}

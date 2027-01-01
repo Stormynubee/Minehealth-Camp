@@ -37,6 +37,10 @@ function apply(base,op){
  const d={...base}
  const x=op.value
  switch(op.kind){
+ case 'presence':
+  // A reconnecting phone must not replace a more recent PC status.
+  if(!(d.presence?.[x.by]?.time>x.time))d.presence={...d.presence,[x.by]:x}
+  break
  case 'chat':
   d.thread=appendChat(d.thread,x)
   break
@@ -91,6 +95,19 @@ const pauseNotice='The room admin paused your messages.'
 // Keep pre-existing offline sends on this device. Other changes, including
 // sharing receipts, must still sync while ordinary messages are paused.
 const held=op=>blocked()&&((isChat(op)&&!op.value.moonpeek)||(op.kind==='message'&&!op.value.emote))
+export const activities=['Studying','In a lecture','Solving questions','Taking a break','Busy','Free to chat','Away']
+export const activityText=entry=>entry&&(!entry.until||entry.until>Date.now())?entry.label:''
+function validActivity(x,side){
+ return x&&Number.isSafeInteger(x.time)&&x.by===side&&['host','guest'].includes(side)&&typeof x.label==='string'&&x.label.length<=60&&
+  !/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(x.label)&&Number.isSafeInteger(x.until)&&x.until>=0
+}
+export function setActivity(label,minutes){
+ if(!state.paired||typeof label!=='string'||![0,30,60,120,240].includes(minutes))throw Error('Check your room and status.')
+ const value={by:state.side,time:Date.now(),label:label.trim(),until:minutes?Date.now()+60000*minutes:0}
+ if(!validActivity(value,state.side))throw Error('Use one line of up to 60 characters.')
+ if(blocked()&&value.label&&!activities.includes(value.label))throw Error(pauseNotice)
+ change('presence',value)
+}
 function refresh(){
  const data=state.queue.reduce(apply,state.data)
  const messages=data.messages.filter(isNote)
@@ -99,6 +116,7 @@ function refresh(){
  view={messages,star:incoming&&incoming!==localStorage.getItem(key+'.read')?incoming:'',tasks:data.tasks,focus:data.focus,side:state.side,paired:state.paired,expires:state.expires,code:state.paired?'':state.secret,
   unread:unread.length,latest:unread.at(-1)?.id,pending:state.queue.filter(op=>!privateOp(op)).length,muted:state.muted,watch:state.watch,
   pendingEmotes:state.queue.filter(op=>op.kind==='message'&&op.value.emote).map(op=>op.value.id),
+  mine:data.presence?.[state.side],partner:data.presence?.[state.side==='host'?'guest':'host'],
   admin:isAdmin(),guestPaused:paused(),shareVersions:sharesUpdates(),mobile:state.mobile,hostReady:!!phoneAuth,configured:!!cloud.url,login:!!state.auth,...info}
  emit()
 }
@@ -217,6 +235,8 @@ async function readData(body,secret){
  if(!Array.isArray(value.messages)||!Array.isArray(value.tasks)||value.messages.length>60||value.tasks.length>100)throw Error('invalid')
  if(!value.messages.every(m=>valid(m)&&Number.isSafeInteger(m.time)&&typeof m.code==='string'&&m.code.length<=13000&&/^[. \/-]+$/.test(m.code)&&
   (m.text===undefined||(typeof m.text==='string'&&m.text.length<=2000))&&(m.image===undefined||validImage(m.image))))throw Error('invalid')
+ if(value.presence!==undefined&&(!value.presence||typeof value.presence!=='object'||Array.isArray(value.presence)||
+   !Object.entries(value.presence).every(([side,x])=>validActivity(x,side))))throw Error('invalid')
  if(value.guestPaused!==undefined&&typeof value.guestPaused!=='boolean')throw Error('invalid')
  if(value.thread!==undefined&&!validThread(value.thread,valid))throw Error('invalid')
  for(const m of value.thread||[])for(const k of ['hostReaction','guestReaction'])
@@ -396,7 +416,7 @@ async function petMail(r){
  if(r.op==='thread'||r.op==='chat-list'){
   const pending=new Set(state.queue.filter(op=>isChat(op)||op.kind==='reaction').map(op=>op.value.id))
   lastThread=Date.now()
-  Object.assign(info,{tag,typing:!!live?.typing&&(state.side==='guest'||!paused()),typingBlocked:blocked(),pending:pending.size,archiveError,historyStatus:restore?.status||''})
+  Object.assign(info,{tag,myActivity:activityText(view.mine),partnerActivity:activityText(view.partner),typing:!!live?.typing&&(state.side==='guest'||!paused()),typingBlocked:blocked(),pending:pending.size,archiveError,historyStatus:restore?.status||''})
   if(phone)info.chime=state.data.chimes?.[state.side==='host'?'guest':'host']
   if(paired&&r.room===petHandle&&r.value===tag)return {...info,unchanged:true}
   const data=state.queue.reduce(apply,state.data)
@@ -432,6 +452,11 @@ async function petMail(r){
  if(r.room!==petHandle)return {...info,error:'Room changed. Check your teammate before sending.'}
  if(['moon-start','moon-tick','moon-stop','moon-ask'].includes(r.op)){
   return moon?moon.control(r.op,r.value):{error:'Open Moonrise on an updated PC.'}
+ }
+ if(r.op==='set-activity'){
+  if(r.value!==''&&!activities.includes(r.value))return {...info,error:'Choose a status in Room.'}
+  try{setActivity(r.value,r.value?120:0);return {...info,accepted:true}}
+  catch(e){return {...info,error:e.message}}
  }
  if(r.op==='history-sync'){
   if(!restore||!info.online)return {...info,error:'Connect to Room first.'}

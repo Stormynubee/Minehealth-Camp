@@ -6,6 +6,7 @@ import {studyPlan} from './studyPlan'
 import {isPreboard,pcmId} from './preboard'
 import {clockText,lectureNow} from './lectures'
 import {useTick} from './components/Pomodoro'
+import {roundOptions} from './pcmRounds.mjs'
 import './pcm.css'
 
 const marksLabel=q=>q.marks+(q.marks===1?' mark':' marks')
@@ -105,9 +106,49 @@ export function BlockTools({slot,day,minute}){
  </div>
 }
 
-function Question({q,attempts}){
+function RoundPicker({rows,seen,ready,start}){
+ const {recall,repairs,mixed}=roundOptions(rows,seen,ready,pcmId)
+ const [choice,choose]=useState('')
+ const cause=repairs.has(choice)?choice:repairs.keys().next().value
+ const fixes=repairs.get(cause)?.slice(0,3)||[]
+ const launch=(mode,list)=> <button disabled={!list.length} onClick={()=>start({mode,list,index:0,marks:0})}>
+  {list.length?'Start · '+list.length+' Q':'None ready'}</button>
+ return <details className="pcmRounds">
+  <summary>Practice rounds · recall, repair or mix</summary>
+  <small>Uses the filters above. Each saved answer counts in your bank. Stop when your study block ends.</small>
+  <div><section><b>Cold recall</b><p>Oldest due first. Write the rule and solve from memory before checking.</p></section>
+   {launch('Cold recall',recall)}</div>
+  <div><section><b>Repair a mistake</b><p>Retry one cause, largest mark loss first. Compare your old cue after solving.</p>
+   {cause&&<select aria-label="Mistake to repair" value={cause} onChange={e=>choose(e.target.value)}>
+    {[...repairs].map(([tag,items])=><option key={tag} value={tag}>{tag} · {items.length}</option>)}</select>}
+   {!cause&&<small>No ready misses, guesses or assisted answers here.</small>}</section>
+   {launch('Repair',fixes)}</div>
+  <div><section><b>Mixed set</b><p>Choose the method yourself. Switch subjects or chapters where possible.</p>
+   {!!mixed.length&&<small>{mixed.map(q=>q.code).join(' → ')} · {mixed.reduce((sum,q)=>sum+q.marks,0)} marks</small>}</section>
+   {launch('Mixed set',mixed)}</div>
+ </details>
+}
+function Round({round,setRound,attempts}){
+ const {mode,list,index,marks}=round,q=list[index]
+ const history=q?attempts.filter(a=>a.qid===pcmId(q.code)):[]
+ const total=list.reduce((sum,item)=>sum+item.marks,0)
+ return <div className="pcm">
+  <section className="lessonCard pcmRoundHead">
+   <div className="pcmLinks"><b>{mode} · {q?('Question '+(index+1)+' of '+list.length):'Complete'}</b>
+    <button onClick={()=>setRound(null)}>{q?'End round':'Back to bank'}</button></div>
+   <progress aria-label="Questions saved" value={index+Number(!!round.saved)} max={list.length}/>
+   {q?<small>{index+Number(!!round.saved)} saved · Ending keeps saved work only.</small>:<strong>{marks} / {total} marks · Review misses when Retry shows them.</strong>}
+  </section>
+  {q&&<Question key={q.code} q={q} attempts={history} mode={mode} onSaved={()=>setRound(current=>current===round?{...round,saved:true}:current)} onNext={earned=>{
+   setRound({...round,saved:false,index:index+1,marks:marks+earned})
+   window.scrollTo(0,0)
+  }} last={index===list.length-1}/>}
+ </div>
+}
+function Question({q,attempts,mode,onSaved,onNext,last}){
  const [start]=useState(Date.now),[revealed,reveal]=useState(0),[confidence,rate]=useState(''),[saved,finish]=useState(false)
  const [busy,lock]=useState(false)
+ const [previous]=useState(attempts[0])
  async function record(e){
   e.preventDefault()
   if(busy||saved)return
@@ -119,15 +160,17 @@ function Question({q,attempts}){
   lock(true)
   try{
    await batch([['boardtry/'+id,event],['local/lastAttempt',at]])
-   finish(true)
+   finish(event)
+   onSaved?.()
   }finally{lock(false)}
  }
  return <article className="lessonCard pcmText">
-  <div className="pcmLinks"><a href="#PCM">← Bank</a><a href="#Camp">Current block</a><a href="#Focus/schedule">Schedule</a></div>
-  <small>{q.subject} · {q.chapter} · {marksLabel(q)}</small>
+  {!mode&&<div className="pcmLinks"><a href="#PCM">← Bank</a><a href="#Camp">Current block</a><a href="#Focus/schedule">Schedule</a></div>}
+  {mode&&!revealed?<small>{marksLabel(q)} · Write your method first</small>:<><small>{q.subject} · {q.chapter} · {marksLabel(q)}</small>
   <h2>{q.code} · {q.topic}</h2>
   <b>{q.priority} · {q.session}</b>
   <small>{q.meta} · PCM-300 pp. {q.qPage} / {q.keyPage}</small>
+  </>}
   {q.note&&<strong>{q.note}</strong>}
   <p>{q.prompt}</p>
   {!revealed?<><p>Try on paper. If stuck after 4–5 minutes, mark it assisted and work through the model.</p>
@@ -137,6 +180,8 @@ function Question({q,attempts}){
    <details open><summary>{q.code} · worked solution</summary><p>{q.answer}</p>
     {q.plot&&<img src={'data:image/png;base64,'+q.plot} alt={q.topic+' · solution diagram'}/>}</details>
    <p>Cover the key and redo the first wrong step. {q.retry&&'If missed · '+q.retry}</p>
+   {mode==='Repair'&&previous&&<aside className="pcmCue"><b>Last attempt · {previous.marks}/{previous.possible} · {previous.tag||previous.confidence}</b>
+    <p>{previous.clue||'Find the first step that cost marks.'}</p>Did the same slip recur? Write a cue for next time.</aside>}
    {!saved?<form className="pcmForm" onSubmit={record}>
     <label>Marks out of {q.marks}<input name="marks" required type="number" min="0" max={q.marks} step=".5"/></label>
     <div className="pcmLinks"><label>Try min<input name="attempt" type="number" min="0" max="600" step="any" required defaultValue={Math.min(600,Math.round((revealed-start)/6000)/10)}/></label>
@@ -144,20 +189,22 @@ function Question({q,attempts}){
     <label>Cause<input name="cause" maxLength="80" placeholder="Sign, units, setup…"/></label>
     <label>First wrong step and corrective cue<textarea name="cue" maxLength="600"/></label>
     <button className="primary" disabled={busy}>Save attempt</button>
-   </form>:<strong>Attempt saved · {attempts[0]?.marks} / {q.marks}</strong>}
+   </form>:<strong>Attempt saved · {saved.marks} / {q.marks}</strong>}
    {attempts.map(a=><p key={a.id}>{a.date} · {a.confidence} · {a.marks}/{a.possible} · {a.secs}s + {a.fixSecs}s · {a.tag} {a.clue}</p>)}
-   <a href="#PCM">← Back to bank</a>
+   {mode?saved&&<button className="primary" onClick={()=>onNext(saved.marks)}>{last?'See round score':'Next question →'}</button>:<a href="#PCM">← Back to bank</a>}
   </>}
  </article>
 }
 export default function Pcm(){
+ const [round,setRound]=useState(null)
  const [hash,route]=useState(location.hash),[query,search]=useState(''),[subject,choose]=useState(''),
   [priority,rank]=useState(''),[state,filter]=useState(''),[chapter,setChapter]=useState('')
- useEffect(()=>{const onHash=()=>route(location.hash);window.addEventListener('hashchange',onHash);return()=>window.removeEventListener('hashchange',onHash)},[])
+ useEffect(()=>{const onHash=()=>{setRound(null);route(location.hash)};window.addEventListener('hashchange',onHash);return()=>window.removeEventListener('hashchange',onHash)},[])
  const pack=studyPlan()[0].pcm
  if(!pack)return <section className="lessonCard">Load the private PCM schedule in Focus → Schedule → Load study plan.<a href="#Focus/schedule">Open schedule →</a></section>
  const attempts=all('boardtry').sort((a,b)=>b.at-a.at)
  const {seen,due}=progress(attempts,today()),ready=new Set(due.filter(r=>r.ready).map(r=>r.id))
+ if(round)return <Round round={round} setRound={setRound} attempts={attempts}/>
  const selected=pack.bank.find(q=>q.code===hash.slice(5))
  if(selected)return <Question key={selected.code} q={selected} attempts={attempts.filter(a=>a.qid===pcmId(selected.code))}/>
  const pool=pack.bank.filter(q=>!subject||q.subject===subject)
@@ -191,6 +238,7 @@ export default function Pcm(){
     <select aria-label="Attempt status" value={state} onChange={e=>filter(e.target.value)}><option value="">All progress</option>{options(['Unseen','Attempted','Retry'])}</select>
    </div>
    <small>{rows.length} results · Retry shows ready reviews. Use your scheduled review time.</small>
+   <RoundPicker rows={rows} seen={seen} ready={ready} start={r=>{setRound(r);window.scrollTo(0,0)}}/>
   </section>
   {rows.map(q=>{
    const id=pcmId(q.code),last=seen.get(id)?.last

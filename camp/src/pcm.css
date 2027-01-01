@@ -16,3 +16,10 @@
 .pcmDay>div{border-left:3px solid #899ebc55;padding:6px 12px;margin:6px 0}
 .pcmDay>div[aria-current=time]{border-color:#5fdaae;background:#5fdaae14}
 .pcmDay .pcmLinks{margin-bottom:0}
+.pcmRounds{margin-top:8px}
+.pcmRounds>div{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 0;border-top:1px solid #899ebc55}
+.pcmRounds section{flex:1 1 260px;min-width:0}
+.pcmRounds p{margin:5px 0;line-height:1.5}
+.pcmRounds button{min-width:108px}
+.pcmCue{padding:12px;border-left:3px solid #5fdaae;background:#5fdaae14;overflow-wrap:anywhere}
+.pcmRoundHead progress{display:block;width:100%;margin:8px 0;accent-color:#34ac91}

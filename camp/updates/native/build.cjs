@@ -31,6 +31,7 @@ if (mode==='prepare') {
   if (fs.existsSync(pc)||fs.existsSync(mobile)) throw Error('Use a fresh destination')
   for (const dir of ['windows','companion','tests']) copy('camp/'+dir,pc+'/'+dir)
   copy(stage+'/src/plan.json',pc+'/src/plan.json')
+  copy(stage+'/src/moonPacks.json',pc+'/src/moonPacks.json')
   copy(stage+'/web',pc+'/web')
   copy(stage+'/androidbuild/web',mobile+'/web')
   copy(stage+'/androidbuild/android',mobile+'/android')
@@ -43,6 +44,10 @@ if (mode==='prepare') {
   edit(pc+'/companion/build.ps1',["'/t:winexe'","'/define:CAMP_UPDATES','/t:winexe'"],[' Engine.cs UI.cs',' NativeUpdate.cs Engine.cs UI.cs'])
   for (const name of ['emoji.png','emoji.txt','emoji-LICENSE.txt','meow1.wav','meow-LICENSE.txt'])
     copy('camp/companion/res/'+name,mobile+'/web/'+name)
+  for(const name of Object.values(require(path.resolve(stage,'src/moonPacks.json'))).flat()){
+    const file='pack-'+name.toLowerCase()
+    copy('camp/companion/res/packs/'+file,mobile+'/web/'+file)
+  }
   const dir=mobile+'/android'
   for (const file of ['NativeFeed.java','NativeUpdate.java']) template(dir,file,'android')
   edit(dir+'/AndroidManifest.xml',['org.minehealth.community','org.minehealth.bosstrail'],['30703',number],

@@ -100,6 +100,14 @@ Together connects an Android host to an invited Windows PC, or two Windows PCs w
 4. Open **Room** on the host and create an invite. Send the DUO code privately. The other person has 15 minutes to join. Each person chooses whether to share distraction alerts during a focus round. **Stop partner alerts** leaves local reminders on.
 5. To link your own phone, open **Room → My phone** on the host. Enter the one-time phone code in Room on Android within ten minutes. Unlinking the phone leaves the two PCs connected.
 
+### Partner status and emotes
+
+Open **Room → Set status** to choose a preset or enter up to 60 characters. The default is two hours. Choose 30 minutes, one hour, four hours or until cleared if that works better. Windows Moonrise offers two-hour presets below its title. Android Moonrise has a profile button. A guest whose typing is paused can still use presets or clear a status.
+
+Each side has one status. A linked device shares its host’s status. A later timestamp wins when a phone reconnects, so keep device clocks synchronized. Expiry hides the label locally, including while offline. The last value can remain in the encrypted room until cleared or replaced. Status updates never open chat history, light the message star or automatically broadcast what the coach detects.
+
+In Moonrise’s emoji picker, open **Packs** on Windows or the collection list on Android. The ten supplied archives appear as seven collections with static and animated artwork together. Search across collections by emote name. Select an emote, optionally add text, then send. Miso previews loops on hover. Each message renders up to six emotes, with additional names shown as text. The encrypted conversation carries short names. Updated native apps supply the artwork locally. Older versions may display the names.
+
 ### Room admin panel
 
 On the PC or Android phone that issued the invite, open **Room → Admin panel**. The device list shows membership by role. A paired room has one guest PC and at most one extra device on the host side. Use **Refresh devices** to recheck that link. The list does not track who is online or identify people sharing a device.

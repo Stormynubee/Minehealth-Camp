@@ -63,6 +63,7 @@ public final class Camp extends Activity{
     Uri u=r.getUrl();if(!u.toString().startsWith(ORIGIN))return null;
     String name=u.getLastPathSegment();
     if(name!=null&&ASSET_NAME.matcher(name).matches()&&!name.contains(".."))try{
+     if(name.endsWith(".gif"))return new WebResourceResponse("image/gif",null,getAssets().open(name));
      if(name.endsWith(".ogg"))return new WebResourceResponse("audio/ogg",null,getAssets().open(name));
      return new WebResourceResponse(name.endsWith(".js")?"application/javascript":name.endsWith(".png")?"image/png":"text/html","UTF-8",getAssets().open(name));
     }catch(IOException ignored){}
@@ -149,6 +150,7 @@ public final class Camp extends Activity{
   }catch(Exception ignored){player.release();}
  }
  class Bridge{
+  @JavascriptInterface public boolean packEmotes(){try(InputStream s=getAssets().open("pack-pepeclap.gif")){return true;}catch(IOException e){return false;}}
   @JavascriptInterface public boolean roomFeatures(){return true;}
   @JavascriptInterface public void post(String raw){
    try{JSONObject m=new JSONObject(raw);String cmd=m.getString("cmd");

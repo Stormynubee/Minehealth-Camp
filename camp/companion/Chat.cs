@@ -88,7 +88,27 @@ public partial class Cat {
  string ChatAction{get{return a.night?"#192A30":"#FFFFFF";}}
  Window chat;
  Image previewThumb,lightboxImage;
- TextBlock chatStatus,chatHint,chatNotice;
+ TextBlock chatStatus,chatHint,chatNotice,partnerActivity;
+ string myActivity="",theirActivity="";
+ async void SetActivity(string label){
+  if(chatRoom==""||!chatPaired)return;
+  string room=chatRoom;
+  var result=await MailCall("set-activity",label,"",room);
+  if(chatRoom!=room)return;
+  ChatTell(result.accepted?(label==""?"Status cleared":label+" · 2 hours"):result.error??"Check Room.");
+  PollChat();
+ }
+ void ShowActivity(){
+  if(!chatPaired||chatRoom=="")return;
+  var menu=new ContextMenu{PlacementTarget=partnerActivity,Placement=PlacementMode.Bottom};
+  menu.Items.Add(new MenuItem{Header="My status · 2 hours",IsEnabled=false});
+  foreach(string item in new[]{"Studying","In a lecture","Solving questions","Taking a break","Busy","Free to chat","Away",""}){
+   var option=new MenuItem{Header=item==""?"Clear status":item,IsChecked=item!=""&&item==myActivity};
+   option.Click+=delegate{SetActivity(item);};
+   menu.Items.Add(option);
+  }
+  menu.IsOpen=true;
+ }
  Ellipse chatDot;
  ScrollViewer chatScroll;
  StackPanel messages,quickRow;
@@ -155,9 +175,16 @@ public partial class Cat {
   tb.Inlines.Clear();
   var plain=new StringBuilder();
   Action flush=delegate{if(plain.Length==0)return;tb.Inlines.Add(new Run(plain.ToString()));plain.Length=0;};
-  int i=0;
+  int i=0,packs=0;
   while(i<text.Length){
    string found;
+   if(text[i]==':'&&packs<6&&PackAt(text,i,out found)){
+    flush();
+    double edge=size<17?size:text.Length==found.Length?92:37;
+    var art=PackImage(found,edge,size>=17,false);
+    tb.Inlines.Add(new InlineUIContainer(art){BaselineAlignment=BaselineAlignment.Center});
+    i+=found.Length;packs++;continue;
+   }
    if(TryEmojiAt(text,i,out found)){
     flush();
     var img=EmojiSprite(found);
@@ -171,7 +198,7 @@ public partial class Cat {
   }
   flush();
  }
- static readonly string[] emojiNames={"All","Cats","GIFs","Vibes","Chat","Hands","Arcade","Animals","Faces","Hearts","Night","Study","Snacks","Nature","Symbols"};
+ static readonly string[] emojiNames={"All","Packs","Cats","GIFs","Vibes","Chat","Hands","Arcade","Animals","Faces","Hearts","Night","Study","Snacks","Nature","Symbols"};
  static readonly string[][] emojiGroups={
   new[]{"Vibes","💀","😭","🗿","🤡","💅","🫡","🫥","🫶","🫰","🫵","🥀","💯","🔥","🧢","🫦","🥶","😮‍💨","🤌","🤝","🙏","🧍","👁️","👄","👀","🧠","🗣️","🫨","🫩","🤨","🧐","🤓","🤯","🫤","🤫","🤠","🫟","🫠","🤷","🤦","🫴","🫳","🫸","🫷","💢","😈","🤖","👽","🛸","🫀","🪫","🫎"},
   new[]{"Chat","😀","😃","😄","😁","😆","😅","🤣","😂","🙂","😉","😊","😇","🥰","😍","🤩","😘","😏","😛","😜","🤪","😝","🤑","🤔","😐","😑","😒","😬","🤥","🤤","😷","🤒","🤕","🤢","🤮","🤧","🥵","😵","🤐","🥴","🥳","🥸","😎","😕","😟","🙁","😮","😯","😲","😦","😧","😨","😰","😥","😱","😖","😣","😞","😩","😫","😡","😠","🤬","👿","☠️","💩","🫪"},
@@ -359,6 +386,7 @@ public partial class Cat {
  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h,uint msg,IntPtr w,IntPtr l);
  void ClearThread(){
   if(stopMoon!=null)stopMoon();
+  myActivity=theirActivity="";
   typingBlocked=false;
   if(historyShortcut!=null)historyShortcut.Clear();
   earlierProof="";ResetPages();historyStatus="";archiveError=false;
@@ -555,6 +583,11 @@ public partial class Cat {
   statusRow.Children.Add(chatDot);statusRow.Children.Add(chatStatus);
   var titleStack=new StackPanel{VerticalAlignment=VerticalAlignment.Center};
   titleStack.Children.Add(nameRow);titleStack.Children.Add(Gap(2));titleStack.Children.Add(statusRow);
+  partnerActivity=T("Set status  ▾",12,Mint,true);
+  partnerActivity.TextWrapping=TextWrapping.NoWrap;partnerActivity.TextTrimming=TextTrimming.CharacterEllipsis;
+  partnerActivity.Cursor=Cursors.Hand;
+  partnerActivity.MouseLeftButtonDown+=delegate(object sender,MouseButtonEventArgs ev){ev.Handled=true;ShowActivity();};
+  titleStack.Children.Add(partnerActivity);
   Grid.SetColumn(titleStack,1);headGrid.Children.Add(titleStack);
   var actions=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
   actions.Children.Add(HeaderButton("M12,12 L17,17 M13,7.5 A5.5,5.5 0 1 1 2,7.5 A5.5,5.5 0 1 1 13,7.5","Search (Ctrl+F)",ToggleSearch));
@@ -745,8 +778,9 @@ public partial class Cat {
   if(!question.IsArrangeValid)return;
   string text=question.Text;
   for(int i=0;i<text.Length;i++){
-   string found;
-   if(!TryEmojiAt(text,i,out found))continue;
+   string found="";
+   bool pack=text[i]==':'&&PackAt(text,i,out found);
+   if(!pack&&!TryEmojiAt(text,i,out found))continue;
    int end=i+found.Length;
    Rect start=question.GetRectFromCharacterIndex(i),last=question.GetRectFromCharacterIndex(end-1,true);
    i=end-1;
@@ -754,7 +788,7 @@ public partial class Cat {
    double width=Math.Abs(last.X-start.X);
    if(width<2)continue;
    var cell=new Border{Width=width,Height=start.Height,Background=C(ChatSurface),
-    Child=EmojiGlyph(found,Math.Min(width,start.Height))};
+    Child=pack?(UIElement)PackImage(found,Math.Min(width,start.Height),false,false):EmojiGlyph(found,Math.Min(width,start.Height))};
    if(question.SelectionLength>0&&question.SelectionStart<end&&question.SelectionStart+question.SelectionLength>end-found.Length)
     cell.Background=C(ChatMine);
    Canvas.SetLeft(cell,Math.Min(start.X,last.X));Canvas.SetTop(cell,start.Y);
@@ -988,6 +1022,8 @@ public partial class Cat {
   HistoryControls();
   if(chatStatus!=null){
    chatStatus.Text=archiveError?"History paused · check storage":reconnecting?"Reconnecting…":chatError=="Loading…"?"Connecting…":chatError!=""?"Check Room":!chatPaired?"Setup needed":!chatOnline?"Offline":typingBlocked?(chatPending>0?"Paused · queued":"Paused"):otherTyping?"Typing…":chatPending>0?"Syncing…":"Up to date";
+   partnerActivity.Text=theirActivity==""?(myActivity==""?"Set status  ▾":"Me · "+myActivity+"  ▾"):"Partner · "+theirActivity+"  ▾";
+   partnerActivity.ToolTip="Partner · "+(theirActivity==""?"No status":theirActivity)+"\nMe · "+(myActivity==""?"No status":myActivity)+"\nClick to set status. Custom text in Camp → Room.";
    chatDot.Fill=C(chatPaired&&chatOnline&&chatError==""?Mint:Gold);
   }
   if(chatNotice!=null&&e.time>chatNoticeTo&&chatNotice.Visibility==Visibility.Visible)chatNotice.Visibility=Visibility.Collapsed;
@@ -1107,6 +1143,7 @@ public partial class Cat {
   reconnecting=false;archiveError=box.archiveError;historyStatus=box.historyStatus??"";
   if(box.unchanged&&threadTag=="")return; // A reveal request invalidated the read in flight.
   if(box.unchanged&&box.room==chatRoom&&box.tag==threadTag&&threadTag!=""&&String.IsNullOrEmpty(box.error)){
+   myActivity=box.myActivity??"";theirActivity=box.partnerActivity??"";
    ApplyTypingBlock(box.typingBlocked);
    otherTyping=box.typing;chatOnline=box.online;chatPending=box.pending;
    if(box.meowAt>a.meowAt){a.meowAt=box.meowAt;if(!forestTest)Save();}
@@ -1117,6 +1154,7 @@ public partial class Cat {
   bool firstRoom=chatRoom==""&&room!="";
   bool changed=room!=chatRoom||chatError!=box.error||chatPaired!=box.paired;
   if(chatRoom!=""&&room!=chatRoom){chatSession++;ClearThread();}
+  myActivity=room==""?"":box.myActivity??"";theirActivity=room==""?"":box.partnerActivity??"";
   ApplyTypingBlock(room!=""&&box.typingBlocked);
   threadTag=room==""?"":box.tag;otherTyping=box.typing;
   chatError=box.error??"";
@@ -1220,6 +1258,7 @@ public partial class Cat {
    emojiChips.Children.Add(chip);
   }
   emojiWrap.Children.Clear();
+  if(emojiCategory=="Packs"){DrawPackBoard();return;}
   if(emojiCategory=="GIFs"){DrawGifBoard();return;}
   IEnumerable<string> list;
   if(emojiCategory=="All"){

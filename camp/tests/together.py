@@ -22,6 +22,7 @@ with sync_playwright() as pl:
   def serve(route):
    req=route.request
    if req.url.startswith(url):
+    if req.url.startswith(url+'pack-'):return route.fulfill(path=Path('companion/res/packs')/req.url.split('/')[-1])
     if req.url in (url+'emoji.txt',url+'emoji.png'):return route.fulfill(path=Path('companion/res')/req.url.split('/')[-1])
     if req.url==url+'worker.html':return route.fulfill(content_type='text/html',body='<meta charset="utf-8"><script src="roomWorker.js"></script>')
     if req.url in (url+'app.js',url+'roomWorker.js'):
@@ -123,7 +124,7 @@ with sync_playwright() as pl:
    }}"""%('' if guest else seed))
   if phone:
    p.set_viewport_size({'width':390,'height':844})
-   p.add_init_script("window.phoneEvents=[]; window.CampAndroid={roomFeatures:()=>true,post:m=>phoneEvents.push(JSON.parse(m))}")
+   p.add_init_script("window.phoneEvents=[]; window.CampAndroid={roomFeatures:()=>true,packEmotes:()=>true,post:m=>phoneEvents.push(JSON.parse(m))}")
    p.add_init_script(path=Path(__file__).with_name('camera.js'))
   p.goto(url);p.get_by_text('Continue with current settings',exact=True).click()
   p.locator('.pageCamp').wait_for()
@@ -635,6 +636,55 @@ with sync_playwright() as pl:
  click(mobile,'Link this phone')
  mobile.locator('.sharedList').wait_for()
  assert not mobile.get_by_role('button',name='Admin panel').count()
+ click(a,'Set status')
+ a.get_by_label('Custom status').fill('Studying ray optics')
+ a.get_by_label('Clear after').select_option('30')
+ click(a,'Share status')
+ flush(a)
+ sync(b)
+ b.locator('.activityStrip').get_by_text('Studying ray optics',exact=False).wait_for()
+ assert pet(b,'thread')['partnerActivity']=='Studying ray optics'
+ before=pet(b,'thread')
+ b.evaluate("window.actualTime=Date.now;Date.now=()=>window.actualTime()+31*60000")
+ assert not pet(b,'thread',rb,before['tag'])['partnerActivity']
+ b.evaluate('Date.now=window.actualTime')
+ assert pet(b,'set-activity',ra,'Busy').get('error')
+ assert pet(b,'set-activity',rb,'Busy')['accepted']
+ flush(b)
+ sync(mobile)
+ mobile.locator('.activityStrip').get_by_text('Busy',exact=False).wait_for()
+ assert 'ray optics' not in db['body']
+ mobile.set_viewport_size({'width':320,'height':740})
+ mobile.locator('.settings').click()
+ enter('cookie')
+ chat=mobile.locator('dialog.moonPhone[open]')
+ chat.locator('.partnerStatus').filter(has_text='Busy').wait_for()
+ click(chat,'Room status')
+ click(chat,'Clear status')
+ flush(mobile)
+ sync(b)
+ wait(b,"!JSON.parse(localStorage.getItem('camp.together.1')).data.presence.host.label")
+ click(chat,'Emoji')
+ chat.get_by_label('Emote pack').select_option('Pepe Paradise')
+ assert chat.locator('.packGrid button').count()==50
+ chat.get_by_label('Search packs').fill('rooSips')
+ click(chat,'rooSips')
+ assert chat.get_by_label('Message',exact=True).input_value()==':mh_rooSips:'
+ click(chat,'Send message')
+ img=chat.locator('.moonBubble img[alt=rooSips]')
+ img.wait_for()
+ wait(mobile,"document.querySelector('.moonBubble img[alt=rooSips]')?.naturalWidth>0")
+ assert chat.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+ flush(mobile)
+ sync(b)
+ wait(b,"JSON.parse(localStorage.getItem('camp.together.1')).data.thread.length===10")
+ sent=next(m for m in pet(b,'thread')['chats'] if m['text']==':mh_rooSips:')
+ assert not sent['image'] and ':mh_rooSips:' not in db['body']
+ click(chat,'Close Moonrise')
+ mobile.locator('.duoLink').click()
+ flush(mobile)
+ print('PASS two-sided status, linked clear, search and compact animated emote')
+
  click(a,'Admin panel')
  panel=a.get_by_role('dialog',name='Room admin panel')
  panel.get_by_text('My phone',exact=True).wait_for()
@@ -664,6 +714,7 @@ with sync_playwright() as pl:
  for op in ['typing','chat','write','thread-send']:
   assert 'paused' in pet(b,op,rb,'1')['error']
  assert pet(b,'thread-send',rb,'',image=testimg).get('error')
+ assert pet(b,'set-activity',rb,'custom message').get('error')
  assert pet(a,'thread-send',ra,'Host still sends')['accepted']
  flush(a)
  add(b,'Allowed quest')
@@ -679,7 +730,7 @@ with sync_playwright() as pl:
  sync(b)
  flush(b)
  sync(a)
- wait(a,"JSON.parse(localStorage.getItem('camp.together.1')).data.thread.length===11")
+ wait(a,"JSON.parse(localStorage.getItem('camp.together.1')).data.thread.length===12")
  assert str(pet(a,'thread')).count('Held offline')==1
  assert pet(b,'typing',rb,'1')['accepted']
  b.goto(url+'#Together')

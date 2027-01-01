@@ -123,6 +123,7 @@ public partial class Cat {
   Require(pchat.chats[3].image.StartsWith("data:image/png"),"image message");
   Require(ExpandAliases("hi :sob: :CATJAM: :unused:")=="hi 😭 🐱‍🎵 :unused:","emoji aliases");
   Require(emojiMap.Count>=426&&aliases.Values.All(glyph=>EmojiSprite(glyph)!=null),"color atlas and cats");
+  CheckPacks(pchat,view);
   var loopData=LoopData(0);
   var clip=new GifClip(loopData);
   Require(clip.animation.KeyFrames.Count==12&&clip.poster.PixelWidth==76,"animated cat frames");
@@ -160,6 +161,8 @@ public partial class Cat {
   Require(gate.chatStatus.Text=="Typing…"&&gate.chats.Count==1,"typing without reloading history");
   gate.ApplyChat(new Mailbox{paired=true,online=true,room="fixture",tag="unchanged",unchanged=true});
   Require(gate.chatStatus.Text=="Up to date","typing stopped");
+  gate.ApplyChat(new Mailbox{paired=true,online=true,room="fixture",tag="unchanged",unchanged=true,partnerActivity="Studying",myActivity="Busy"});
+  Require(gate.partnerActivity.Text.Contains("Studying")&&gate.partnerActivity.ToolTip.ToString().Contains("Busy"),"room statuses");
   gate.question.Text="draft";
   gate.ApplyChat(new Mailbox{paired=true,online=true,room="fixture",tag="unchanged",unchanged=true,typingBlocked=true});
   gate.InsertEmoji("✨");
@@ -764,7 +767,7 @@ public partial class Cat {
  }
  public static int Tests(){
    try{
-    CheckLectures();CheckWater();CheckSignIn();CheckPlayground();CheckCoach();CheckChatRecovery();CheckStar();TestRoomEngine();
+    CheckLectures();CheckWater();CheckSignIn();CheckPlayground();CheckCoach();CheckMeditation();CheckChatRecovery();CheckStar();TestRoomEngine();
     var cat=new Cat(true);var a=cat.a;var e=cat.e;
     int n=0;
     Require(Engine.Days.Length==22&&Engine.All.Length==128&&Engine.All.Count(b=>b.optional)==15,"source calendar");
