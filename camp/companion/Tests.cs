@@ -191,8 +191,17 @@ public partial class Cat {
   var hidden=new Mailbox{room="fixture",paired=true,online=true,chats=new[]{new ChatLine{id="1",text="prior"},new ChatLine{id="2",text="new"}}};
   gate.ApplyChat(hidden);
   Require(gate.chats.Count==1&&gate.chats[0].text=="new","normal opening hides previous history");
-  gate.question.Text="🍪🍪";gate.ApplyChat(hidden);
+  Require(CookiePair(" 🍪 🍪 ")&&CookiePair("🍪\ufe0f\u200b🍪\ufe0e")&&!CookiePair("🍪 text 🍪"),"cookie variants");
+  gate.ToggleSearch();gate.search.Text="unmatched";
+  gate.ShowEmojiSheet();gate.InsertEmoji("🍪");gate.InsertEmoji("🍪");
+  Require(gate.emojiSheet.Visibility==Visibility.Collapsed&&gate.search.Text==""&&gate.historyBar.IsVisible,"picker reveals and clears filters");
+  gate.ApplyChat(hidden);
   Require(gate.question.Text==""&&gate.chats.Count==2,"cookie pair reveals history without sending");
+  gate.historyPages.Add("");gate.chats=new List<ChatLine>{new ChatLine{id="old",text="saved"}};
+  gate.ApplyChat(hidden);
+  Require(gate.chats.Single().id=="old"&&gate.liveButton.IsVisible,"poll preserves the saved page");
+  gate.LatestChat();gate.ApplyChat(hidden);
+  Require(gate.chats.Count==2&&gate.historyPages.Count==0,"return from archive");
   gate.HideChat();
   Require(!gate.showHistory&&gate.chats.Count==0,"relock after exit");
   gate.a.shortcut=SecretMatcher.Protect(testCode);

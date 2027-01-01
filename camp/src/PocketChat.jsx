@@ -28,6 +28,7 @@ function rich(text,faces){
  parts.push(text.slice(start))
  return parts
 }
+const cookiePair=value=>value.replace(/[\s\u200b-\u200f\u2060\ufe0e\ufe0f\ufeff]/gu,'')==='🍪🍪'
 const hiddenKey='camp.pocket.hidden'
 const alertsKey='camp.pocket.alerts'
 const reactions=['❤️','😹','😭','🙀','🐾','✨']
@@ -71,9 +72,9 @@ export default function PocketChat(){
   e.preventDefault()
   const entry=code.trim()
   setCode('')
-  if(!['cookie','🍪','🍪🍪'].includes(entry)){setHelp(false);return}
+  if(!cookiePair(entry)&&!['cookie','🍪'].includes(entry)){setHelp(false);return}
   if(!paired){setHelp(true);return}
-  setHelp(false);open(entry==='🍪🍪'?'history':'new')
+  setHelp(false);open(cookiePair(entry)?'history':'new')
  }
  return <div className="pocketAccess">
   {paired&&mobile&&<small className="phoneLinked"><span aria-hidden="true">✓</span> Phone linked to Room{online?'':' · Reconnecting…'}</small>}
@@ -89,21 +90,46 @@ export default function PocketChat(){
 
 function Conversation({history,close}){
  const dialog=useRef(),log=useRef(),input=useRef(),picker=useRef(),picking=useRef(false)
- const session=useRef({tag:'',room:'',ids:null,writing:0,closed:false,hidden:prior(),show:history})
- const [items,list]=useState([]),[text,edit]=useState(''),[image,attach]=useState(''),[status,setStatus]=useState('Connecting…')
+ const session=useRef({tag:'',room:'',ids:null,writing:0,closed:false,hidden:prior(),show:history,pages:[],generation:0})
+ const [show,reveal]=useState(history),[page,display]=useState(null),[loading,load]=useState(false)
+ const [savedStatus,report]=useState('')
+ const [recent,list]=useState([]),[text,edit]=useState(''),[image,attach]=useState(''),[status,setStatus]=useState('Connecting…')
  const [busy,setBusy]=useState(false),[board,toggle]=useState(false),[selected,select]=useState(''),[reply,quote]=useState(null)
  const [error,tell]=useState(''),[alerts,notify]=useState(()=>localStorage.getItem(alertsKey)==='1')
  const [cool,setCool]=useState(0),[faces,setFaces]=useState(null)
  const permissions=useSyncExternalStore(watchSync,deviceStatus)
  const s=session.current
+ const items=page?.chats||recent
+ function end(){
+  requestAnimationFrame(()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight})
+ }
+ function latest(){
+  s.generation++;s.pages=[];s.tag='';s.skip=''
+  load(false);select('');display(null);tell('');end()
+ }
+ async function browse(back){
+  if(!s.room||s.closed||loading)return
+  if(!back&&s.pages.length<=1)return latest()
+  if(!s.pages.length)s.skip=JSON.stringify(s.ids||[])
+  const pages=back?[...s.pages,page?.next||'']:s.pages.slice(0,-1)
+  const generation=++s.generation
+  load(true);tell('');select('');toggle(false)
+  try{
+   const box=await phoneChat('history',{room:s.room,value:pages.at(-1),replyTo:s.skip})
+   if(s.closed||generation!==s.generation)return
+   if(!box.chats?.length){tell('No earlier messages saved here. Try Sync history.');return}
+   s.pages=pages;display(box);end()
+  }catch(e){if(!s.closed)tell(e.message)}
+  finally{if(generation===s.generation)load(false)}
+ }
  function typing(active){
   if(!s.room||s.closed||(!active&&!s.writing)||(active&&Date.now()-s.writing<1600))return
   s.writing=active?Date.now():0
   phoneChat('typing',{room:s.room,value:active?'1':'0'}).catch(()=>{})
  }
  function change(value){
-  if(value==='🍪🍪'){
-   s.show=true;s.tag='';edit('');typing(false);toggle(false);return
+  if(cookiePair(value)){
+   s.show=true;reveal(true);latest();edit('');typing(false);toggle(false);tell('');return
   }
   if(value.length<=2000){edit(value);typing(!!value.trim())}
  }
@@ -127,7 +153,7 @@ function Conversation({history,close}){
    if(s.closed||reading||document.hidden)return
    reading=true
    try{
-    const box=await phoneChat('thread',{value:s.tag})
+    const box=await phoneChat('thread',{value:s.tag,browsing:!!s.pages.length})
     if(s.closed)return
     if(!box.paired||s.room&&box.room!==s.room){close();return}
     s.room=box.room
@@ -140,13 +166,14 @@ function Conversation({history,close}){
      phoneChat('opened',{room:s.room}).catch(()=>{})
     }
     setCool(Math.max(0,Math.ceil((box.meowAt+600000-Date.now())/1000)))
-    setStatus(!box.online?'Offline · sends queue':box.typing?'Typing…':box.pending?'Syncing…':'Up to date')
+    report(box.historyStatus||'')
+    setStatus(box.archiveError?'History paused · check storage':!box.online?'Offline · sends queue':box.typing?'Typing…':box.pending?'Syncing…':'Up to date')
     if(!box.unchanged){
      s.tag=box.tag
-     s.ids=box.chats.map(m=>m.id)
+     if(!s.pages.length)s.ids=box.chats.map(m=>m.id)
      const follow=log.current.scrollHeight-log.current.scrollTop-log.current.clientHeight<90
      list(box.chats.filter(m=>s.show||!s.hidden.has(m.id)))
-     if(follow)requestAnimationFrame(()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight})
+     if(follow&&!s.pages.length)end()
     }
    }catch{if(!s.closed)setStatus('Reconnecting…')}
    finally{reading=false}
@@ -183,6 +210,7 @@ function Conversation({history,close}){
       localStorage.setItem(hiddenKey,JSON.stringify([...ids].slice(-122)))
      }else if(!s.ids?.includes(result.sentId))s.ids=[...(s.ids||[]),result.sentId]
     }
+    if(s.pages.length||loading)latest()
     edit('');attach('');quote(null);typing(false)
    }
    if(op==='chime')setCool(600)
@@ -210,8 +238,17 @@ function Conversation({history,close}){
    <div><strong>Moonrise</strong><small role="status">{status}</small></div>
    {native&&<button onClick={setAlerts} aria-label="Star notifications" aria-pressed={alerts}>{alerts?<Bell/>:<BellOff/>}</button>}
   </header>
+  {show&&<div role="group" className="moonHistory" aria-label="Saved history">
+   <div>
+    <button disabled={loading||!!page&&!page.next} onClick={()=>browse(true)}>{page&&!page.next?'Oldest':'Older'}</button>
+    {page&&<button disabled={loading} onClick={()=>browse(false)}>Newer</button>}
+    {page&&<button onClick={latest}>Latest</button>}
+    <button disabled={busy||loading} onClick={()=>action('history-sync')}>Sync history</button>
+   </div>
+   <small>{loading?'Loading…':savedStatus||(page?'Saved messages · page '+s.pages.length:'History unlocked · latest messages')}</small>
+  </div>}
   <section className="moonLog" ref={log} aria-label="Conversation">
-   {!items.length&&<div className="moonEmpty"><i/>Nothing new</div>}
+   {!items.length&&<div className="moonEmpty"><i/>{show?"No recent messages":"Nothing new"}</div>}
    {items.map(m=>{
     if(m.system)return <small key={m.id} className="moonSystem">{m.text} · {time(m.time)}</small>
     const original=items.find(x=>x.id===m.replyTo)
@@ -221,9 +258,9 @@ function Conversation({history,close}){
       {m.image&&<img src={m.image} alt="Attachment" onLoad={()=>{if(log.current&&m===items.at(-1))log.current.scrollTop=log.current.scrollHeight}}/>}
       {rich(m.text,faces)}
      </button>
-     <small>{rich(m.mineReaction,faces)}{rich(m.otherReaction,faces)} {time(m.time)}{m.mine?(m.pending?' · Queued':'  ✓'):''}</small>
+     <small>{rich(m.mineReaction,faces)}{rich(m.otherReaction,faces)} {page&&new Date(m.time).toLocaleDateString()} {time(m.time)}{m.mine?(m.pending?' · Queued':'  ✓'):''}</small>
      {selected===m.id&&<div className="moonReact">
-      {reactions.map(g=><button key={g} disabled={busy} onClick={()=>action('reaction',g,m.id)}>{rich(g,faces)}</button>)}
+      {!page&&reactions.map(g=><button key={g} disabled={busy} onClick={()=>action('reaction',g,m.id)}>{rich(g,faces)}</button>)}
       <button aria-label="Reply" onClick={()=>{quote(m);select('');input.current.focus()}}><Reply size={18}/></button>
      </div>}
     </article>

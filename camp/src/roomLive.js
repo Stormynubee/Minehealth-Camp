@@ -51,10 +51,11 @@ export function roomLive(cloud,session,digest,wake){
     const {text}=await readChat(m,signalKey)
     if(closed)return
     if(text.startsWith('devices:'))return await transport.onDevices?.(text,m.by)
+    // A linked phone and its own PC share a side. Both need refresh hints.
+    if(text==='refresh')return wake()
     if(m.by!==other)return
     if(text.startsWith('moon:'))return transport.onMoon?.(text,m.time)
-    if(text==='refresh')wake()
-    else if(m.time>lastSignal&&['typing','stop'].includes(text)){
+    if(m.time>lastSignal&&['typing','stop'].includes(text)){
      lastSignal=m.time
      until=text==='typing'?Date.now()+4500:0
     }

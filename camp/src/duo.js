@@ -7,6 +7,8 @@ import {isChat,isNote,validImage,sealChat,readChat,appendChat,validThread,thread
 import cloud from './roomConfig'
 import {deviceChannel} from './deviceReports'
 import {moonpeek} from './moonpeek'
+import {archiveFor,savedPage} from './chatArchive'
+import {restoreFor,validCursor} from './chatRestore'
 import {roomLive} from './roomLive'
 
 // A separate local store and separate endpoint. Never read the personal snapshot.
@@ -95,7 +97,11 @@ function refresh(){
 }
 refresh()
 let moon,live,tag='',decoded=new Map(),lastThread=0
+let archive,restore,archiveError=false
 function resetLive(){
+ archive=state.paired&&state.secret?archiveFor(state.secret,digest):null
+ restore=archive?restoreFor(state,archive):null
+ archiveError=false
  live?.close()
  live=(win||phone)&&state.paired&&state.secret&&cloud.url?roomLive(cloud,state,digest,schedule):null
  moon=live&&win&&!phone?moonpeek(live,()=>info.online&&state.paired):null
@@ -290,9 +296,16 @@ export function syncRoom(){
  })
  return syncing
 }
+async function preserve(data){
+ if(!archive)return
+ try{await archive.save(data);archiveError=false}
+ catch{archiveError=true;throw Error('storage')}
+}
 async function exchangeRoom(){
  active=true
  try{
+  // Preserve even an old, offline cache before replacing it with a newer room.
+  await preserve(state.data)
   const r=await rpc('read',state,{expected:state.rev})
   if(state.ack){await rpc('ack',state);save({...state,ack:false})}
   if(!r.paired&&!r.expires){
@@ -300,24 +313,53 @@ async function exchangeRoom(){
   }
   if(r.rev!==state.rev){
    const data=r.body?await readData(r.body,state.secret):empty()
+   const oldArchive=archive
+   await preserve(data)
+   restore?.observe(data.recall,state.data.recall)
    save({...state,data,rev:r.rev,paired:r.paired,expires:r.expires})
+   if(oldArchive!==archive)await preserve(data)
   }
   // Also rewrite the previous release's mixed inbox on the next successful
   // exchange, even when this device has no new messages to send.
-  if(state.paired&&(state.queue.length||state.data.messages.some(m=>!isNote(m)))){
+  if(state.paired){
    const count=state.queue.length
-   const data=await migrateChat(state.queue.reduce(apply,state.data),state.secret)
-   const payload=await seal(data,state.secret)
-   if(payload.length>1048576)throw Error('size')
-   const w=await rpc('write',state,{expected:state.rev,payload})
-   save({...state,rev:w.rev,data,queue:state.queue.slice(count)})
-   live?.signal('refresh')
-   if(state.queue.length)schedule()
+   const changed=count||state.data.messages.some(m=>!isNote(m))
+   const previous=state.data.recall
+   let repair
+   if(restore){
+    try{repair=await restore.step(previous)}
+    catch{restore.failed();repair=null}
+   }
+   if(changed||repair!==undefined){
+    let data=await migrateChat(state.queue.slice(0,count).reduce(apply,state.data),state.secret)
+    if(repair!==undefined){
+     data={...data}
+     if(repair)data.recall=repair
+     else delete data.recall
+    }
+    let payload=await seal(data,state.secret)
+    // A repair is optional. It must never crowd out a real send or force
+    // compaction of the live thread, even in a room full of large photos.
+    if(payload.length>1048576&&data.recall){
+     restore?.failed()
+     data={...data};delete data.recall
+     payload=await seal(data,state.secret)
+    }
+    if(payload.length>1048576)throw Error('size')
+    const w=await rpc('write',state,{expected:state.rev,payload})
+    // The queue remains durable if this fails. Retry by message ID.
+    await preserve(data)
+    save({...state,rev:w.rev,data,queue:state.queue.slice(count)})
+    restore?.committed(data.recall,previous)
+    live?.signal('refresh')
+    if(state.queue.length)schedule()
+   }
   }
   status(r.paired?'Connected':'Waiting for teammate',true)
  }catch(e){
   if(e.message==='conflict'){status('Merging changes…');schedule()}
   else if(e.message==='denied'){save(blank());status('The room was closed.')}
+  else if(e.message==='storage')status('History paused · check device storage')
   else if(e.message==='invalid')status('Room format mismatch. Check both app versions.')
   else status(e.message==='size'?errorText.size:'Offline · retrying')
  }finally{active=false}
@@ -336,7 +378,7 @@ async function petMail(r){
  if(r.op==='thread'||r.op==='chat-list'){
   const pending=new Set(state.queue.filter(op=>isChat(op)||op.kind==='reaction').map(op=>op.value.id))
   lastThread=Date.now()
-  Object.assign(info,{tag,typing:!!live?.typing,pending:pending.size})
+  Object.assign(info,{tag,typing:!!live?.typing,pending:pending.size,archiveError,historyStatus:restore?.status||''})
   if(phone)info.chime=state.data.chimes?.[state.side==='host'?'guest':'host']
   if(paired&&r.room===petHandle&&r.value===tag)return {...info,unchanged:true}
   const data=state.queue.reduce(apply,state.data)
@@ -372,6 +414,31 @@ async function petMail(r){
  if(r.room!==petHandle)return {...info,error:'Room changed. Check your teammate before sending.'}
  if(['moon-start','moon-tick','moon-stop','moon-ask'].includes(r.op)){
   return moon?moon.control(r.op,r.value):{error:'Open Moonrise on an updated PC.'}
+ }
+ if(r.op==='history-sync'){
+  if(!restore||!info.online)return {...info,error:'Connect to Room first.'}
+  try{restore.begin(state.data.recall);schedule();return {...info,accepted:true}}
+  catch(e){return {...info,error:e.message}}
+ }
+ if(r.op==='history'){
+  if(!archive)return {...info,error:'History unavailable.'}
+  const source=archive,secret=state.secret,side=state.side
+  try{
+   const before=r.value?JSON.parse(r.value):null
+   const skip=r.replyTo?JSON.parse(r.replyTo):[]
+   if(!validCursor(before)||!Array.isArray(skip)||skip.length>200)throw Error()
+   // Already saved pages remain readable if the disk fills up.
+   try{await preserve(state.data)}catch{}
+   const page=await savedPage(await source.scope,before,new Set(skip))
+   const chats=await Promise.all(page.rows.reverse().map(async m=>{
+    const mine=m.by===side,other=side==='host'?'guest':'host'
+    try{return {id:m.id,mine,time:m.time,...await readChat(m,secret),
+     mineReaction:m[side+'Reaction']||'',otherReaction:m[other+'Reaction']||''}}
+    catch{return {id:m.id,mine,time:m.time,text:'Unable to read this saved message.',system:true}}
+   }))
+   if(r.room!==petHandle||source!==archive)return {error:'Room changed.'}
+   return {...info,chats,next:page.next?JSON.stringify(page.next):''}
+  }catch{return {...info,error:'Could not load history. Check device storage.'}}
  }
  if(r.op==='dismiss'){
   decoded.clear();tag=uid()
@@ -450,7 +517,7 @@ export async function phoneChat(op,request={}){
  if(!phone||!state.paired||!petHandle)throw Error('Link this phone in Room first.')
  const result=await petMail({op,room:petHandle,...request})
  if(result.error)throw Error(result.error)
- if(op==='thread'&&result.incomingId&&result.incomingId===view.star&&!document.hidden&&document.querySelector('dialog.moonPhone[open]')){
+ if(op==='thread'&&!request.browsing&&result.incomingId&&result.incomingId===view.star&&!document.hidden&&document.querySelector('dialog.moonPhone[open]')){
   localStorage.setItem(key+'.read',result.incomingId)
   refresh()
  }

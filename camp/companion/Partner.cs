@@ -14,6 +14,8 @@ public partial class Cat {
   public string tag="";
   public int pending,meowCoat;
   public long meowAt,meowTime;
+  public bool archiveError;
+  public string next="",historyStatus="";
   public ChatLine[] chats;
  }
  static readonly string[] stamps={"play","read","nap","chat","boop","hug","zoom","crown","dance","peek","cheer","kiss","spin","water","sun","grow","meow"};

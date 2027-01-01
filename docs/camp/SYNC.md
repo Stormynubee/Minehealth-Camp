@@ -106,6 +106,14 @@ After linking in Room, open **Settings → Quick access**, type `cookie` and tap
 
 Press Back, the close arrow, Escape or the apostrophe to clear the view and the unsent draft. To view retained messages again, enter 🍪🍪 in Quick access or in the empty composer. The pair of cookies is consumed locally. An ordinary reopening shows messages received since the last dismissal. These controls do not delete the encrypted room history. Both opening methods share an opening notice with the other side.
 
+### Saved Moonrise history
+
+Update Camp and Miso on each PC and Camp on Android. In the conversation, enter 🍪🍪 by itself. Spaces and emoji presentation marks are fine. The history controls appear above the conversation. **Older** loads a page of messages, **Newer** moves back toward the present and **Latest** returns to live chat. Windows search covers the current page. You can reply from a saved page. New reactions apply to live messages.
+
+The encrypted room carries up to 60 recent messages, fewer with photos. Each updated device saves the existing conversation it can still read and the messages it syncs from then on. Saved messages have no count or time cutoff. Only available device storage limits how much you can keep. A storage warning means you should free space and let the app retry. Keep the app data intact.
+
+If you missed messages, leave the updated apps open and connected in the same Room. Use **Sync history** on the device missing messages. It asks the other linked devices for missing entries, including attachments. Large transfers take time. Afterward, return to **Latest** and choose **Older** again. Repeat on another device if it has gaps. This can only restore messages that still exist somewhere. The archive is separate from personal backups. Clearing app storage, uninstalling, or losing access to the original room can make history unavailable.
+
 ### Hosting from Android
 
 For direct hosting, on the provisioned Windows PC choose **Room → Set up Android host**. On Android enter this private HOST code under **Room → Enable hosting** within 24 hours. A new code invalidates any unused code. Activating it replaces the previous Android host. Android keeps a separate device credential on the phone, outside personal sync and backups.
@@ -142,4 +150,4 @@ Use Camp and Miso 3.7.45 with web build 34 or newer on both Windows PCs. Update 
 
 The selected surface is live locally throughout the session. Only requested stills enter chat. A covered indicator or Stop target blocks capture. Requests expire after five seconds. Loss of the live connection or missing heartbeats ends the session, with up to nine seconds for a peer timeout plus polling time. If a session ends unexpectedly, check that both PCs are online, keep the bar uncovered and rejoin on both sides.
 
-Closing chat hides earlier rows locally. Type 🍪🍪 into an empty composer to see retained history. The ordinary size and message limits apply, so several large photos can push older entries out of history. Stop cannot retract a photo already queued, delivered or saved.
+Closing chat hides earlier rows locally. Type 🍪🍪 into an empty composer to see retained history. Moonpeek photos follow the same [saved history rules](#saved-moonrise-history) as other attachments. Stop cannot retract a photo already queued, delivered or saved.

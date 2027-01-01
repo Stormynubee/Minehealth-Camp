@@ -24,6 +24,7 @@ with sync_playwright() as pl:
     page.evaluate("""async()=>{
       const s=await import('./store')
       await s.init()
+      Date.now=()=>Date.parse('2026-12-30T18:29:59Z')
       await s.batch(Array.from({length:1536},(_,i)=>['task/'+i,{id:i}]))
     }""")
     page.reload()
