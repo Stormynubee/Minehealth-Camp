@@ -295,7 +295,7 @@ public partial class Cat {
    first=!a.onboarded;
    if(first){a.onboarded=true;}
    Save();MakeMini();MakeTray();CampCheck();ReadForest();Refresh();
-   if(!forestTest){secretHook=new SecretHook(System.Windows.Threading.Dispatcher.CurrentDispatcher,ShowChat,()=>ChatVisible,HideChat,SecretMatcher.Load(a.shortcut));secretHook.Minimized=()=>minimized;secretHook.Start();}
+   if(!forestTest){secretHook=new SecretHook(System.Windows.Threading.Dispatcher.CurrentDispatcher,ShowChat,()=>shortcutVisible,HideChat,SecretMatcher.Load(a.shortcut));secretHook.Minimized=()=>minimized;secretHook.Start();}
    anim=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(210)};
    anim.Tick+=delegate{frame=(frame+1)%12;Animate();if(ChatVisible&&frame%2==0)PollChat();};anim.Start();
    tick=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};tick.Tick+=delegate{Beat();};tick.Start();

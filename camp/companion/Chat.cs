@@ -40,7 +40,9 @@ public partial class Cat {
  string chatRoom="",partnerDraft="",pendingImage="",chatListKey="",chatError="";
  bool chatPaired,chatOnline,chatFetching,chatSending;
  int chatPending,chatSession;
- bool pickingImage,notifyOpen,minimized;
+ bool pickingImage,notifyOpen;
+ // Only the UI thread reads WPF window properties.
+ volatile bool minimized,shortcutVisible;
  double zoom=1;
  FrameworkElement reactionBar;
  Button maximize;
@@ -248,6 +250,7 @@ public partial class Cat {
   var wa=SystemParameters.WorkArea;
   double w=Math.Min(658,wa.Width-10), h=Math.Min(786,wa.Height-10);
   chat=GlassChat(w,h,true);
+  chat.IsVisibleChanged+=delegate{shortcutVisible=chat.IsVisible;};
   chat.MinWidth=Math.Min(w,438);chat.MinHeight=Math.Min(h,480);
   chat.MaxWidth=wa.Width;chat.MaxHeight=wa.Height;
   chat.Deactivated+=delegate{SetTyping(false);};

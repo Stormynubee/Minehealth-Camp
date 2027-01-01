@@ -2,6 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 using System.Windows.Threading;
 
 namespace Miso {
@@ -52,25 +53,43 @@ sealed class SecretHook : IDisposable {
  readonly Dispatcher dispatcher;
  readonly Action open,close;
  readonly Func<bool> visible;
- SecretMatcher matcher;
+ volatile SecretMatcher matcher;
  uint previous;
- bool opening;
+ volatile bool opening;
+ public volatile bool EntryFocused;
  public Func<bool> Minimized=()=>false;
  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
  IntPtr foreground;
  public void SetCode(string value){matcher=new SecretMatcher(value);}
  HookProc proc;
  IntPtr hook;
- bool disposed;
+ volatile bool disposed;
+ volatile Dispatcher input;
+ Thread listener;
  public SecretHook(Dispatcher dispatcher,Action open,Func<bool> visible,Action close,string value){
   SetCode(value);
   this.dispatcher=dispatcher;this.open=open;this.visible=visible;this.close=close;
  }
- public bool Active {get{return hook!=IntPtr.Zero;}}
+ // Windows delivers shortcut callbacks on the registering thread. A long
+ // layout or WebView startup on the UI dispatcher can otherwise time them out.
  public void Start(){
-  if(disposed||hook!=IntPtr.Zero)return;
-  proc=Callback;
-  try{hook=SetWindowsHookEx(WH_KEYBOARD_LL,proc,GetModuleHandle(null),0);}catch{hook=IntPtr.Zero;}
+  if(disposed||listener!=null)return;
+  listener=new Thread(Listen){IsBackground=true,Name="Miso shortcut"};
+  listener.SetApartmentState(ApartmentState.STA);
+  listener.Start();
+ }
+ void Listen(){
+  var pump=Dispatcher.CurrentDispatcher;
+  input=pump;
+  try{
+   if(disposed)return;
+   proc=Callback;
+   hook=SetWindowsHookEx(WH_KEYBOARD_LL,proc,GetModuleHandle(null),0);
+   if(hook!=IntPtr.Zero&&!disposed)Dispatcher.Run();
+  }finally{
+   if(hook!=IntPtr.Zero)UnhookWindowsHookEx(hook);
+   hook=IntPtr.Zero;proc=null;input=null;
+  }
  }
  static bool CommandHeld(){
   return GetAsyncKeyState(0x11)<0||GetAsyncKeyState(0x12)<0||GetAsyncKeyState(0x5B)<0||GetAsyncKeyState(0x5C)<0;
@@ -95,29 +114,29 @@ sealed class SecretHook : IDisposable {
   return CallNextHookEx(hook,code,wParam,lParam);
  }
  internal bool HandleKey(int vk,uint time,IntPtr current,bool modified){
+  if(disposed)return false;
+  var currentMatcher=matcher;
+  if(EntryFocused){currentMatcher.Reset();return false;}
   bool down=visible()||opening;
   if(vk==VK_OEM_7&&(down||Minimized())){
-   matcher.Reset();opening=false;
+   currentMatcher.Reset();opening=false;
    dispatcher.BeginInvoke(DispatcherPriority.Send,close);
    return true;
   }
-  if(current!=foreground||unchecked(time-previous)>3000)matcher.Reset();
+  if(current!=foreground||unchecked(time-previous)>3000)currentMatcher.Reset();
   previous=time;foreground=current;
   char c;
-  if(down||modified||!Alnum(vk,out c))matcher.Reset();
-  else if(matcher.Feed(c)){
+  if(down||modified||!Alnum(vk,out c))currentMatcher.Reset();
+  else if(currentMatcher.Feed(c)){
    opening=true;
-   dispatcher.BeginInvoke(new Action(delegate{if(opening&&!disposed){opening=false;open();}}));
+   dispatcher.BeginInvoke(new Action(delegate{if(opening&&!disposed){opening=false;if(currentMatcher==matcher&&!EntryFocused)open();}}));
   }
   return false;
  }
  public void Dispose(){
   disposed=true;
-  if(hook!=IntPtr.Zero){
-   try{UnhookWindowsHookEx(hook);}catch{}
-   hook=IntPtr.Zero;
-  }
-  proc=null;
+  var pump=input;
+  if(pump!=null&&!pump.HasShutdownStarted)pump.BeginInvokeShutdown(DispatcherPriority.Send);
  }
 }
 }

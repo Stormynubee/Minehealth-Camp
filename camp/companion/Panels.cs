@@ -134,6 +134,36 @@ public partial class Cat {
     if(pick==MessageBoxResult.Cancel)return;e.Merge(text,pick==MessageBoxResult.Yes);Update();Tell("Welcome back. Completed blocks merged.");
    }catch{Tell("Select a valid Miso Pocket JSON export.");}
  }
+ bool TryQuickAccess(PasswordBox field){
+  string value=field.Password;
+  field.Clear();
+  if(!SecretMatcher.Valid(value)||value!=SecretMatcher.Load(a.shortcut)){
+   Tell("Check the shortcut and try again.");
+   return false;
+  }
+  Hide();
+  ShowChat();
+  return true;
+ }
+ UIElement QuickAccess(){
+  var field=new PasswordBox{MaxLength=33,Padding=new Thickness(8),BorderBrush=C(Line),FontSize=14,Background=C(White)};
+  System.Windows.Automation.AutomationProperties.SetName(field,"Quick access");
+  field.IsKeyboardFocusWithinChanged+=delegate{
+   if(secretHook!=null)secretHook.EntryFocused=field.IsKeyboardFocusWithin;
+  };
+  field.IsVisibleChanged+=delegate{
+   if(!field.IsVisible){
+    field.Clear();
+    if(secretHook!=null)secretHook.EntryFocused=false;
+   }
+  };
+  field.KeyDown+=delegate(object sender,KeyEventArgs ev){
+   if(ev.Key==Key.Enter){ev.Handled=true;TryQuickAccess(field);}
+  };
+  var go=Btn("Open",()=>TryQuickAccess(field),Mint);
+  System.Windows.Automation.AutomationProperties.SetName(go,"Open quick access");
+  return Stack(T("Quick access",16,Ink,true),Gap(5),Row(field,go));
+ }
  UIElement SettingsPage(){
   var tone=Row(Enumerable.Range(0,3).Select(j=>(UIElement)Btn(modes[j],()=>{a.tone=j;Update();},a.tone==j?Gold:Light)).ToArray());
   var extra=Input(a.extra,120);extra.ToolTip="Process names, separated by commas, such as steam, telegram";
@@ -167,7 +197,7 @@ public partial class Cat {
     if(Store.LooksPrivate(extra.Text+prefs.Text)){Tell("Please use the password field for keys.");return;}
     a.work=w;a.rest=r;a.extra=extra.Text;a.context=prefs.Text;Save();Tell("Preferences saved. Active timers are unchanged.");};
   var main=Padded(
-    CoachLink(),Gap(10),a.coaching?null:Stack(T("Basic reminders",18,Ink,true),Gap(4),T("Uses app names only. Enabling Focus coach replaces these reminders.",13,Muted),
+    QuickAccess(),Gap(12),CoachLink(),Gap(10),a.coaching?null:Stack(T("Basic reminders",18,Ink,true),Gap(4),T("Uses app names only. Enabling Focus coach replaces these reminders.",13,Muted),
     Check("Watch during focus",a.monitor,x=>{a.monitor=x;watch.Clear();Save();Refresh();if(!x&&bubble!=null)bubble.Hide();}),
     Check("Include scheduled core and KEEP time",a.watchAuto,x=>{a.watchAuto=x;Save();}),
     Check("Also watch outside plan hours",a.casual,x=>{a.casual=x;Save();}),

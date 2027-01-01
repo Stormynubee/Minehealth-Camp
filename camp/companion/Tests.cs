@@ -85,6 +85,12 @@ public partial class Cat {
    Action<string,int> type=(keys,window)=>{
     foreach(char ch in keys)hook.HandleKey(Char.ToUpperInvariant(ch),++time,(IntPtr)window,false);
    };
+   hook.EntryFocused=true;type(testCode,1);drain();
+   Require(!shown,"quick access waits for explicit submit");
+   hook.EntryFocused=false;
+   System.Threading.Tasks.Task.Run(()=>type(testCode,1)).Wait();
+   Require(!shown,"shortcut dispatch does not block input on UI");
+   drain();Require(shown,"shortcut reaches UI after busy period");shown=false;
    type("aaab",1);type("1234",2);drain();Require(!shown,"switch resets shortcut");
    type("aaab",1);time+=4000;type("1234",1);drain();Require(!shown,"timeout resets shortcut");
    type(testCode,1);hook.HandleKey(0xDE,++time,(IntPtr)1,false);drain();Require(!shown,"close beats pending open");
@@ -172,7 +178,10 @@ public partial class Cat {
   gate.MaximizeChat();Require(gate.chat.WindowState==WindowState.Maximized,"maximize");
   gate.MaximizeChat();gate.MinimizeChat();
   Require(gate.minimized&&!gate.ChatVisible&&gate.question.Text=="draft","minimize preserves draft");
-  gate.ShowChat();Require(gate.ChatVisible&&gate.question.Text=="draft","restore draft");
+  var access=new PasswordBox{Password="notmykey"};
+  Require(!gate.shortcutVisible&&!gate.TryQuickAccess(access)&&access.Password==""&&!gate.ChatVisible,"quick access rejects and clears incorrect entry");
+  access.Password=SecretMatcher.Code;
+  Require(gate.TryQuickAccess(access)&&access.Password==""&&gate.ChatVisible&&gate.shortcutVisible&&gate.question.Text=="draft","quick access restores draft without global shortcut");
   gate.ToggleShortcut();gate.newShortcut.Password="testonly";
   gate.HideChat();
   Require(!gate.ChatVisible&&gate.chats.Count==0&&gate.question.Text==""&&!gate.question.CanUndo&&
@@ -186,6 +195,14 @@ public partial class Cat {
   Require(gate.question.Text==""&&gate.chats.Count==2,"cookie pair reveals history without sending");
   gate.HideChat();
   Require(!gate.showHistory&&gate.chats.Count==0,"relock after exit");
+  gate.a.shortcut=SecretMatcher.Protect(testCode);
+  access.Password=SecretMatcher.Code;
+  Require(!gate.TryQuickAccess(access)&&!gate.shortcutVisible,"custom shortcut disables default in quick access");
+  access.Password=testCode;
+  Require(gate.TryQuickAccess(access)&&gate.ChatVisible,"custom shortcut works in quick access");
+  gate.HideChat();
+  gate.a.shortcut="invalid";access.Password=SecretMatcher.Code;
+  Require(!gate.TryQuickAccess(access)&&!gate.ChatVisible,"damaged setting fails closed");
   gate.exiting=true;gate.chat.Close();
  }
  static void CheckStar(){
