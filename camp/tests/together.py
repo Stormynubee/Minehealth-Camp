@@ -887,6 +887,7 @@ with sync_playwright() as pl:
  a.locator('.requestInbox').get_by_text(request_text,exact=True).wait_for()
  b.goto(url+'#Camp')
  assert not b.locator('.requestInbox').count()
+ b.goto(url+'#Together')
  a.goto(url+'#Together')
  click(a,'Admin panel')
  panel=a.get_by_role('dialog',name='Room admin panel')
