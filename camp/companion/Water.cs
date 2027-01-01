@@ -121,6 +121,7 @@ public partial class Cat {
    waterSpan>=WaterPeriod&&waterNext==waterSpan&&(waterLastCue<0||now-waterLastCue>=300000L);
  }
  void WaterDue(long due){
+  if(!a.petWater)return;
   waterLastCue=e.time;waterLastDue=due;
   ShowWaterCue();
   if(WaterCanAnimate())StartWaterSip();

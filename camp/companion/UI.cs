@@ -127,7 +127,7 @@ public partial class Cat {
   nav.Margin=new Thickness(13,0,13,10);
   var head=Stack(title,nav);
   notice=T("",13,Teal,true,true);notice.Visibility=Visibility.Collapsed;notice.Margin=new Thickness(12,0,12,8);head.Children.Add(notice);
-  var content=n==0?FocusPage():n==1?ChatPage():n==2?PetPage():n==3?SettingsPage():n==5?ForestPage():n==6?PartnerPage():n==7?CoachPage():n==8&&Pack!=null?PcmPage():PlanPage();
+  var content=n==0?FocusPage():n==1?ChatPage():n==2?PetPage():n==3?SettingsPage():n==5?ForestPage():n==6?PartnerPage():n==7?CoachPage():n==10?FeaturesPage():n==8&&Pack!=null?PcmPage():PlanPage();
   DockPanel dock=new DockPanel();DockPanel.SetDock(head,Dock.Top);dock.Children.Add(head);
   if(n==1||n==6)dock.Children.Add(content);
   else{body=Scroll(content);dock.Children.Add(body);}

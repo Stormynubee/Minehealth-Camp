@@ -1,6 +1,6 @@
 import {useSyncExternalStore} from 'react'
 import {seal,openBox,send,onNative,win,phone} from './bridge'
-import {uid} from './store'
+import {uid,day} from './store'
 import {encode,decode} from './morse'
 import {emoteFor,validCoat} from './emoteCatalog'
 import {isChat,isNote,validImage,sealChat,readChat,appendChat,validThread,thread,migrateChat} from './roomChat'
@@ -31,12 +31,19 @@ if(!!(state.mobile&&!state.linkedPC||state.direct)!==phone&&state.auth)state=bla
 const hostKey=key+'.android'
 let phoneAuth=phone?localStorage.getItem(hostKey):null
 let active=false,timer,info={text:state.auth?'Connecting…':'',online:false}
+let roomVersion=0
 let view
 const errorText={busy:'Another device has an active invitation or room. Finish there first.',denied:'Invite unavailable. Check the code or ask for a fresh invitation.',paired:'You already have a room. Link your other device from that room instead.',size:'Room is full. Clear old messages before sending more.',conflict:'Room changed. Refresh and try again.',unpaired:'The room is no longer paired.'}
 function apply(base,op){
  const d={...base}
  const x=op.value
  switch(op.kind){
+ case 'daily-goals': {
+  const current=d.goals?.[x.by]
+  if(x.day===day()&&(!current||current.day<x.day||current.day===x.day&&current.time<=x.time))
+   d.goals={...d.goals,[x.by]:x}
+  break
+ }
  case 'presence':
   // A reconnecting phone must not replace a more recent PC status.
   if(!(d.presence?.[x.by]?.time>x.time))d.presence={...d.presence,[x.by]:x}
@@ -95,6 +102,7 @@ const pauseNotice='The room admin paused your messages.'
 // Keep pre-existing offline sends on this device. Other changes, including
 // sharing receipts, must still sync while ordinary messages are paused.
 const held=op=>blocked()&&((isChat(op)&&!op.value.moonpeek)||(op.kind==='message'&&!op.value.emote)||
+ (op.kind==='daily-goals'&&op.value.items.length>0)||
  (op.kind==='presence'&&op.value.label&&!activities.includes(op.value.label)))
 export const activities=['Studying','In a lecture','Solving questions','Taking a break','Busy','Free to chat','Away']
 export const activityText=entry=>entry&&(!entry.until||entry.until>Date.now())?entry.label:''
@@ -112,12 +120,35 @@ export function setActivity(label,minutes){
  if(blocked()&&value.label&&!activities.includes(value.label))throw Error(pauseNotice)
  change('presence',value)
 }
+function validGoals(items){
+ return Array.isArray(items)&&items.length<=10&&items.every(item=>item&&typeof item.done==='boolean'&&
+  typeof item.text==='string'&&item.text.trim()&&item.text.length<=100&&!/[\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]/.test(item.text))
+}
+export function dailyGoals(d){
+ const goalsDay=day()
+ const items=side=>d.goals?.[side]?.day===goalsDay?d.goals[side].items:[]
+ return {goalsDay,myGoals:items(d.side),partnerGoals:items(d.side==='host'?'guest':'host')}
+}
+export function saveGoals(version,edit){
+ if(!state.paired||version!==roomVersion)throw Error('Room changed. Check your teammate.')
+ if(edit?.day!==day())throw Error('The day changed. Refresh your goals.')
+ if(edit.previous!==undefined){
+  const current=dailyGoals(view).myGoals
+  if(!validGoals(edit.previous)||edit.previous.length!==current.length||
+   edit.previous.some((item,i)=>item.text!==current[i].text||item.done!==current[i].done))
+   throw Error('Your goals changed on another device. Reopen today’s goals.')
+ }
+ if(!validGoals(edit.items))throw Error('Use up to 10 goals, each one line of 1–100 characters.')
+ if(blocked()&&edit.items.length)throw Error(pauseNotice)
+ const items=edit.items.map(({text,done})=>({text:text.trim(),done}))
+ change('daily-goals',{by:state.side,time:Date.now(),day:edit.day,items})
+}
 function refresh(){
  const data=state.queue.reduce(apply,state.data)
  const messages=data.messages.filter(isNote)
  const incoming=phone&&state.paired?incomingChat():''
  const unread=messages.filter(m=>m.emote&&m.by!==state.side&&!state.seen.includes(m.id))
- view={messages,star:incoming&&incoming!==localStorage.getItem(key+'.read')?incoming:'',tasks:data.tasks,focus:data.focus,side:state.side,paired:state.paired,expires:state.expires,code:state.paired?'':state.secret,
+ view={roomVersion,goals:data.goals,messages,star:incoming&&incoming!==localStorage.getItem(key+'.read')?incoming:'',tasks:data.tasks,focus:data.focus,side:state.side,paired:state.paired,expires:state.expires,code:state.paired?'':state.secret,
   unread:unread.length,latest:unread.at(-1)?.id,pending:state.queue.filter(op=>!privateOp(op)).length,muted:state.muted,watch:state.watch,
   pendingEmotes:state.queue.filter(op=>op.kind==='message'&&op.value.emote).map(op=>op.value.id),
   mine:data.presence?.[state.side],partner:data.presence?.[state.side==='host'?'guest':'host'],
@@ -146,7 +177,7 @@ function save(next){
  if(switched)petHandle=next.paired&&next.petHandle||uid()
  if(next.data!==state.data||next.queue!==state.queue)tag=uid()
  state=next
- if(switched)resetLive()
+ if(switched){roomVersion++;resetLive()}
  refresh()
 }
 function status(text,online=false){if(text===info.text&&online===info.online)return;info={text,online};refresh()}
@@ -239,6 +270,9 @@ async function readData(body,secret){
  if(!Array.isArray(value.messages)||!Array.isArray(value.tasks)||value.messages.length>60||value.tasks.length>100)throw Error('invalid')
  if(!value.messages.every(m=>valid(m)&&Number.isSafeInteger(m.time)&&typeof m.code==='string'&&m.code.length<=13000&&/^[. \/-]+$/.test(m.code)&&
   (m.text===undefined||(typeof m.text==='string'&&m.text.length<=2000))&&(m.image===undefined||validImage(m.image))))throw Error('invalid')
+ if(value.goals!==undefined&&(!value.goals||typeof value.goals!=='object'||Array.isArray(value.goals)||
+   !Object.entries(value.goals).every(([side,x])=>['host','guest'].includes(side)&&x?.by===side&&Number.isSafeInteger(x.time)&&
+    typeof x.day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.day)&&validGoals(x.items))))throw Error('invalid')
  if(value.presence!==undefined&&(!value.presence||typeof value.presence!=='object'||Array.isArray(value.presence)||
    !Object.entries(value.presence).every(([side,x])=>validActivity(x,side))))throw Error('invalid')
  if(value.guestPaused!==undefined&&typeof value.guestPaused!=='boolean')throw Error('invalid')
@@ -313,8 +347,8 @@ function schedule(){
 }
 export function change(kind,value){
  if(!state.paired)return
- // A newer status or clear supersedes a custom status held during a pause.
- const queue=kind==='presence'?state.queue.filter(op=>op.kind!=='presence'):state.queue
+ // Whole-list edits and clears supersede any earlier draft held during a pause.
+ const queue=['presence','daily-goals'].includes(kind)?state.queue.filter(op=>op.kind!==kind):state.queue
  if(queue.length>=80)throw Error('Reconnect before making more changes.')
  if(kind==='emote'){
   const e=emoteFor(value.id)
@@ -366,6 +400,9 @@ async function exchangeRoom(){
   // Also rewrite the previous release's mixed inbox on the next successful
   // exchange, even when this device has no new messages to send.
   if(state.paired){
+   const today=day()
+   const queue=state.queue.filter(op=>op.kind!=='daily-goals'||op.value.day===today)
+   if(queue.length!==state.queue.length)save({...state,queue})
    const batch=new Set(state.queue.filter(op=>!held(op)))
    const changed=batch.size||state.data.messages.some(m=>!isNote(m))
    const previous=state.data.recall
@@ -376,6 +413,9 @@ async function exchangeRoom(){
    }
    if(changed||repair!==undefined){
     let data=await migrateChat([...batch].reduce(apply,state.data),state.secret)
+    // Retire yesterday's lists on the next room write, even if neither
+    // partner creates a new list. Keep today's clears to outrank offline edits.
+    if(data.goals)data={...data,goals:Object.fromEntries(Object.entries(data.goals).filter(([,x])=>x.day>=today))}
     if(repair!==undefined){
      data={...data}
      if(repair)data.recall=repair
@@ -456,6 +496,12 @@ async function petMail(r){
  }
  if(r.op==='status')return info
  if(r.room!==petHandle)return {...info,error:'Room changed. Check your teammate before sending.'}
+ if(r.op==='daily-goals'){
+  try{
+   if(r.value!=='')saveGoals(roomVersion,JSON.parse(r.value))
+   return {...info,pending:view.pending,accepted:true,...dailyGoals(view)}
+  }catch(e){return {...info,error:e instanceof SyntaxError?'Check your daily goals.':e.message}}
+ }
  if(['moon-start','moon-tick','moon-stop','moon-ask'].includes(r.op)){
   return moon?moon.control(r.op,r.value):{error:'Open Moonrise on an updated PC.'}
  }

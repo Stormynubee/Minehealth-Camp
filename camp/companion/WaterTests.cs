@@ -57,7 +57,12 @@ public partial class Cat {
   Require(c.waterCueBody!=null&&c.waterCueBody.Text==WaterText,"gentle reminder text");
   string copy=WaterText.ToLowerInvariant();
   Require(!copy.Contains("must")&&!copy.Contains("drink")&&!copy.Contains("log"),"optional reminder without demand");
-  Require(Store.Json().Serialize(c.a).IndexOf("water",StringComparison.OrdinalIgnoreCase)<0,"no persisted water log");
+  var preferences=Store.Json().Deserialize<System.Collections.Generic.Dictionary<string,object>>(Store.Json().Serialize(c.a));
+  Require(preferences.Remove("petWater")&&Store.Json().Serialize(preferences).IndexOf("water",StringComparison.OrdinalIgnoreCase)<0,"only water preference persists");
+  c.a.petWater=false;
+  c.waterLastCue=-1;
+  c.WaterDue(WaterPeriod);
+  Require(c.waterLastCue==-1,"disabled water cue");
   WaterTestClose(c);
 
   var slot=new Entry{id="custom-lecture-2027-02-01-600",kind="study",start=600,end=720,name="Lecture",shortName="Lecture",task="Watch",subject="Physics"};

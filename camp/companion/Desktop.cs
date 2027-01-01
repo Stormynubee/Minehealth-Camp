@@ -253,7 +253,7 @@ public partial class Cat {
  }
 #endif
  bool UpdateBlocked(){
-   return exiting||moonBar!=null||aiBusy||CoachBusy||posting||chatSending||menuOpen||clicked||pickingImage||
+   return exiting||dailyEditor!=null||changingSharing||moonBar!=null||aiBusy||CoachBusy||posting||chatSending||menuOpen||clicked||pickingImage||
      aiDraft!=""||partnerDraft!=""||pendingImage!=""||replyId!=""||
      (shortcutSheet!=null&&shortcutSheet.IsVisible)||
      (panel!=null&&panel.IsVisible&&(page!=0||!panel.IsEnabled||Keyboard.FocusedElement is TextBox))||
@@ -282,7 +282,7 @@ public partial class Cat {
    if(e.Scope!=oldscope)actionTo=0;
   }
   if(end&&planting&&a.mode=="break")Petal("grown");
-  ForestBeat();WaterBeat();
+  ForestBeat();WaterBeat();MorningBeat();
   Refresh();CheckPlay();counts++;
 #if CAMP_UPDATES
    MarkUpdate(NativeUpdate.Available>0);ApplyPetUpdate(false);

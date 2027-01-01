@@ -624,7 +624,7 @@ public partial class Cat {
   c.a.showPip=false;
   var menu=c.PetMenu(Pet.Miso);
   var commands=menu.Items.OfType<MenuItem>().ToList();
-  Require(commands.Count==18&&commands.All(m=>System.Windows.Automation.AutomationProperties.GetName(m)!=""),"pet menu commands");
+  Require(commands.Count==20&&commands.All(m=>System.Windows.Automation.AutomationProperties.GetName(m)!=""),"pet menu commands");
   menu.Measure(new Size(800,600));
   Draw(menu,(int)Math.Ceiling(menu.DesiredSize.Width),(int)Math.Ceiling(menu.DesiredSize.Height),"pet-menu");
   Require(commands.All(m=>m.ActualWidth>0)&&commands.Last().TranslatePoint(new Point(),menu).Y>300,"pet menu layout");
@@ -659,7 +659,7 @@ public partial class Cat {
   quick["Preview"].RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
   double before=c.yard.elapsed;c.Advance();
   Require(c.checkIn!=null&&c.previewCard&&c.checkIn.Title.Contains("Mochi")&&c.bunnyWindow.IsVisible&&c.playing&&c.yard.elapsed==before,"Mochi stays for check-in");
-  Require(!c.a.coaching&&!c.a.coachAI,"preview keeps consent");
+  Require(c.a.coaching&&!c.a.coachAI,"preview keeps local coach defaults");
   c.EndCard();
   c.SetStar("fixture",true);
   Require(c.star.IsVisible&&Math.Abs(c.star.Left+26-c.friendWindow.Left-c.friendWindow.Width/2)<2,"star follows Pip");
@@ -767,7 +767,7 @@ public partial class Cat {
  }
  public static int Tests(){
    try{
-    CheckLectures();CheckWater();CheckSignIn();CheckPlayground();CheckCoach();CheckMeditation();CheckChatRecovery();CheckStar();TestRoomEngine();
+    CheckLectures();CheckDailyGoals();CheckWater();CheckSignIn();CheckPlayground();CheckCoach();CheckMeditation();CheckChatRecovery();CheckStar();TestRoomEngine();
     var cat=new Cat(true);var a=cat.a;var e=cat.e;
     int n=0;
     Require(Engine.Days.Length==22&&Engine.All.Length==128&&Engine.All.Count(b=>b.optional)==15,"source calendar");

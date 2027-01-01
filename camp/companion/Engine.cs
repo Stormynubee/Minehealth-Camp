@@ -40,9 +40,13 @@ public class State: Pocket {
  // Start both friends enabled once, then persist each choice independently.
  public bool roam=true,showPip=true,bunny=true,pausePlayOnFocus=false;
  public bool showTree=true,forestMotion=true,allBrowsers=false;
- public bool monitor=false,edge=true,discord=true,watchAuto=true,quiet=false,onTop=true,pep=false,casual=false;
- public bool coaching=false,coachAI=false,coachEarly=true;
- public bool meditation=false;
+ public bool monitor=true,edge=true,discord=true,watchAuto=true,quiet=false,onTop=true,pep=false,casual=false;
+ public bool coaching=true,coachAI=false,coachEarly=true;
+ public bool meditation=true;
+ public bool morningGoals=true,shareMorningGoals=true,petWater=true;
+ public string morningAsked="",privateGoalDay="";
+ public long morningLater;
+ public DailyGoal[] privateGoals=new DailyGoal[0];
  public int videoLimit=3,discordLimit=2,socialLimit=3,browserLimit=10,otherLimit=10;
  public Dictionary<string,int> appLimits=new Dictionary<string,int>();
  public string extra="", context="",grant="",grantedScope="";
@@ -69,7 +73,14 @@ public static class Store{
    }catch{return false;}
  }
  public static State Load(){
-  try{State a=Json().Deserialize<State>(File.ReadAllText(FileOf("settings.json")));if(a==null)throw new Exception();
+  try{
+  var json=Json();
+  var fields=json.Deserialize<Dictionary<string,object>>(File.ReadAllText(FileOf("settings.json")));
+  State a=json.ConvertToType<State>(fields);if(a==null)throw new Exception();
+  // Earlier builds always wrote the old breathing default. The next save
+  // includes morningGoals, so later breathing choices survive every reload.
+  if(!fields.ContainsKey("morningGoals")&&fields.ContainsKey("coaching")&&fields.ContainsKey("monitor")&&a.coaching&&a.monitor)
+   a.meditation=true;
   a.coat=Bound(a.coat,0,4);a.size=Bound(a.size,0,4);a.tone=Bound(a.tone,0,2);a.work=Bound(a.work,1,180);a.rest=Bound(a.rest,1,90);
   if(a.appLimits==null)a.appLimits=new Dictionary<string,int>();
   a.videoLimit=Bound(a.videoLimit,1,30);a.discordLimit=Bound(a.discordLimit,1,30);a.socialLimit=Bound(a.socialLimit,1,30);
@@ -217,6 +228,10 @@ public class Watch {
  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint id);
  [StructLayout(LayoutKind.Sequential)] struct Input {public uint size,tick;}
  [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref Input i);
+ public static bool RecentlyActive(){
+  Input input=new Input{size=8};
+  return GetLastInputInfo(ref input)&&unchecked((uint)Environment.TickCount-input.tick)<30000&&GetForegroundWindow()!=IntPtr.Zero;
+ }
  public static string Foreground(){
   try{
     Input i=new Input{size=8};

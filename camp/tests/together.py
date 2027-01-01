@@ -636,6 +636,51 @@ with sync_playwright() as pl:
  click(mobile,'Link this phone')
  mobile.locator('.sharedList').wait_for()
  assert not mobile.get_by_role('button',name='Admin panel').count()
+ def goals(p,room,items=None,date=None):
+  value='' if items is None else json.dumps(dict(day=date or today,items=items))
+  return pet(p,'daily-goals',room,value)
+ initial=goals(b,rb)
+ today=initial['goalsDay']
+ assert today==b.evaluate('new Date(Date.now()+19800000).toISOString().slice(0,10)')
+ assert initial['accepted'] and initial['myGoals']==initial['partnerGoals']==[]
+ assert goals(b,ra).get('error') and goals(b,rb,[],'2000-01-01').get('error')
+ guest=[dict(text='Review optics',done=False)]
+ for invalid in [guest*11,[dict(text='x'*101,done=False)],[dict(text=' ',done=True)],[dict(text='a\nb',done=True)],[dict(text='read',done=1)]]:
+  assert goals(b,rb,invalid).get('error')
+ assert goals(b,rb,guest)['myGoals']==guest
+ stale=json.dumps(dict(day=today,items=[],previous=[]))
+ assert pet(b,'daily-goals',rb,stale).get('error')
+ assert goals(b,rb)['myGoals']==guest
+ flush(b)
+ sync(mobile)
+ mobile.set_viewport_size({'width':320,'height':740})
+ board=mobile.locator('.dailyGoals')
+ board.get_by_text('Review optics').wait_for()
+ assert board.get_by_role('checkbox').is_disabled()
+ board.get_by_label('Daily goal',exact=True).fill('Read')
+ click(board,'Share goal')
+ click(board,'Edit goal 1')
+ board.get_by_label('Daily goal',exact=True).fill('x'*100)
+ click(board,'Save goal')
+ board.get_by_role('checkbox',name='x'*100).check()
+ assert board.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
+ flush(mobile)
+ sync(b)
+ b.locator('.dailyGoals').get_by_text('x'*100).wait_for()
+ assert goals(b,rb)['partnerGoals']==[dict(text='x'*100,done=True)]
+ assert 'Review optics' not in db['body']
+ b.evaluate("window.actualTime=Date.now;Date.now=()=>window.actualTime()+86400000")
+ tomorrow=goals(b,rb)
+ assert tomorrow['partnerGoals']==tomorrow['myGoals']==[] and goals(b,rb,guest).get('error')
+ b.evaluate('Date.now=window.actualTime')
+ click(board,'Clear my goals')
+ flush(mobile)
+ sync(b)
+ # The simulated rollover can already have hidden the row before sync.
+ wait(b,"JSON.parse(localStorage.getItem('camp.together.1')).data.goals.host.items.length===0")
+ b.locator('.dailyGoals').get_by_text('x'*100).wait_for(state='detached')
+ assert goals(b,rb)['myGoals']==guest and not goals(b,rb)['partnerGoals']
+ print('PASS daily goals, native edits, mobile, rollover and clear')
  click(a,'Set status')
  a.get_by_label('Custom status').fill('Studying ray optics')
  a.get_by_label('Clear after').select_option('30')
@@ -749,6 +794,7 @@ with sync_playwright() as pl:
  offline.add(b)
  assert pet(b,'thread-send',rb,'Held offline')['accepted']
  assert edit_status('Private offline draft',60)['accepted']
+ assert goals(b,rb,[dict(text='Held goal',done=False)])['accepted']
  click(panel,'Block typing')
  panel.get_by_text('Typing blocked',exact=False).wait_for()
  offline.clear()
@@ -761,6 +807,11 @@ with sync_playwright() as pl:
   assert 'paused' in pet(b,op,rb,'1')['error']
  assert pet(b,'thread-send',rb,'',image=testimg).get('error')
  assert pet(b,'set-activity',rb,'custom message').get('error')
+ assert goals(b,rb)['myGoals'][0]['text']=='Held goal'
+ assert goals(a,ra)['partnerGoals']==guest
+ assert 'paused' in goals(b,rb,guest)['error']
+ assert goals(b,rb,[])['accepted']
+ wait(b,"JSON.parse(localStorage.getItem('camp.together.1')).data.goals.guest.items.length===0")
  assert 'paused' in edit_status('custom message',0)['error']
  assert pet(b,'thread')['myActivity']=='Private offline draft'
  # A normal allowed change must sync while the offline custom status stays local.

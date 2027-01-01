@@ -10,11 +10,13 @@ Use private vulnerability reporting under the repository’s Security tab if ava
 - The optional journal encrypts entries and photos using its own password. There is no password reset. Pair first if creating a journal across two devices.
 - Backup and sync use encrypted snapshots. Personal timer state can sync between paired devices. Connection settings stay on each device. A snapshot still contains encrypted journal entries. Keep the journal password, backup password and device pairing secret separate.
 - Sync credentials are accessible to the running client. Treat access to the local app profile as sensitive. The desktop coach stores its optional key using Windows account protection. Sending a question through AI chat can send that question and study context to the configured provider.
-- The travel marker contains only `pc`, `phone` or `travel`. Focus monitoring is disabled by default in the repository build. If enabled, the companion can inspect foreground applications for reminders.
+- The travel marker contains only `pc`, `phone` or `travel`. New Windows pet installations enable local study reminders by default. Right-click a pet and choose Features to disable them.
 
 ## Focus reminders and Together
 
-The Windows focus coach has a separate opt-in on each PC. During the chosen hours Miso samples the foreground process and supported browser titles locally every three seconds to estimate per-app time. Full-screen YouTube can count without keyboard or mouse activity. Classification uses keywords and can be wrong. Miso discards titles after classification and keeps counters, a page identifier for corrections and short goals in memory. Saved app exceptions and limits stay in local preferences. No screenshots, raw titles, app names, URLs or message text go to the provider or a paired device through this feature.
+The morning prompt uses recent PC input time and the IST calendar. Private daily goals live in local Miso settings. With a linked Room, the pet editor defaults to **Save & share**. Shared goals and checkmarks use the encrypted Room and appear on linked devices. At midnight IST the lists disappear from view. The prior list may remain in storage until the next write. Turning off sharing requests removal of today’s shared list. Offline removals require sync.
+
+The Windows focus coach has separate settings on each PC. During the chosen hours Miso samples the foreground process and supported browser titles locally every three seconds to estimate per-app time. Full-screen YouTube can count without keyboard or mouse activity. Classification uses keywords and can be wrong. Miso discards titles after classification and keeps counters, a page identifier for corrections and short goals in memory. Saved app exceptions and limits stay in local preferences. No screenshots, raw titles, app names, URLs or message text go to the provider or a paired device through this feature.
 
 The Windows app’s local timer connection includes study-page and quiet flags, the end of an active imported study block and a recent local attempt timestamp for up to five minutes of live updates. The last local frame can remain on disk after exit. The companion ignores stale frames. This connection excludes questions, scores and answers.
 
@@ -22,7 +24,7 @@ The **Study one question** shortcut sends a local practice command through the e
 
 A rapid return can send a broad category and restart type to Command Code under the existing AI opt-in and 30-minute question budget. The only supported decisions are recall, example and paper. These change the offered practice action. The user opens it. Other optional AI check-ins send a broad activity category and whether the limit was reached, or a preset difficulty and suggested duration, through the configured Command Code account. A scheduled question can use credits once per 30 minutes. Choosing a goal can trigger one additional request per five minutes. Preview works offline. Turning off AI stops new requests. Requests already sent can still be billed. Existing Forest and partner alert settings are separate.
 
-The desktop bridge exchanges timers, tree progress and short-lived commands. Foreground checks are opt-in. A title match can include a study video. Partner alerts need separate permission and omit titles, app names and URLs. Turn off the older Focus watch separately. A partner can see and edit shared tasks and notes and can disconnect the room.
+The desktop bridge exchanges timers, tree progress and short-lived commands. The Forest watch has its own opt-in. A title match can include a study video. Partner alerts need separate permission and omit titles, app names and URLs. Turn off the older Focus watch separately. A partner can see and edit shared tasks and notes and can disconnect the room.
 
 Emotes include a preset ID, coat number and Morse caption inside the encrypted note history. Previewing an emote does not send it. A linked phone can also view the history.
 

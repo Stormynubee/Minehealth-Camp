@@ -15,7 +15,9 @@ public partial class Cat {
   Open(7);
  }
  void RefreshCoachPage(){
-  if(page==7&&panel!=null&&panel.IsVisible)Open(7);
+  if((page==7||page==10)&&panel!=null&&panel.IsVisible){
+   double y=body.VerticalOffset;Open(page);body.ScrollToVerticalOffset(y);
+  }
   else Refresh();
  }
  void CoachCheer(){
@@ -261,20 +263,33 @@ public partial class Cat {
  UIElement CoachLink(){
   return Btn("Mochi   ·   Focus coach   →",OpenCoach,Mint,Ink,37,14);
  }
+ CheckBox CoachSwitch(){
+  return Check("Enable focus coach",Coaching,x=>{
+   a.coaching=x;a.monitor=x;a.snooze=0;
+   if(!x){a.coachAI=false;a.casual=false;}
+   ResetCoach();Save();RefreshCoachPage();
+  });
+ }
+ CheckBox EarlySwitch(){
+  var early=Check("Early limits and quick returns",a.coachEarly,x=>{a.coachEarly=x;ResetCoach();Save();RefreshCoachPage();});
+  early.IsEnabled=Coaching;
+  return early;
+ }
+ CheckBox BreathingSwitch(){
+  var meditate=Check("Offer a 30-second breathing reset",a.meditation,x=>{a.meditation=x;Save();});
+  meditate.IsEnabled=Coaching&&a.coachEarly;
+  return meditate;
+ }
  UIElement CoachPage(){
   coachStatus=T(CoachState(),13,Mint,true);
   var hero=Box(Pair(Stack(T("MOCHI   /   FOCUS COACH",12,Gold,true),Gap(4),T("Focus check-ins",20,White,true),Gap(3),coachStatus),MochiPortrait(92)),Ink,14,16,Ink);
-  var active=Check("Enable focus coach",Coaching,x=>{
-   a.coaching=x;a.monitor=x;a.snooze=0;a.watchAuto=true;
-   if(!x){a.coachAI=false;a.casual=false;}
-   ResetCoach();Save();Open(7);
-  });
+  var active=CoachSwitch();
+  var scheduled=Check("Include scheduled study",a.watchAuto,x=>{a.watchAuto=x;ResetCoach();Save();});
   var all=Check("All day, except during breaks and pauses",a.casual,x=>{a.casual=x;ResetCoach();Save();});
   var ai=Check("Ask with AI using my Command Code credits",a.coachAI,x=>{a.coachAI=x;EndCard();Save();});
-  var early=Check("Early limits and quick returns",a.coachEarly,x=>{a.coachEarly=x;ResetCoach();Save();Open(7);});
-  all.IsEnabled=ai.IsEnabled=early.IsEnabled=Coaching;
-  var meditate=Check("Offer a 30-second breathing reset",a.meditation,x=>{a.meditation=x;Save();});
-  meditate.IsEnabled=Coaching&&a.coachEarly;
+  scheduled.IsEnabled=all.IsEnabled=ai.IsEnabled=Coaching;
+  var early=EarlySwitch();
+  var meditate=BreathingSwitch();
   goalStatus=T("Pick what’s getting in the way for a step you can try now.",13,Muted);
   var goal=goalButton=Btn(coach.GoalEnd==0?"Small goal":"End goal",()=>{
    if(coach.GoalEnd>0){coach.FinishGoal();Tell("Goal cleared. Your study timer stays the same.");return;}
@@ -308,7 +323,7 @@ public partial class Cat {
    custom.Children.Add(Gap(5));
    custom.Children.Add(Pair(T(key+"   ·   "+(rule.Value==0?"Study":rule.Value+" min"),13,Ink,true),Choice("Remove",()=>{a.appLimits.Remove(key);Save();redraw();},Blush)));
   }
-  return Padded(Choice(PracticeLabel,()=>StudyOne(false),Mint),Gap(8),hero,Gap(8),Box(Stack(active,T("Every 30 minutes during focus timers and scheduled study.",13,Muted),early,T("After sustained video or social activity, try one step. Up to two rapid prompts per 15 minutes.",13,Muted),
+  return Padded(Choice(PracticeLabel,()=>StudyOne(false),Mint),Gap(8),hero,Gap(8),Box(Stack(active,T("Every 30 minutes during focus timers.",13,Muted),scheduled,early,T("After sustained video or social activity, try one step. Up to two rapid prompts per 15 minutes.",13,Muted),
     meditate,T("With early limits, sustained video or social use can bring up a calming screen every 30 minutes at most. Supported videos may pause. Esc closes it. Resume playback yourself.",13,Muted),
     Gap(5),Choice("Breathe with the pets now",()=>StartMeditation(null),Mint),Gap(6),all,T("With quick returns, also checks time in editors, other apps and Camp outside study. Choose For study to keep working. Paper 30m silences checks.",13,Muted),T("Counts foreground time locally every 3 seconds using app names and browser titles. Skips idle time except full-screen YouTube. No screenshots or activity log.",13,Muted),Gap(4),ai,
     T("AI can choose recall, an example or paper. It gets only category, reset type, limit status or preset answer. Local questions work offline. "+(Store.Key()==""?"Add a key in Settings for AI.":""),13,Muted)),White,11),Gap(9),

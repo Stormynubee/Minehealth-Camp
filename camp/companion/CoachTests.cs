@@ -16,7 +16,7 @@ public partial class Cat {
   Require(FocusCoach.Instructions.Contains("Mochi")&&!FocusCoach.Instructions.Contains("Miso"),"dedicated bunny persona");
   Require(!c.MochiDoubleTap(1)&&c.MochiDoubleTap(1.01)&&!c.MochiDoubleTap(1.02)&&!c.MochiDoubleTap(10),"Mochi double-tap and expiry");
   c.e.partnerUntil=c.e.time+600000;
-  Require(c.CoachSession()==""&&!a.coachAI,"coach is a separate opt-in");
+  Require(a.monitor&&a.coaching&&!a.coachAI,"local coach defaults");
   a.monitor=a.coaching=a.coachAI=true;
   c.e.Begin("focus",45);
   Require(c.CoachSession().StartsWith("focus:"),"personal study");

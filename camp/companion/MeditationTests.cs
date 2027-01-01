@@ -10,7 +10,9 @@ public partial class Cat {
   var video=new Visit("youtube","YouTube",Activity.Video,3);
   var social=new Visit("discord","Discord",Activity.Social,2);
   c.a.monitor=c.a.coaching=true;
-  Require(!c.MeditationReady(video,false),"breathing is opt-in");
+  Require(c.MeditationReady(video,false),"breathing enabled by default");
+  c.a.meditation=false;
+  Require(!c.MeditationReady(video,false),"breathing can be disabled");
   c.a.meditation=true;
   Require(c.MeditationReady(video,false)&&c.MeditationReady(social,false),"video and social recovery");
   Require(!c.MeditationReady(video,true)&&!c.MeditationReady(null,false)&&

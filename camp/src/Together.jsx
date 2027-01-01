@@ -11,6 +11,7 @@ import {useDuo,startDuo,disconnect,change,preference,markSeen,syncRoom} from './
 import {useTick,stamp} from './components/Pomodoro'
 import RoomConnect,{PocketLink,RoomAdmin} from './RoomConnect'
 import Item from './Items'
+import DailyGoals from './DailyGoals'
 import RoomActivity from './RoomActivity'
 
 function currentRound(d){
@@ -181,6 +182,7 @@ export default function Together(){
  <button className="flat" aria-label="Refresh room" onClick={syncRoom}><RefreshCw size={15}/></button>
  {d.admin&&<><RoomAdmin d={d}/><PocketLink/></>}<Leave/></div>
  <RoomActivity/>
+ <DailyGoals d={d}/>
  {d.guestPaused&&<p className="roomPause" role="status">{d.side==='guest'?'The room admin paused your Moonrise messages. Queued messages will send when typing resumes.':'Partner typing is blocked in Moonrise.'}</p>}
  <div className={currentRound(d)==='active'?'duoGrid working':'duoGrid'}><div className="stack"><Tasks d={d}/><Round key={d.focus?.id} d={d}/></div><div className="stack"><Notes/><Stickers d={d}/><AfterExit/></div></div></>
 }
