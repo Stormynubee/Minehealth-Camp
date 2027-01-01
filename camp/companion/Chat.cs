@@ -37,6 +37,20 @@ public partial class Cat {
  readonly List<string> historyPages=new List<string>();
  string historyNext="",historySkip="",historyStatus="";
  bool loadingHistory,archiveError;
+ const long HistoryStart=1798788937212L;
+ string earlierProof="";
+ bool Earlier{get{return earlierProof!="";}}
+ static string HistoryDigest(string value){
+  using(var sha=System.Security.Cryptography.SHA256.Create())
+   return BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(value))).Replace("-","").ToLowerInvariant();
+ }
+ static string EarlierProof(string value){
+  if(value.Length<4||value.Length>6)return "";
+  string pair=value.Replace("\ufe0e","").Replace("\ufe0f","");
+  if(pair.Length!=4||!Char.IsSurrogatePair(pair,0)||!Char.IsSurrogatePair(pair,2))return "";
+  string proof=HistoryDigest("moonrise-history/v1:"+pair);
+  return HistoryDigest(proof)=="afc3e2127fbe61f633798094c8ace310236752220347324fde6b63bd80de61d0"?proof:"";
+ }
  int historyGeneration;
  StackPanel historyBar;
  Button older,newer,liveButton;
@@ -165,7 +179,7 @@ public partial class Cat {
   new[]{"Cats","🐱‍🌟","🐱‍💤","🐱‍🎵","🐱‍💗","🐱‍❓","🐱‍📚","🐱","😺","😸","😹","😻","😼","😽","🙀","😿","😾","🐈","🐈‍⬛","🐾","🦋","🐝","🐌","🐢","🐦","🦉","🐇","🦊","🐼","🐧","🕊️","🐟","🧶","🪶"},
   new[]{"Hearts","❤️","🩷","🧡","💛","💚","🩵","💙","💜","🖤","🤍","🤎","💔","❣️","💕","💞","💓","💗","💖","💘","💫","✨","⭐","🌟"},
   new[]{"Night","🌙","🌛","🌕","🌖","🌗","🌘","🌑","☁️","🌧️","⛈️","🌈","☀️","❄️","🌊","🫧","💤","🕯️","🌌","🪐","🌠","🌃"},
-  new[]{"Study","📚","📖","📝","✏️","🖊️","📎","📌","🗂️","💻","🖥️","🎧","🎵","🎶","🪄","🕰️","⏳","🪞","🛏️","🪟","🧸","🎀","🪴"},
+  new[]{"Study","📚","📖","📝","✏️","🖊️","📎","🧷","📌","🗂️","💻","🖥️","🎧","🎵","🎶","🪄","🕰️","⏳","🪞","🛏️","🪟","🧸","🎀","🪴"},
   new[]{"Snacks","☕","🍵","🧋","🍓","🍒","🍑","🍰","🍪","🥐","🫖","🍫","🍯","🥛","🍙","🍜","🍡","🧁","🍩"},
   new[]{"Nature","🌿","🍃","🌱","🌸","🌷","🌼","🪷","🍀","🌻","🪻","🌳","🍂","🍁","🌺","🌾"},
   new[]{"Symbols","♡","♪","★","☆","☾","☀","☁","✦","✧","❀","✿","❥","∞","✩","✮","✳"}
@@ -223,6 +237,7 @@ public partial class Cat {
  void MinimizeChat(){
   // Minimize to the pet instead of exposing a conversation thumbnail on the taskbar.
   SetTyping(false);minimized=true;chatSession++;chat.Hide();
+  if(Earlier)LatestChat();
  }
  void MaximizeChat(){
   chat.WindowState=chat.WindowState==WindowState.Maximized?WindowState.Normal:WindowState.Maximized;
@@ -341,7 +356,7 @@ public partial class Cat {
  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h,uint msg,IntPtr w,IntPtr l);
  void ClearThread(){
   if(stopMoon!=null)stopMoon();
-  ResetPages();historyStatus="";archiveError=false;
+  earlierProof="";ResetPages();historyStatus="";archiveError=false;
   loadedIds=null;showHistory=false;reconnecting=false;threadTag="";otherTyping=false;typingAt=0;
   chats.Clear();chatListKey="";chatRoom="";chatPaired=false;
   pendingImage=partnerDraft="";emojiCategory="All";SetReply(null);
@@ -362,16 +377,23 @@ public partial class Cat {
   historyPages.Clear();historySkip=historyNext="";
  }
  void LatestChat(){
+  if(Earlier){earlierProof="";showHistory=false;SetReply(null);}
   ResetPages();threadTag="";chatListKey="";
   chats.Clear();rendered.Clear();
   HideEmojiSheet();HideLightbox();
   if(searchRow.Visibility==Visibility.Visible)ToggleSearch();
   RebuildChat(true);PollChat();
  }
- void RevealHistory(){
-  showHistory=true;
-  question.Clear();SetTyping(false);
-  LatestChat();question.Focus();
+ void RevealHistory(string proof){
+  question.Clear();SetTyping(false);SetReply(null);
+  var editor=question;
+  editor.Dispatcher.BeginInvoke(new Action(delegate{
+   if(editor==question&&editor.Text==""){editor.IsUndoEnabled=false;editor.IsUndoEnabled=true;}
+  }));
+  LatestChat();
+  earlierProof=proof;showHistory=true;
+  HistoryControls();question.Focus();
+  if(Earlier&&chatRoom!="")BrowseHistory(true);
  }
  void HistoryControls(){
   if(historyBar==null)return;
@@ -380,9 +402,10 @@ public partial class Cat {
   older.IsEnabled=!loadingHistory&&(!browsing||historyNext!="");
   older.Content=browsing&&historyNext==""?"Oldest":"Older";
   newer.IsEnabled=!loadingHistory;
-  newer.Visibility=liveButton.Visibility=browsing?Visibility.Visible:Visibility.Collapsed;
+  newer.Visibility=browsing&&(!Earlier||historyPages.Count>1)?Visibility.Visible:Visibility.Collapsed;
+  liveButton.Visibility=browsing||Earlier?Visibility.Visible:Visibility.Collapsed;
   historyLabel.Text=loadingHistory?"Loading…":historyStatus!=""?historyStatus:
-   browsing?"Saved messages · page "+historyPages.Count:"History unlocked · latest messages";
+   Earlier?"Earlier messages":browsing?"Saved messages · page "+historyPages.Count:"History unlocked · latest messages";
  }
  async void SyncHistory(){
   if(chatRoom==""||!showHistory)return;
@@ -394,16 +417,20 @@ public partial class Cat {
  async void BrowseHistory(bool back){
   if(!showHistory||loadingHistory||chatRoom=="")return;
   if(!back&&historyPages.Count<=1){LatestChat();return;}
-  if(historyPages.Count==0)historySkip=Store.Json().Serialize(loadedIds??new string[0]);
+  if(!Earlier&&historyPages.Count==0)historySkip=Store.Json().Serialize(loadedIds??new string[0]);
   string cursor=back?historyNext:historyPages[historyPages.Count-2];
   int generation=++historyGeneration;
   loadingHistory=true;HistoryControls();HideEmojiSheet();HideLightbox();
-  var box=await MailCall("history",cursor,"",chatRoom,historySkip);
+  var box=await MailCall(Earlier?"earlier":"history",cursor,"",chatRoom,historySkip,earlierProof);
   if(generation!=historyGeneration)return;
   loadingHistory=false;HistoryControls();
   if(!ChatVisible||!showHistory)return;
   if(box.room!=chatRoom||box.chats==null){
    ChatTell(String.IsNullOrEmpty(box.error)?"Update Camp to browse history.":box.error);return;
+  }
+  // Also enforce the split during a handoff to an older Camp process.
+  if(box.chats.Any(m=>(m.time<HistoryStart)!=Earlier)){
+   ChatTell("Update Camp to browse history.");return;
   }
   if(box.chats.Length==0){ChatTell("No earlier messages saved here. Try Sync history.");return;}
   if(back)historyPages.Add(cursor);
@@ -636,7 +663,8 @@ public partial class Cat {
   question.ToolTip="Enter sends • Shift + Enter adds a line • Try :sob: :catjam: :skull:";
   System.Windows.Automation.AutomationProperties.SetName(question,"Message");
   question.TextChanged+=delegate{
-   if(CookiePair(question.Text)){RevealHistory();return;}
+   string proof=EarlierProof(question.Text);
+   if(proof!=""||CookiePair(question.Text)){RevealHistory(proof);return;}
    partnerDraft=question.Text;SetTyping(!String.IsNullOrWhiteSpace(partnerDraft));if(chatHint!=null)chatHint.Visibility=question.Text.Length==0?Visibility.Visible:Visibility.Collapsed;UpdateChatControls();};
   question.GotFocus+=delegate{if(inputBorder!=null){inputBorder.BorderBrush=C(ChatAccent);inputBorder.BorderThickness=new Thickness(1.6);}};
   question.LostFocus+=delegate{SetTyping(false);if(inputBorder!=null){inputBorder.BorderBrush=C(ChatEdge);inputBorder.BorderThickness=new Thickness(1.4);}};
@@ -1051,6 +1079,7 @@ public partial class Cat {
   }
   if(box.paired&&box.chats==null&&String.IsNullOrEmpty(box.error))box.error="Update Minehealth to continue.";
   string room=box.paired&&String.IsNullOrEmpty(box.error)?box.room:"";
+  bool firstRoom=chatRoom==""&&room!="";
   bool changed=room!=chatRoom||chatError!=box.error||chatPaired!=box.paired;
   if(chatRoom!=""&&room!=chatRoom){chatSession++;ClearThread();}
   threadTag=room==""?"":box.tag;otherTyping=box.typing;
@@ -1059,7 +1088,11 @@ public partial class Cat {
   if(box.meowAt>a.meowAt){a.meowAt=box.meowAt;if(!forestTest)Save();}
   var list=String.IsNullOrEmpty(room)?new List<ChatLine>():box.chats.ToList();
   if(room!=""){
-   if(historyPages.Count>0){UpdateChatControls();return;}
+   if(Earlier||historyPages.Count>0){
+    if(firstRoom&&Earlier)BrowseHistory(true);
+    UpdateChatControls();return;
+   }
+   list.RemoveAll(m=>m.time<HistoryStart);
    loadedIds=list.Select(m=>m.id).ToArray();
    if(!showHistory&&a.hiddenChat!=null)list.RemoveAll(m=>a.hiddenChat.Contains(m.id));
   }
@@ -1087,14 +1120,14 @@ public partial class Cat {
    if(session!=chatSession||!ChatVisible)return false;
    if(!result.accepted){ChatTell(result.error!=""?result.error:"Couldn’t send. Check your room.");return false;}
    if(searchRow.Visibility==Visibility.Visible)ToggleSearch();
-   if(historyPages.Count>0||loadingHistory)LatestChat();
+   if(Earlier||historyPages.Count>0||loadingHistory)LatestChat();
    if(replyId==reply)SetReply(null);
    HideEmojiSheet();ScrollChatToEnd();
    return true;
   }finally{chatSending=false;UpdateChatControls();PollChat();}
  }
  async void SendPartner(){
-  if(chatSending||CookiePair(question.Text))return;
+  if(chatSending||CookiePair(question.Text)||EarlierProof(question.Text)!="")return;
   string raw=question.Text,img=pendingImage;
   SetTyping(false);
   if(await SendChatValue(ExpandAliases(raw),img)){

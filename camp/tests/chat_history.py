@@ -1,4 +1,6 @@
 """Real IndexedDB, synthetic chat keys, two PCs and a linked phone. No live network."""
+import hashlib
+import re
 import json
 import os
 from pathlib import Path
@@ -7,6 +9,14 @@ from playwright.sync_api import sync_playwright
 origin='https://camp.minehealth.invalid/'
 db={'rev':1,'paired':True,'body':''}
 errors=[]
+# Exercise the actual gesture privately when supplied. Public test runs use
+# a synthetic verifier in the disposable browser, never the production input.
+gesture=os.environ.get('CAMP_HISTORY_TEST','🥝🎈')
+digest=lambda s:hashlib.sha256(s.encode()).hexdigest()
+proof=digest('moonrise-history/v1:'+gesture)
+verifier=re.search(r"digest\(proof\)==='([a-f0-9]{64})'",Path('src/duo.js').read_text())[1]
+assert verifier in Path('companion/Chat.cs').read_text()
+if 'CAMP_HISTORY_TEST' in os.environ:assert digest(proof)==verifier
 def serve(route):
     req=route.request
     if req.url.startswith(origin):
@@ -18,7 +28,8 @@ def serve(route):
         if name=='app.js':
             js=Path('web',name).read_text().replace('{"url":"","publishableKey":"","guestOnly":false}',
                 '{"url":"https://room.invalid","publishableKey":"test","guestOnly":false}')
-            return route.fulfill(content_type='application/javascript',body=js)
+            assert verifier in js
+            return route.fulfill(content_type='application/javascript',body=js.replace(verifier,digest(proof)))
         return route.fulfill(path=Path('web',name))
     assert req.url.startswith('https://room.invalid/rest/v1/rpc/camp_')
     data=req.post_data_json
@@ -54,7 +65,7 @@ def client(side,phone=False):
        for(let i=1;i<=245;i++){
         const image=i===2||i===3||i===4?'data:image/jpeg;base64,'+'A'.repeat(185000):''
         const text='private-'+i
-        thread.push(await sealChat({id:i.toString(16).padStart(32,'0'),time:1000,by:'host',text,image},secret))
+        thread.push(await sealChat({id:i.toString(16).padStart(32,'0'),time:1798788937212-(i<=50||i===245?1:0),by:'host',text,image},secret))
        }
        await archive.save({messages:[],thread:thread.slice(0,185)})
        thread.splice(0,185)
@@ -68,19 +79,19 @@ def client(side,phone=False):
     p.wait_for_function('()=>room().petHandle||!!window.CampAndroid')
     return p
 
-def mail(p,op,value='',skip='',room=None):
-    return p.evaluate("""async ([op,value,replyTo,handle])=>{
+def mail(p,op,value='',skip='',room=None,token=''):
+    return p.evaluate("""async ([op,value,replyTo,handle,proof])=>{
       window.box=null
-      campEvent({type:'pet-mail',ticket:'fixture',request:JSON.stringify({op,value,replyTo,room:handle||room().petHandle})})
+      campEvent({type:'pet-mail',ticket:'fixture',request:JSON.stringify({op,value,replyTo,proof,room:handle||room().petHandle})})
       for(let i=0;i<300&&!box;i++)await new Promise(r=>setTimeout(r,10))
       return box
-    }""",[op,value,skip,room])
+    }""",[op,value,skip,room,token])
 
-def history(p):
+def history(p,early=False):
     rows=[]
     cursor=''
     while True:
-        result=mail(p,'history',cursor)
+        result=mail(p,'earlier' if early else 'history',cursor,token=proof if early else '')
         assert len(json.dumps(result))<1100000
         rows=result['chats']+rows
         cursor=result['next']
@@ -98,14 +109,21 @@ with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.environ.get('CHROME'))
     host=client('host')
     assert mail(host,'history',room='stale').get('error')
-    assert len(mail(host,'thread')['chats'])==60
+    assert len(mail(host,'thread')['chats'])==59
+    assert 'private-245' not in str(mail(host,'thread'))
+    assert mail(host,'earlier').get('error') and mail(host,'earlier',token='0'*64).get('error')
+    assert mail(host,'history',json.dumps([1798788937211,'f'*32])).get('error')
+    assert mail(host,'earlier',json.dumps([1798788937212,'f'*32]),token=proof).get('error')
+    assert mail(host,'thread-send',gesture).get('error')
     assert mail(host,'thread-send','private-last')['accepted']
     host.wait_for_function('()=>!room().queue.length')
     host.reload()
     host.locator('.pageCamp').wait_for()
     rows=history(host)
-    assert [m['text'] for m in rows]==['private-'+str(i) for i in range(1,246)]+['private-last']
-    assert rows[185]['otherReaction']=='✨' and len(rows[1]['image'])>180000
+    earlier=history(host,True)
+    assert [m['text'] for m in rows]==['private-'+str(i) for i in range(51,245)]+['private-last']
+    assert [m['text'] for m in earlier]==['private-'+str(i) for i in range(1,51)]+['private-245']
+    assert rows[135]['otherReaction']=='✨' and len(earlier[1]['image'])>180000
     assert 'private-' not in host.evaluate('JSON.stringify(localStorage)')
     assert not host.evaluate("""async()=>{
       const db=await new Promise(resolve=>indexedDB.open('camp.moonrise').onsuccess=e=>resolve(e.target.result))
@@ -115,13 +133,13 @@ with sync_playwright() as pw:
     print('PASS restart, encrypted storage, 246 messages, equal times, large photos, paging, reactions and stale handles')
     guest=client('guest')
     guest.wait_for_function('()=>room().rev>=2')
-    assert len(history(guest))==60
+    assert len(history(guest))==59 and len(history(guest,True))==1
     assert mail(guest,'history-sync')['accepted']
     pump([guest,host],lambda: guest.evaluate("room().data.recall?.done?.includes('host')"))
     copied=history(guest)
-    assert len(copied)==246 and copied[1]['image']==rows[1]['image']
-    assert not copied[1]['mine'] and copied[185]['mineReaction']=='✨'
-    assert len(mail(guest,'thread')['chats'])==60
+    assert len(copied)==195 and history(guest,True)[1]['image']==earlier[1]['image']
+    assert not copied[1]['mine'] and copied[135]['mineReaction']=='✨'
+    assert len(mail(guest,'thread')['chats'])==59
     print('PASS linked PC retrieves missing texts and multipart photos without changing the live window')
     mobile=client('host',True)
     pump([mobile,guest],lambda: guest.evaluate("!room().data.recall") and mobile.evaluate("!room().data.recall"))
@@ -143,6 +161,13 @@ with sync_playwright() as pw:
     assert dialog.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
     tap('Older')
     dialog.get_by_text('private-146',exact=True).wait_for()
+    tap('Older')
+    tap('Older')
+    dialog.get_by_text('private-51',exact=True).wait_for()
+    assert not dialog.get_by_text('private-50',exact=True).count()
+    assert dialog.get_by_role('button',name='Oldest',exact=True).is_disabled()
+    tap('Newer')
+    tap('Newer')
     tap('Newer')
     dialog.get_by_text('private-186',exact=True).wait_for()
     tap('Latest')
@@ -153,6 +178,31 @@ with sync_playwright() as pw:
     dialog.get_by_label('Message',exact=True).fill('🍪\u200b🍪')
     dialog.get_by_text('private-last',exact=True).wait_for()
     assert not dialog.get_by_label('Message',exact=True).input_value()
+    entry=dialog.get_by_label('Message',exact=True)
+    assert 'private-245' not in dialog.inner_text()
+    entry.fill(gesture[::-1])
+    assert entry.input_value()==gesture[::-1]
+    entry.fill(gesture)
+    dialog.get_by_text('private-245',exact=True).wait_for()
+    assert not entry.input_value() and 'private-last' not in dialog.inner_text()
+    tap('Older')
+    dialog.get_by_text('private-3',exact=True).wait_for()
+    tap('Older')
+    dialog.get_by_text('private-1',exact=True).wait_for()
+    entry.fill('🍪🍪')
+    dialog.get_by_text('private-last',exact=True).wait_for()
+    assert not dialog.get_by_text('private-1',exact=True).count()
+    tap('Close Moonrise')
+    enter(gesture)
+    dialog.get_by_text('private-245',exact=True).wait_for()
+    tap('Latest')
+    dialog.get_by_text('Nothing new',exact=True).wait_for()
+    assert gesture not in mobile.evaluate('JSON.stringify(localStorage)')
+    tap('Close Moonrise')
+    enter('🍪🍪')
+    dialog.get_by_text('private-last',exact=True).wait_for()
+    assert 'private-245' not in dialog.inner_text()
+    print('PASS strict cutoff, private view, wrong order, cookies, paging, quick access and relock')
     print('PASS 320px phone history sync, cookie variants, older, newer, latest and relock')
     host.evaluate("""()=>{
       const r=room();r.secret='2'.repeat(32);r.data={messages:[],tasks:[]}
@@ -160,7 +210,7 @@ with sync_playwright() as pw:
     }""")
     host.reload()
     host.locator('.pageCamp').wait_for()
-    assert not history(host)
+    assert not history(host) and not history(host,True)
     assert not errors,errors
     print('PASS different room cannot see saved messages')
     browser.close()

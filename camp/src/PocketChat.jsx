@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState,useSyncExternalStore} from 'react'
 import {ArrowRight,ChevronLeft,ImagePlus,Smile,Send,Reply,X,Bell,BellOff} from 'lucide-react'
-import {phoneChat,useDuo,syncRoom} from './duo'
+import {phoneChat,useDuo,syncRoom,earlierProof} from './duo'
 import {onNative,send,status as deviceStatus,watchSync} from './bridge'
 import './pocketChat.css'
 
@@ -32,7 +32,7 @@ const cookiePair=value=>value.replace(/[\s\u200b-\u200f\u2060\ufe0e\ufe0f\ufeff]
 const hiddenKey='camp.pocket.hidden'
 const alertsKey='camp.pocket.alerts'
 const reactions=['❤️','😹','😭','🙀','🐾','✨']
-const emoji='😹 😻 😿 😼 😽 🙀 😸 😾 🐱 🐈‍⬛ 🐈 🐾 💀 😭 🫠 🫡 🤡 🥀 💅 🗿 🫶 🫰 🥹 😮‍💨 🫣 🥺 🫂 🥲 🤍 🩷 💜 ❤️ 🌙 ⭐ ✨ 💫 🔥 👀 💯 🫵 🤝 🙏 🤨 😭 🥳 😌 😴 💤 🧶 🎧 🍓 🍪 🍜 🧋 🌷 🦦 🐧 🐻 🐸 🐥 🐰 🦊 🦋 🌸 🎀 🪐 🪩 🎮 🎯 👾 🚀'.split(' ')
+const emoji='😹 😻 😿 😼 😽 🙀 😸 😾 🐱 🐈‍⬛ 🐈 🐾 💀 😭 🫠 🫡 🤡 🥀 💅 🗿 🫶 🫰 🥹 😮‍💨 🫣 🥺 🫂 🥲 🤍 🩷 💜 ❤️ 🌙 ⭐ ✨ 💫 🔥 👀 💯 🫵 🤝 🙏 🤨 😭 🥳 😌 😴 💤 🧶 🎧 🪄 🍓 🍪 🍜 🧋 🌷 🦦 🐧 🐻 🐸 🐥 🐰 🦊 🦋 🌸 🎀 🧷 🪐 🪩 🎮 🎯 👾 🚀'.split(' ')
 const time=ms=>new Date(ms).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
 function prior(){
  try{return new Set(JSON.parse(localStorage.getItem(hiddenKey)||'[]'))}catch{return new Set()}
@@ -68,13 +68,14 @@ export default function PocketChat(){
  const [code,setCode]=useState(''),[mode,open]=useState(''),[help,setHelp]=useState(false)
  useEffect(()=>{if(!paired)open('')},[paired])
  if(!configured)return null
- function go(e){
+ async function go(e){
   e.preventDefault()
   const entry=code.trim()
   setCode('')
-  if(!cookiePair(entry)&&!['cookie','🍪'].includes(entry)){setHelp(false);return}
+  const proof=await earlierProof(code)
+  if(!proof&&!cookiePair(entry)&&!['cookie','🍪'].includes(entry)){setHelp(false);return}
   if(!paired){setHelp(true);return}
-  setHelp(false);open(cookiePair(entry)?'history':'new')
+  setHelp(false);open(proof||(cookiePair(entry)?'history':'new'))
  }
  return <div className="pocketAccess">
   {paired&&mobile&&<small className="phoneLinked"><span aria-hidden="true">✓</span> Phone linked to Room{online?'':' · Reconnecting…'}</small>}
@@ -84,14 +85,14 @@ export default function PocketChat(){
    <button type="submit" aria-label="Open quick access"><ArrowRight size={20}/></button>
   </form>
   {help&&!paired&&<p>On your PC choose Show pairing QR → Device sync + Room. Tap Scan PC code below, or <a href="#Together">open Room</a> for a Room-only code.</p>}
-  {mode&&paired&&<Conversation history={mode==='history'} close={()=>open('')}/>}
+  {mode&&paired&&<Conversation mode={mode} close={()=>open('')}/>}
  </div>
 }
 
-function Conversation({history,close}){
+function Conversation({mode,close}){
  const dialog=useRef(),log=useRef(),input=useRef(),picker=useRef(),picking=useRef(false)
- const session=useRef({tag:'',room:'',ids:null,writing:0,closed:false,hidden:prior(),show:history,pages:[],generation:0})
- const [show,reveal]=useState(history),[page,display]=useState(null),[loading,load]=useState(false)
+ const session=useRef({tag:'',room:'',ids:null,writing:0,closed:false,hidden:prior(),show:mode==='history',proof:mode.length===64?mode:'',pages:[],generation:0,edit:0})
+ const [show,reveal]=useState(mode!=='new'),[page,display]=useState(null),[loading,load]=useState(false)
  const [savedStatus,report]=useState('')
  const [recent,list]=useState([]),[text,edit]=useState(''),[image,attach]=useState(''),[status,setStatus]=useState('Connecting…')
  const [busy,setBusy]=useState(false),[board,toggle]=useState(false),[selected,select]=useState(''),[reply,quote]=useState(null)
@@ -99,39 +100,51 @@ function Conversation({history,close}){
  const [cool,setCool]=useState(0),[faces,setFaces]=useState(null)
  const permissions=useSyncExternalStore(watchSync,deviceStatus)
  const s=session.current
- const items=page?.chats||recent
+ const items=page?.chats||(s.proof?[]:recent)
  function end(){
   requestAnimationFrame(()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight})
  }
  function latest(){
-  s.generation++;s.pages=[];s.tag='';s.skip=''
+  if(s.proof){s.proof='';s.show=false;reveal(false);list([]);quote(null)}
+  s.generation++;s.fetching=false;s.pages=[];s.tag='';s.skip=''
   load(false);select('');display(null);tell('');end()
  }
  async function browse(back){
-  if(!s.room||s.closed||loading)return
+  if(!s.room||s.closed||s.fetching)return
   if(!back&&s.pages.length<=1)return latest()
-  if(!s.pages.length)s.skip=JSON.stringify(s.ids||[])
+  if(!s.pages.length)s.skip=s.proof?'':JSON.stringify(s.ids||[])
   const pages=back?[...s.pages,page?.next||'']:s.pages.slice(0,-1)
   const generation=++s.generation
-  load(true);tell('');select('');toggle(false)
+  s.fetching=true;load(true);tell('');select('');toggle(false)
   try{
-   const box=await phoneChat('history',{room:s.room,value:pages.at(-1),replyTo:s.skip})
+   const box=await phoneChat(s.proof?'earlier':'history',{room:s.room,proof:s.proof,value:pages.at(-1),replyTo:s.skip})
    if(s.closed||generation!==s.generation)return
    if(!box.chats?.length){tell('No earlier messages saved here. Try Sync history.');return}
    s.pages=pages;display(box);end()
-  }catch(e){if(!s.closed)tell(e.message)}
-  finally{if(generation===s.generation)load(false)}
+  }catch(e){if(!s.closed&&generation===s.generation)tell(e.message)}
+  finally{if(generation===s.generation){s.fetching=false;load(false)}}
  }
  function typing(active){
   if(!s.room||s.closed||(!active&&!s.writing)||(active&&Date.now()-s.writing<1600))return
   s.writing=active?Date.now():0
   phoneChat('typing',{room:s.room,value:active?'1':'0'}).catch(()=>{})
  }
- function change(value){
-  if(cookiePair(value)){
-   s.show=true;reveal(true);latest();edit('');typing(false);toggle(false);tell('');return
+ function unlock(proof){
+  latest();s.show=!proof;s.proof=proof
+  reveal(true);edit('');quote(null);typing(false);toggle(false);list([])
+  if(proof&&s.room)browse(true)
+ }
+ async function change(value){
+  const editId=++s.edit
+  if(cookiePair(value))return unlock('')
+  if(value.length>2000)return
+  edit(value)
+  if(value.length>=4&&value.length<=6){
+   const proof=await earlierProof(value)
+   if(s.closed||editId!==s.edit)return
+   if(proof)return unlock(proof)
   }
-  if(value.length<=2000){edit(value);typing(!!value.trim())}
+  typing(!!value.trim())
  }
  useEffect(()=>{
   const el=dialog.current
@@ -153,10 +166,12 @@ function Conversation({history,close}){
    if(s.closed||reading||document.hidden)return
    reading=true
    try{
-    const box=await phoneChat('thread',{value:s.tag,browsing:!!s.pages.length})
+    const generation=s.generation,first=!s.room
+    const box=await phoneChat('thread',{value:s.tag,browsing:!!s.proof||!!s.pages.length})
     if(s.closed)return
     if(!box.paired||s.room&&box.room!==s.room){close();return}
     s.room=box.room
+    if(first&&s.proof)browse(true)
     if(box.chime&&localStorage.getItem('camp.pocket.heard')!==box.chime.id){
      localStorage.setItem('camp.pocket.heard',box.chime.id)
      if(Math.abs(Date.now()-box.chime.time)<300000)send('room-meow')
@@ -168,8 +183,9 @@ function Conversation({history,close}){
     setCool(Math.max(0,Math.ceil((box.meowAt+600000-Date.now())/1000)))
     report(box.historyStatus||'')
     setStatus(box.archiveError?'History paused · check storage':!box.online?'Offline · sends queue':box.typing?'Typing…':box.pending?'Syncing…':'Up to date')
-    if(!box.unchanged){
+    if(!box.unchanged&&generation===s.generation){
      s.tag=box.tag
+     if(s.proof)return
      if(!s.pages.length)s.ids=box.chats.map(m=>m.id)
      const follow=log.current.scrollHeight-log.current.scrollTop-log.current.clientHeight<90
      list(box.chats.filter(m=>s.show||!s.hidden.has(m.id)))
@@ -187,7 +203,7 @@ function Conversation({history,close}){
   syncRoom();read()
   const timer=setInterval(read,500)
   return ()=>{
-   clearInterval(timer);resize.disconnect();off();typing(false);s.closed=true
+   clearInterval(timer);resize.disconnect();off();typing(false);s.closed=true;s.proof='';s.generation++
    document.removeEventListener('visibilitychange',hide)
    document.removeEventListener('keydown',key,true)
    window.removeEventListener('pagehide',close)
@@ -210,7 +226,7 @@ function Conversation({history,close}){
       localStorage.setItem(hiddenKey,JSON.stringify([...ids].slice(-122)))
      }else if(!s.ids?.includes(result.sentId))s.ids=[...(s.ids||[]),result.sentId]
     }
-    if(s.pages.length||loading)latest()
+    if(s.proof||s.pages.length||loading)latest()
     edit('');attach('');quote(null);typing(false)
    }
    if(op==='chime')setCool(600)
@@ -241,14 +257,14 @@ function Conversation({history,close}){
   {show&&<div role="group" className="moonHistory" aria-label="Saved history">
    <div>
     <button disabled={loading||!!page&&!page.next} onClick={()=>browse(true)}>{page&&!page.next?'Oldest':'Older'}</button>
-    {page&&<button disabled={loading} onClick={()=>browse(false)}>Newer</button>}
-    {page&&<button onClick={latest}>Latest</button>}
+    {page&&(!s.proof||s.pages.length>1)&&<button disabled={loading} onClick={()=>browse(false)}>Newer</button>}
+    {(page||s.proof)&&<button onClick={latest}>Latest</button>}
     <button disabled={busy||loading} onClick={()=>action('history-sync')}>Sync history</button>
    </div>
-   <small>{loading?'Loading…':savedStatus||(page?'Saved messages · page '+s.pages.length:'History unlocked · latest messages')}</small>
+   <small>{loading?'Loading…':savedStatus||(s.proof?'Earlier messages':page?'Saved messages · page '+s.pages.length:'History unlocked · latest messages')}</small>
   </div>}
   <section className="moonLog" ref={log} aria-label="Conversation">
-   {!items.length&&<div className="moonEmpty"><i/>{show?"No recent messages":"Nothing new"}</div>}
+   {!items.length&&<div className="moonEmpty"><i/>{s.proof?(loading?"Loading…":"No saved messages here"):show?"No recent messages":"Nothing new"}</div>}
    {items.map(m=>{
     if(m.system)return <small key={m.id} className="moonSystem">{m.text} · {time(m.time)}</small>
     const original=items.find(x=>x.id===m.replyTo)

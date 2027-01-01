@@ -7,7 +7,7 @@ import {isChat,isNote,validImage,sealChat,readChat,appendChat,validThread,thread
 import cloud from './roomConfig'
 import {deviceChannel} from './deviceReports'
 import {moonpeek} from './moonpeek'
-import {archiveFor,savedPage} from './chatArchive'
+import {archiveFor,savedPage,recentMessage} from './chatArchive'
 import {restoreFor,validCursor} from './chatRestore'
 import {roomLive} from './roomLive'
 
@@ -81,7 +81,7 @@ function apply(base,op){
 }
 // A shared session already shows a local capture receipt. Leave the unread
 // marker for ordinary messages alone, including any earlier unread message.
-const incomingChat=()=>thread(state.data).filter(m=>m.by!==state.side&&m.moonpeek!==true).at(-1)?.id||''
+const incomingChat=()=>thread(state.data).filter(m=>recentMessage(m)&&m.by!==state.side&&m.moonpeek!==true).at(-1)?.id||''
 // Existing rooms have no preference until someone toggles the switch.
 const sharesUpdates=()=>!!state.paired&&state.shareVersions!==false
 function refresh(){
@@ -131,6 +131,16 @@ export function markSeen(){
 export async function digest(s){
  const data=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))
  return Array.from(new Uint8Array(data),v=>v.toString(16).padStart(2,'0')).join('')
+}
+// A local UI shortcut, never a room credential. Only the verifier is bundled.
+async function validEarlierProof(proof){
+ return typeof proof==='string'&&/^[0-9a-f]{64}$/.test(proof)&&await digest(proof)==='afc3e2127fbe61f633798094c8ace310236752220347324fde6b63bd80de61d0'
+}
+export async function earlierProof(value){
+ const pair=value.replace(/[\ufe0e\ufe0f]/gu,'')
+ if(pair.length!==4||[...pair].length!==2)return ''
+ const proof=await digest('moonrise-history/v1:'+pair)
+ return await validEarlierProof(proof)?proof:''
 }
 async function rpc(op,session,extra={}){
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000)
@@ -382,7 +392,7 @@ async function petMail(r){
   if(phone)info.chime=state.data.chimes?.[state.side==='host'?'guest':'host']
   if(paired&&r.room===petHandle&&r.value===tag)return {...info,unchanged:true}
   const data=state.queue.reduce(apply,state.data)
-  const list=paired?thread(data):[]
+  const list=paired?thread(data).filter(recentMessage):[]
   // Bound the decrypted cache to exactly the visible conversation. Identical
   // ciphertext survives a Room refresh, including reaction-only edits.
   const cache=new Map()
@@ -395,7 +405,7 @@ async function petMail(r){
   const chats=await Promise.all(list.map(async m=>({id:m.id,mine:m.by===state.side,...await cache.get(m.id).result,time:m.time,pending:pending.has(m.id),
    mineReaction:m[state.side+'Reaction']||'',otherReaction:m[other+'Reaction']||''})))
   const notice=data.opened?.[other]
-  if(paired&&notice){
+  if(paired&&notice&&recentMessage(notice)){
    const index=chats.findIndex(m=>m.time>notice.time)
    chats.splice(index<0?chats.length:index,0,{id:notice.id,system:true,time:notice.time,text:notice.phone?'Moonrise opened on the other phone':'Moonrise opened on the other PC'})
   }
@@ -420,16 +430,18 @@ async function petMail(r){
   try{restore.begin(state.data.recall);schedule();return {...info,accepted:true}}
   catch(e){return {...info,error:e.message}}
  }
- if(r.op==='history'){
+ if(r.op==='history'||r.op==='earlier'){
   if(!archive)return {...info,error:'History unavailable.'}
   const source=archive,secret=state.secret,side=state.side
   try{
+   const earlier=r.op==='earlier'
+   if(earlier&&(!await validEarlierProof(r.proof)||source!==archive))return {error:'History locked.'}
    const before=r.value?JSON.parse(r.value):null
    const skip=r.replyTo?JSON.parse(r.replyTo):[]
    if(!validCursor(before)||!Array.isArray(skip)||skip.length>200)throw Error()
    // Already saved pages remain readable if the disk fills up.
    try{await preserve(state.data)}catch{}
-   const page=await savedPage(await source.scope,before,new Set(skip))
+   const page=await savedPage(await source.scope,before,new Set(skip),earlier)
    const chats=await Promise.all(page.rows.reverse().map(async m=>{
     const mine=m.by===side,other=side==='host'?'guest':'host'
     try{return {id:m.id,mine,time:m.time,...await readChat(m,secret),
@@ -470,6 +482,8 @@ async function petMail(r){
  if(shot||r.op==='chat'||r.op==='thread-send'||r.op==='chime'){
   try{
    const sound=r.op==='chime'
+   if(!shot&&!sound&&typeof r.value==='string'&&await earlierProof(r.value.trim()))
+    return {...info,error:'This shortcut stays on your device.'}
    if(shot&&(!moon||!r.image?.startsWith('data:image/jpeg;base64,')))throw Error('Screenshot unavailable.')
    const meta={id:uid(),by:state.side,time:Date.now()}
    const value=sound?{...meta,coat:r.coat}:await sealChat({...meta,text:shot?'Moonpeek · Shared screen':r.value,image:r.image,replyTo:shot?'':r.replyTo},state.secret)

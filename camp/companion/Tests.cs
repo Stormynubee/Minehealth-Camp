@@ -154,7 +154,7 @@ public partial class Cat {
   Require(!pchat.moonButton.IsEnabled&&!pchat.chatMeowBtn.IsEnabled&&pchat.chatRoom=="","old room client blocked");
   var gate=new Cat(true);
   gate.EnsureChat();gate.chat.ShowActivated=false;gate.chat.Opacity=0;gate.chat.Show();
-  gate.ApplyChat(new Mailbox{paired=true,room="fixture",chats=new[]{new ChatLine{id="1",text="fixture"}}});
+  gate.ApplyChat(new Mailbox{paired=true,room="fixture",chats=new[]{new ChatLine{id="1",text="fixture",time=HistoryStart}}});
   gate.threadTag="unchanged";
   gate.ApplyChat(new Mailbox{paired=true,online=true,room="fixture",tag="unchanged",unchanged=true,typing=true});
   Require(gate.chatStatus.Text=="Typing…"&&gate.chats.Count==1,"typing without reloading history");
@@ -188,7 +188,8 @@ public partial class Cat {
    gate.newShortcut.Password==""&&gate.replyId==""&&gate.messages.Children.Count==0&&gate.chatRoom=="","dismiss clears private state");
   Require(gate.a.hiddenChat.Contains("1"),"exit remembers only message IDs");
   gate.ShowChat();
-  var hidden=new Mailbox{room="fixture",paired=true,online=true,chats=new[]{new ChatLine{id="1",text="prior"},new ChatLine{id="2",text="new"}}};
+  var hidden=new Mailbox{room="fixture",paired=true,online=true,chats=new[]{new ChatLine{id="0",text="restricted",time=HistoryStart-1},
+   new ChatLine{id="1",text="prior",time=HistoryStart},new ChatLine{id="2",text="new",time=HistoryStart+1}}};
   gate.ApplyChat(hidden);
   Require(gate.chats.Count==1&&gate.chats[0].text=="new","normal opening hides previous history");
   Require(CookiePair(" 🍪 🍪 ")&&CookiePair("🍪\ufe0f\u200b🍪\ufe0e")&&!CookiePair("🍪 text 🍪"),"cookie variants");
@@ -197,11 +198,17 @@ public partial class Cat {
   Require(gate.emojiSheet.Visibility==Visibility.Collapsed&&gate.search.Text==""&&gate.historyBar.IsVisible,"picker reveals and clears filters");
   gate.ApplyChat(hidden);
   Require(gate.question.Text==""&&gate.chats.Count==2,"cookie pair reveals history without sending");
+  Require(!gate.chats.Any(m=>m.id=="0")&&!gate.loadedIds.Contains("0"),"cookie never reveals earlier rows");
+  Require(EarlierProof("🍪🍪")==""&&EarlierProof("🎈🎈")=="","reject other gestures");
   gate.historyPages.Add("");gate.chats=new List<ChatLine>{new ChatLine{id="old",text="saved"}};
   gate.ApplyChat(hidden);
   Require(gate.chats.Single().id=="old"&&gate.liveButton.IsVisible,"poll preserves the saved page");
   gate.LatestChat();gate.ApplyChat(hidden);
   Require(gate.chats.Count==2&&gate.historyPages.Count==0,"return from archive");
+  gate.earlierProof="fixture";
+  gate.SetReply(gate.chats.First());
+  gate.MinimizeChat();
+  Require(!gate.Earlier&&!gate.showHistory&&gate.chats.Count==0&&gate.replyId=="","minimize clears earlier view");
   gate.HideChat();
   Require(!gate.showHistory&&gate.chats.Count==0,"relock after exit");
   gate.a.shortcut=SecretMatcher.Protect(testCode);

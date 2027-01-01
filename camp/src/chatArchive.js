@@ -2,6 +2,11 @@
 // rows enter it. A room handle, its secret and plaintext never go into the DB.
 import {sealChat,thread} from './roomChat'
 
+// Fixed UTC instant, shared by every device. Use the original sent time,
+// including after an offline replay, history repair or reinstall.
+export const historyStart=1798788937212
+export const recentMessage=m=>m.time>=historyStart
+
 let opening
 function database(){
  if(!opening)opening=new Promise((resolve,reject)=>{
@@ -63,11 +68,17 @@ export function archiveFor(secret,digest){
 function timeline(room,before){
  return IDBKeyRange.bound([room],before?[room,...before]:[room,[]],false,true)
 }
-export function savedPage(room,before,skip){
+export function savedPage(room,before,skip,earlier=false){
+ // Partition the index itself. Even a stale cursor cannot cross the boundary.
+ const edge=[room,historyStart]
+ const lower=earlier?[room]:edge
+ const upper=before?[room,...before]:earlier?edge:[room,[]]
+ if(before&&(before[0]<historyStart)!==earlier)throw Error('Wrong history cursor')
+ const range=IDBKeyRange.bound(lower,upper,false,true)
  return transaction('readonly',store=>{
   const page={rows:[],next:null}
   let size=0
-  const request=store.index('timeline').openCursor(timeline(room,before),'prev')
+  const request=store.index('timeline').openCursor(range,'prev')
   request.onsuccess=()=>{
    const cursor=request.result
    if(!cursor)return

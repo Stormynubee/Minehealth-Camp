@@ -410,7 +410,7 @@ with sync_playwright() as pl:
  handle=pet(old,'status')['room']
  assert pet(old,'notes',handle)['notes']==before and not pet(old,'reveal',handle,legacy['id']).get('plain')
  assert 'Older text' not in old.locator('body').inner_text() and 'Queued legacy' not in old.locator('body').inner_text()
- assert len(pet(old,'thread')['chats'])==6
+ assert len(pet(old,'thread')['chats'])==4  # Both earlier legacy messages are hidden.
  assert pet(old,'peek')['incomingId']==peek['incomingId']
  offline.clear()
  sync(old)
@@ -419,7 +419,9 @@ with sync_playwright() as pl:
  old.close()
  sync(b)
  wait(b,"JSON.parse(localStorage.getItem('camp.together.1')).data.thread?.length===5")
- assert pet(b,'thread')['chats'][0]['text']=='Older text'
+ assert len([m for m in pet(b,'thread')['chats'] if not m.get('system')])==3
+ assert 'Older text' not in str(pet(b,'thread')['chats'])
+ assert b.evaluate("JSON.parse(localStorage.getItem('camp.together.1')).data.thread.every(m=>m.body&&!m.text)")
  assert pet(b,'notes',rb)['notes']==before
  print('PASS existing and queued messages migrate out of Notes',flush=True)
  gif='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=='
