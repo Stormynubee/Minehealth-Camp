@@ -10,7 +10,7 @@ public partial class Cat {
  public class Mailbox {
   public string room="",error="",meowId="",incomingId,sentId;
   public bool mutual,shot;
-  public bool paired,online,quiet,accepted,unchanged,typing,retrying;
+  public bool paired,online,quiet,accepted,unchanged,typing,typingBlocked,retrying;
   public string tag="";
   public int pending,meowCoat;
   public long meowAt,meowTime;

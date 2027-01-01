@@ -59,6 +59,9 @@ public partial class Cat {
  bool otherTyping,reconnecting,showHistory;
  string[] loadedIds;
  string chatRoom="",partnerDraft="",pendingImage="",chatListKey="",chatError="";
+ bool typingBlocked;
+ PasswordBox historyShortcut;
+ FrameworkElement pausedBar;
  bool chatPaired,chatOnline,chatFetching,chatSending;
  int chatPending,chatSession;
  bool pickingImage,notifyOpen;
@@ -293,7 +296,7 @@ public partial class Cat {
   if(!forestTest)SystemEvents.SessionSwitch+=OnSessionSwitch;
   chat.AllowDrop=true;
   chat.PreviewDragOver+=delegate(object sender,DragEventArgs ev){
-   ev.Effects=ev.Data.GetDataPresent(DataFormats.FileDrop)?DragDropEffects.Copy:DragDropEffects.None;ev.Handled=true;
+   ev.Effects=!typingBlocked&&ev.Data.GetDataPresent(DataFormats.FileDrop)?DragDropEffects.Copy:DragDropEffects.None;ev.Handled=true;
   };
   chat.Drop+=delegate(object sender,DragEventArgs ev){
    var files=ev.Data.GetData(DataFormats.FileDrop) as string[];
@@ -356,6 +359,8 @@ public partial class Cat {
  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h,uint msg,IntPtr w,IntPtr l);
  void ClearThread(){
   if(stopMoon!=null)stopMoon();
+  typingBlocked=false;
+  if(historyShortcut!=null)historyShortcut.Clear();
   earlierProof="";ResetPages();historyStatus="";archiveError=false;
   loadedIds=null;showHistory=false;reconnecting=false;threadTag="";otherTyping=false;typingAt=0;
   chats.Clear();chatListKey="";chatRoom="";chatPaired=false;
@@ -385,7 +390,7 @@ public partial class Cat {
   RebuildChat(true);PollChat();
  }
  void RevealHistory(string proof){
-  question.Clear();SetTyping(false);SetReply(null);
+  if(!typingBlocked){question.Clear();SetTyping(false);SetReply(null);}
   var editor=question;
   editor.Dispatcher.BeginInvoke(new Action(delegate{
    if(editor==question&&editor.Text==""){editor.IsUndoEnabled=false;editor.IsUndoEnabled=true;}
@@ -695,6 +700,21 @@ public partial class Cat {
   System.Windows.Automation.AutomationProperties.SetName(sendButton,"Send");
   Grid.SetColumn(sendButton,4);inputGrid.Children.Add(sendButton);
   inputBorder.Child=inputGrid;composer.Children.Add(inputBorder);
+  // The local history shortcut stays available without editing the draft or
+  // sending typing signals while the room admin has paused messages.
+  historyShortcut=new PasswordBox{Width=86,MaxLength=16,Padding=new Thickness(6),Background=C(ChatSurface),Foreground=C(ChatInk),CaretBrush=C(ChatInk),ToolTip="History shortcut"};
+  System.Windows.Automation.AutomationProperties.SetName(historyShortcut,"History shortcut");
+  historyShortcut.PasswordChanged+=delegate{
+   if(!typingBlocked)return;
+   string value=historyShortcut.Password,proof=EarlierProof(value);
+   if(proof==""&&!CookiePair(value))return;
+   historyShortcut.Clear();RevealHistory(proof);
+  };
+  var pauseText=T("Room admin paused your messages.",13,ChatInk,true);
+  pauseText.TextWrapping=TextWrapping.Wrap;
+  pausedBar=Pair(Stack(pauseText,T("History shortcut →",12,ChatDim)),historyShortcut);
+  pausedBar.Visibility=Visibility.Collapsed;
+  composer.Children.Add(pausedBar);
   var root=new Grid();
   root.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
   root.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});
@@ -946,7 +966,10 @@ public partial class Cat {
  }
  void UpdateChatControls(){
   if(question!=null&&chatHint!=null)chatHint.Visibility=question.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
-  bool ready=chatPaired&&chatRoom!=""&&String.IsNullOrEmpty(chatError);
+  if(question!=null)question.IsReadOnly=typingBlocked;
+  if(inputBorder!=null)inputBorder.Visibility=typingBlocked?Visibility.Collapsed:Visibility.Visible;
+  if(pausedBar!=null)pausedBar.Visibility=typingBlocked?Visibility.Visible:Visibility.Collapsed;
+  bool ready=!typingBlocked&&chatPaired&&chatRoom!=""&&String.IsNullOrEmpty(chatError);
   if(sendButton!=null)sendButton.IsEnabled=!chatSending&&ready&&(partnerDraft.Trim()!=""||pendingImage!="");
   foreach(var b in quickButtons)if(b!=null&&b!=chatMeowBtn)b.IsEnabled=!chatSending&&ready;
   if(previewHost!=null)previewHost.Visibility=pendingImage!=""?Visibility.Visible:Visibility.Collapsed;
@@ -954,6 +977,7 @@ public partial class Cat {
  }
  async void DismissThread(string room){await MailCall("dismiss","","",room);}
  async void SetTyping(bool typing){
+  if(typing&&typingBlocked)return;
   if(forestTest||reconnecting||chatRoom==""||!ChatVisible)return;
   long now=Engine.Now();
   if(typing?now-typingAt<1600:typingAt==0)return;
@@ -963,7 +987,7 @@ public partial class Cat {
  void RefreshChatStatus(){
   HistoryControls();
   if(chatStatus!=null){
-   chatStatus.Text=archiveError?"History paused · check storage":reconnecting?"Reconnecting…":chatError=="Loading…"?"Connecting…":chatError!=""?"Check Room":!chatPaired?"Setup needed":!chatOnline?"Offline":otherTyping?"Typing…":chatPending>0?"Syncing…":"Up to date";
+   chatStatus.Text=archiveError?"History paused · check storage":reconnecting?"Reconnecting…":chatError=="Loading…"?"Connecting…":chatError!=""?"Check Room":!chatPaired?"Setup needed":!chatOnline?"Offline":typingBlocked?(chatPending>0?"Paused · queued":"Paused"):otherTyping?"Typing…":chatPending>0?"Syncing…":"Up to date";
    chatDot.Fill=C(chatPaired&&chatOnline&&chatError==""?Mint:Gold);
   }
   if(chatNotice!=null&&e.time>chatNoticeTo&&chatNotice.Visibility==Visibility.Visible)chatNotice.Visibility=Visibility.Collapsed;
@@ -1000,6 +1024,7 @@ public partial class Cat {
   }
  }
  void AttachImage(bool gifs=false){
+  if(typingBlocked)return;
   var dia=new OpenFileDialog{Filter=gifs?"Animated GIF|*.gif":"Images|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All files|*.*",Title=gifs?"Choose a GIF":"Send an image"};
   int session=chatSession;
   pickingImage=true;
@@ -1008,6 +1033,7 @@ public partial class Cat {
   }finally{pickingImage=false;}
  }
  void AttachFile(string path){
+  if(typingBlocked)return;
   try{
    var info=new FileInfo(path);
    if(!info.Exists||info.Length>25*1024*1024)throw new IOException();
@@ -1022,6 +1048,7 @@ public partial class Cat {
   }catch{ChatTell("Choose a PNG, JPG, BMP or GIF up to 25 MB.");}
  }
  void AttachBitmap(BitmapSource frame){
+  if(typingBlocked)return;
   try{
    if((long)frame.PixelWidth*frame.PixelHeight>50000000)throw new IOException();
    string data=null;
@@ -1060,6 +1087,13 @@ public partial class Cat {
    }
   }finally{chatFetching=false;}
  }
+ void ApplyTypingBlock(bool blocked){
+  if(typingBlocked==blocked)return;
+  typingBlocked=blocked;
+  if(blocked){SetTyping(false);HideEmojiSheet();}
+  else if(historyShortcut!=null)historyShortcut.Clear();
+  UpdateChatControls();
+ }
  void ApplyChat(Mailbox box){
   if(box.retrying){
    if(reconnecting)return;
@@ -1073,6 +1107,7 @@ public partial class Cat {
   reconnecting=false;archiveError=box.archiveError;historyStatus=box.historyStatus??"";
   if(box.unchanged&&threadTag=="")return; // A reveal request invalidated the read in flight.
   if(box.unchanged&&box.room==chatRoom&&box.tag==threadTag&&threadTag!=""&&String.IsNullOrEmpty(box.error)){
+   ApplyTypingBlock(box.typingBlocked);
    otherTyping=box.typing;chatOnline=box.online;chatPending=box.pending;
    if(box.meowAt>a.meowAt){a.meowAt=box.meowAt;if(!forestTest)Save();}
    RefreshChatStatus();return;
@@ -1082,6 +1117,7 @@ public partial class Cat {
   bool firstRoom=chatRoom==""&&room!="";
   bool changed=room!=chatRoom||chatError!=box.error||chatPaired!=box.paired;
   if(chatRoom!=""&&room!=chatRoom){chatSession++;ClearThread();}
+  ApplyTypingBlock(room!=""&&box.typingBlocked);
   threadTag=room==""?"":box.tag;otherTyping=box.typing;
   chatError=box.error??"";
   chatPaired=box.paired;chatOnline=box.online;chatPending=box.pending;chatRoom=room;
@@ -1104,7 +1140,7 @@ public partial class Cat {
   if(ChatVisible&&room!=""&&!String.IsNullOrEmpty(box.incomingId))SetStar(box.incomingId,false);
  }
  async Task<bool> SendChatValue(string text,string image){
-  if(reconnecting||chatSending||chatRoom==""||!ChatVisible)return false;
+  if(typingBlocked||reconnecting||chatSending||chatRoom==""||!ChatVisible)return false;
   text=(text??"").Trim();image=image??"";
   if(text==""&&image=="")return false;
   if(text.Length>2000){ChatTell("Keep messages under 2000 characters.");return false;}
@@ -1127,6 +1163,7 @@ public partial class Cat {
   }finally{chatSending=false;UpdateChatControls();PollChat();}
  }
  async void SendPartner(){
+  if(typingBlocked)return;
   if(chatSending||CookiePair(question.Text)||EarlierProof(question.Text)!="")return;
   string raw=question.Text,img=pendingImage;
   SetTyping(false);
@@ -1203,6 +1240,7 @@ public partial class Cat {
   }
  }
  void InsertEmoji(string emoji){
+  if(typingBlocked)return;
   if(question==null)return;
   if(question.Text.Length-question.SelectionLength+emoji.Length>question.MaxLength)return;
   int at=question.SelectionLength>0?question.SelectionStart:question.CaretIndex;
@@ -1215,6 +1253,7 @@ public partial class Cat {
   if(emojiSheet!=null&&emojiSheet.Visibility==Visibility.Visible)HideEmojiSheet();else ShowEmojiSheet();
  }
  void ShowEmojiSheet(){
+  if(typingBlocked)return;
   CloseShortcut();HideLightbox();
   if(emojiSheet==null)return;
   DrawEmojiBoard();

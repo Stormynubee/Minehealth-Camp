@@ -84,6 +84,13 @@ function apply(base,op){
 const incomingChat=()=>thread(state.data).filter(m=>recentMessage(m)&&m.by!==state.side&&m.moonpeek!==true).at(-1)?.id||''
 // Existing rooms have no preference until someone toggles the switch.
 const sharesUpdates=()=>!!state.paired&&state.shareVersions!==false
+const isAdmin=()=>state.paired&&state.side==='host'&&!state.mobile
+const paused=()=>state.data.guestPaused===true
+const blocked=()=>state.side==='guest'&&paused()
+const pauseNotice='The room admin paused your messages.'
+// Keep pre-existing offline sends on this device. Other changes, including
+// sharing receipts, must still sync while ordinary messages are paused.
+const held=op=>blocked()&&((isChat(op)&&!op.value.moonpeek)||(op.kind==='message'&&!op.value.emote))
 function refresh(){
  const data=state.queue.reduce(apply,state.data)
  const messages=data.messages.filter(isNote)
@@ -92,7 +99,7 @@ function refresh(){
  view={messages,star:incoming&&incoming!==localStorage.getItem(key+'.read')?incoming:'',tasks:data.tasks,focus:data.focus,side:state.side,paired:state.paired,expires:state.expires,code:state.paired?'':state.secret,
   unread:unread.length,latest:unread.at(-1)?.id,pending:state.queue.filter(op=>!privateOp(op)).length,muted:state.muted,watch:state.watch,
   pendingEmotes:state.queue.filter(op=>op.kind==='message'&&op.value.emote).map(op=>op.value.id),
-  shareVersions:sharesUpdates(),mobile:state.mobile,hostReady:!!phoneAuth,configured:!!cloud.url,login:!!state.auth,...info}
+  admin:isAdmin(),guestPaused:paused(),shareVersions:sharesUpdates(),mobile:state.mobile,hostReady:!!phoneAuth,configured:!!cloud.url,login:!!state.auth,...info}
  emit()
 }
 refresh()
@@ -210,6 +217,7 @@ async function readData(body,secret){
  if(!Array.isArray(value.messages)||!Array.isArray(value.tasks)||value.messages.length>60||value.tasks.length>100)throw Error('invalid')
  if(!value.messages.every(m=>valid(m)&&Number.isSafeInteger(m.time)&&typeof m.code==='string'&&m.code.length<=13000&&/^[. \/-]+$/.test(m.code)&&
   (m.text===undefined||(typeof m.text==='string'&&m.text.length<=2000))&&(m.image===undefined||validImage(m.image))))throw Error('invalid')
+ if(value.guestPaused!==undefined&&typeof value.guestPaused!=='boolean')throw Error('invalid')
  if(value.thread!==undefined&&!validThread(value.thread,valid))throw Error('invalid')
  for(const m of value.thread||[])for(const k of ['hostReaction','guestReaction'])
   if(m[k]!==undefined&&m[k]!==''&&!reactionSet.includes(m[k]))throw Error('invalid')
@@ -332,8 +340,8 @@ async function exchangeRoom(){
   // Also rewrite the previous release's mixed inbox on the next successful
   // exchange, even when this device has no new messages to send.
   if(state.paired){
-   const count=state.queue.length
-   const changed=count||state.data.messages.some(m=>!isNote(m))
+   const batch=new Set(state.queue.filter(op=>!held(op)))
+   const changed=batch.size||state.data.messages.some(m=>!isNote(m))
    const previous=state.data.recall
    let repair
    if(restore){
@@ -341,7 +349,7 @@ async function exchangeRoom(){
     catch{restore.failed();repair=null}
    }
    if(changed||repair!==undefined){
-    let data=await migrateChat(state.queue.slice(0,count).reduce(apply,state.data),state.secret)
+    let data=await migrateChat([...batch].reduce(apply,state.data),state.secret)
     if(repair!==undefined){
      data={...data}
      if(repair)data.recall=repair
@@ -359,10 +367,10 @@ async function exchangeRoom(){
     const w=await rpc('write',state,{expected:state.rev,payload})
     // The queue remains durable if this fails. Retry by message ID.
     await preserve(data)
-    save({...state,rev:w.rev,data,queue:state.queue.slice(count)})
+    save({...state,rev:w.rev,data,queue:state.queue.filter(op=>!batch.has(op))})
     restore?.committed(data.recall,previous)
     live?.signal('refresh')
-    if(state.queue.length)schedule()
+    if(state.queue.some(op=>!held(op)))schedule()
    }
   }
   status(r.paired?'Connected':'Waiting for teammate',true)
@@ -388,7 +396,7 @@ async function petMail(r){
  if(r.op==='thread'||r.op==='chat-list'){
   const pending=new Set(state.queue.filter(op=>isChat(op)||op.kind==='reaction').map(op=>op.value.id))
   lastThread=Date.now()
-  Object.assign(info,{tag,typing:!!live?.typing,pending:pending.size,archiveError,historyStatus:restore?.status||''})
+  Object.assign(info,{tag,typing:!!live?.typing&&(state.side==='guest'||!paused()),typingBlocked:blocked(),pending:pending.size,archiveError,historyStatus:restore?.status||''})
   if(phone)info.chime=state.data.chimes?.[state.side==='host'?'guest':'host']
   if(paired&&r.room===petHandle&&r.value===tag)return {...info,unchanged:true}
   const data=state.queue.reduce(apply,state.data)
@@ -456,6 +464,8 @@ async function petMail(r){
   decoded.clear();tag=uid()
   return {...info,accepted:true}
  }
+ if(blocked()&&(['write','chat','thread-send'].includes(r.op)||r.op==='typing'&&r.value==='1'))
+  return {...info,error:pauseNotice}
  if(r.op==='typing'){
   live?.signal(r.value==='1'?'typing':'stop')
   return {...info,accepted:true}
@@ -489,6 +499,7 @@ async function petMail(r){
    const value=sound?{...meta,coat:r.coat}:await sealChat({...meta,text:shot?'Moonpeek · Shared screen':r.value,image:r.image,replyTo:shot?'':r.replyTo},state.secret)
    if(r.room!==petHandle||!state.paired)throw Error('Room changed.')
    if(state.queue.length>=80)throw Error('Reconnect before sending more.')
+   if(!sound&&!shot&&blocked())throw Error(pauseNotice)
    if(!sound){
     const pending=state.queue.filter(op=>op.kind==='chat')
     if(pending.length>=60||pending.reduce((n,op)=>n+op.value.body.length,value.body.length)>620000)
@@ -564,6 +575,42 @@ export function startDuo(){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncRoom()})
 }
 
+// Only the initiating device can pass the server's pocket status check.
+// Commit moderation online against the observed revision. Never replay an
+// admin command from the offline queue against a future pairing.
+export async function manageRoom(action){
+ if(!isAdmin()||!['block','allow','remove','unlink'].includes(action))throw Error('Open the device that started this room.')
+ const secret=state.secret
+ await syncRoom()
+ if(active||!isAdmin()||secret!==state.secret||!info.online)throw Error('Reconnect to this room and try again.')
+ active=true
+ try{
+  const owner={mobile:true,auth:state.auth}
+  const current=await rpc('status',owner)
+  const expected=state.rev
+  if(current.rev!==expected)throw Error('conflict')
+  if(action==='unlink'){
+   if(!current.linked)throw Error('conflict')
+   await rpc('revoke',owner)
+  }else if(action==='remove'){
+   if(state.queue.length)throw Error('conflict')
+   await rpc('close',state,{expected})
+   await live?.signal('refresh')
+   save(blank());status('')
+   return
+  }else{
+   const data={...state.data,guestPaused:action==='block'}
+   const payload=await seal(data,secret)
+   if(payload.length>1048576)throw Error('size')
+   const result=await rpc('write',state,{expected,payload})
+   save({...state,data,rev:result.rev})
+  }
+  await live?.signal('refresh')
+ }catch(e){
+  if(e.message==='denied')throw Error('Could not verify the room admin. Refresh on the device that created this room.')
+  throw Error(explain(e))
+ }finally{active=false;schedule()}
+}
 // Only the initiating device may wrap the room key for its companion.
 export async function phoneLink(op,pcCode){
  if(state.mobile||state.side!=='host'||!state.paired)throw Error('Open the device that started the room.')

@@ -31,3 +31,13 @@
 @media(min-width:370px) and (max-width:640px){
  .skybar .bar .duoLink span{display:inline;font-size:12px}
 }
+.roomAdmin section{display:grid;gap:12px;min-width:0}
+.roomAdmin header{margin-bottom:0;padding-bottom:0;border:0}
+.roomAdmin .roomMember{display:flex;align-items:center;gap:12px;border-top:1px solid #455873;padding-top:12px}
+.roomAdmin .roomMember svg,.roomAdmin header>svg{color:#91ebd5}
+.roomAdmin .roomMember small{display:block;margin-top:4px}
+.roomAdmin small,.roomPause{line-height:1.5;color:var(--ink-muted)}
+.roomAdmin .removeMember{color:#ffc5b6;border-color:#a96560}
+.roomAdmin .adminConfirm,.roomPause{background:#362d40;border:1px solid #8e655f;padding:12px;border-radius:12px}
+.roomAdmin .adminConfirm p{font-size:14px;line-height:1.5}
+.roomAdmin .row button{flex:auto;white-space:normal}

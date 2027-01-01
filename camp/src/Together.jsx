@@ -9,7 +9,7 @@ import {send,onNative,win,phone} from './bridge'
 import {useDuo,startDuo,disconnect,change,preference,markSeen,syncRoom} from './duo'
 
 import {useTick,stamp} from './components/Pomodoro'
-import RoomConnect,{PocketLink} from './RoomConnect'
+import RoomConnect,{PocketLink,RoomAdmin} from './RoomConnect'
 import Item from './Items'
 
 function currentRound(d){
@@ -178,6 +178,7 @@ export default function Together(){
  if(!d.paired)return <><Cover/><RoomConnect d={d} Leave={Leave}/><Notes/></>
  return <><Cover paired/><div className="roomStatus"><i className={d.online?'lit':''}/><span role="status">{d.mobile&&phone?'Phone linked · ':''}{d.text}{d.pending?' · '+d.pending+' pending':''}</span>
  <button className="flat" aria-label="Refresh room" onClick={syncRoom}><RefreshCw size={15}/></button>
- {!d.mobile&&d.side==='host'&&<PocketLink/>}<Leave/></div>
+ {d.admin&&<><RoomAdmin d={d}/><PocketLink/></>}<Leave/></div>
+ {d.guestPaused&&<p className="roomPause" role="status">{d.side==='guest'?'The room admin paused your Moonrise messages. Queued messages will send when typing resumes.':'Partner typing is blocked in Moonrise.'}</p>}
  <div className={currentRound(d)==='active'?'duoGrid working':'duoGrid'}><div className="stack"><Tasks d={d}/><Round key={d.focus?.id} d={d}/></div><div className="stack"><Notes/><Stickers d={d}/><AfterExit/></div></div></>
 }

@@ -161,6 +161,15 @@ public partial class Cat {
   gate.ApplyChat(new Mailbox{paired=true,online=true,room="fixture",tag="unchanged",unchanged=true});
   Require(gate.chatStatus.Text=="Up to date","typing stopped");
   gate.question.Text="draft";
+  gate.ApplyChat(new Mailbox{paired=true,online=true,room="fixture",tag="unchanged",unchanged=true,typingBlocked=true});
+  gate.InsertEmoji("✨");
+  Require(gate.question.IsReadOnly&&gate.pausedBar.IsVisible&&!gate.sendButton.IsEnabled&&gate.quickButtons.All(x=>!x.IsEnabled),"admin pauses composer and quick sends");
+  Require(!gate.SendChatValue("test","").Result&&gate.question.Text=="draft","blocked send preserves draft");
+  gate.historyShortcut.Password="🍪🍪";
+  Require(gate.showHistory&&gate.historyShortcut.Password==""&&gate.question.Text=="draft","local history while paused");
+  gate.showHistory=false;
+  gate.ApplyChat(new Mailbox{paired=true,online=true,room="fixture",chats=new[]{new ChatLine{id="1",text="fixture",time=HistoryStart}}});
+  Require(!gate.question.IsReadOnly&&gate.sendButton.IsEnabled&&!gate.pausedBar.IsVisible,"allow typing restores composer");
   gate.ApplyChat(new Mailbox{retrying=true});
   Require(gate.UpdateBlocked()&&gate.chatStatus.Text=="Reconnecting…"&&gate.question.Text=="draft"&&!gate.sendButton.IsEnabled,"preserve drafts during handoff");
   gate.ApplyChat(new Mailbox{paired=true,online=true,room="fixture",chats=gate.chats.ToArray()});

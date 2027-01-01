@@ -48,7 +48,9 @@ with sync_playwright() as pl:
      base['expires']=(datetime.now(timezone.utc)+timedelta(minutes=10)).isoformat()
      auth.update(pt=r['ticket'],box=r['payload'],until=base['expires'])
      return reply(**base)
-    if op=='status' and key in (owner,auth.get('android')):return reply(**base)
+    if op=='status' and key in (owner,auth.get('android')):
+     if auth.get('denyAdmin'):return reply(error='denied')
+     return reply(**base)
     if op=='claim_pc' and key==owner and auth.get('pt')==r['ticket']:
      auth['pc_digest']=r['payload']
      return reply(**base,box=auth['box'],body=db['body'])
@@ -60,7 +62,7 @@ with sync_playwright() as pl:
      auth.pop('mobile',None)
      auth.pop('pc_digest',None)
      auth.pop('until',None)
-     return reply(**base)
+     return reply(**{**base,'linked':False})
     if key!=auth.get('mobile'):return reply(error='denied')
     if op=='ack':return reply(**base)
    if op=='setup' and key==owner:
@@ -621,7 +623,77 @@ with sync_playwright() as pl:
  assert pet(a,'status')['room']==standalone
  assert pet(a,'thread')['chats'][-2]['text']=='Standalone test'
  print('PASS standalone room, notices, reactions and return to Camp',flush=True)
- click(a,'Disconnect')
+ # The original device administers the room. Guest and linked clients cannot.
+ assert not b.get_by_role('button',name='Admin panel').count()
+ assert not pet(b,'block',rb).get('accepted')
+ click(a,'My phone')
+ click(a,'Create phone code')
+ mobile=page(phone=True)
+ mobile.locator('.duoLink').click()
+ scan(mobile,a)
+ click(a,'Close phone link')
+ click(mobile,'Link this phone')
+ mobile.locator('.sharedList').wait_for()
+ assert not mobile.get_by_role('button',name='Admin panel').count()
+ click(a,'Admin panel')
+ panel=a.get_by_role('dialog',name='Room admin panel')
+ panel.get_by_text('My phone',exact=True).wait_for()
+ panel.get_by_text('My PC',exact=True).wait_for()
+ for w in [320,390,1056]:
+  a.set_viewport_size({'width':w,'height':720})
+  assert panel.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+ click(panel,'Remove partner')
+ click(panel,'Cancel')
+ assert db['paired']
+ # Even a previously loaded panel needs a fresh owner check on the action.
+ auth['denyAdmin']=True
+ click(panel,'Block typing')
+ panel.get_by_role('alert').wait_for()
+ assert not a.locator('.roomPause').count()
+ del auth['denyAdmin']
+ offline.add(b)
+ assert pet(b,'thread-send',rb,'Held offline')['accepted']
+ click(panel,'Block typing')
+ panel.get_by_text('Typing blocked',exact=False).wait_for()
+ offline.clear()
+ sync(mobile)
+ mobile.locator('.roomPause').wait_for()
+ sync(b)
+ b.locator('.roomPause').wait_for()
+ assert pet(b,'thread')['typingBlocked'] and not pet(a,'thread')['typingBlocked']
+ for op in ['typing','chat','write','thread-send']:
+  assert 'paused' in pet(b,op,rb,'1')['error']
+ assert pet(b,'thread-send',rb,'',image=testimg).get('error')
+ assert pet(a,'thread-send',ra,'Host still sends')['accepted']
+ flush(a)
+ add(b,'Allowed quest')
+ wait(b,"JSON.parse(localStorage.getItem('camp.together.1')).queue.length===1")
+ sync(a)
+ a.get_by_text('Allowed quest',exact=True).wait_for()
+ assert 'Held offline' not in str(pet(a,'thread'))
+ b.goto(url+'worker.html')
+ wait(b,"window.workerStatus===''")
+ assert pet(b,'thread')['typingBlocked'] and pet(b,'chat',rb,'blocked').get('error')
+ click(panel,'Allow typing')
+ panel.get_by_text('Typing allowed',exact=False).wait_for()
+ sync(b)
+ flush(b)
+ sync(a)
+ wait(a,"JSON.parse(localStorage.getItem('camp.together.1')).data.thread.length===11")
+ assert str(pet(a,'thread')).count('Held offline')==1
+ assert pet(b,'typing',rb,'1')['accepted']
+ b.goto(url+'#Together')
+ b.locator('.sharedList').wait_for()
+ click(panel,'Remove linked device')
+ click(panel,'Confirm unlink')
+ panel.get_by_text('No extra device linked.').wait_for()
+ sync(mobile)
+ mobile.get_by_label('Phone setup or link code').wait_for()
+ mobile.close()
+ assert db['paired'] and 'mobile' not in auth
+ click(panel,'Remove partner')
+ click(panel,'Close room and remove')
+ print('PASS host panel, offline hold, browser and worker gates, resume, link revoke and room removal')
  a.get_by_text('Create invite').first.wait_for()
  sync(b)
  b.get_by_label('Team invitation').wait_for()
@@ -699,6 +771,16 @@ with sync_playwright() as pl:
  flush(pc)
  sync(b)
  b.get_by_text('Linked PC exercise',exact=True).wait_for()
+ click(host,'Admin panel')
+ host.get_by_role('dialog',name='Room admin panel').get_by_text('My PC',exact=True).wait_for()
+ assert not pc.get_by_role('button',name='Admin panel').count()
+ click(host,'Block typing')
+ host.get_by_role('button',name='Allow typing').wait_for()
+ sync(b)
+ b.locator('.roomPause').wait_for()
+ click(host,'Allow typing')
+ host.get_by_role('button',name='Block typing').wait_for()
+ click(host,'Close admin panel')
  click(pc,'Unlink PC')
  pc.get_by_text('Create invite',exact=True).wait_for()
  sync(b)

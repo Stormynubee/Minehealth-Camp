@@ -1,8 +1,8 @@
 import React,{useEffect,useRef,useState} from 'react'
-import {ArrowRight,Check,ClipboardPaste,Copy,LockKeyhole,Monitor,Plus,ScanLine,Smartphone,X} from 'lucide-react'
+import {ArrowRight,Check,ClipboardPaste,Copy,LockKeyhole,Monitor,Plus,ScanLine,ShieldCheck,Smartphone,X} from 'lucide-react'
 import {QRCodeCanvas} from 'qrcode.react'
 import PairQR,{Scanner,pairingKey} from './PairQR'
-import {activateHost,issueHostCode,phoneLink,claimPhone,canHost,connect,validRoomCode,syncRoom} from './duo'
+import {activateHost,issueHostCode,phoneLink,claimPhone,canHost,connect,validRoomCode,manageRoom,syncRoom} from './duo'
 import {phone} from './bridge'
 import {uid} from './store'
 import {stamp} from './components/Pomodoro'
@@ -66,6 +66,42 @@ function DeviceSetup(){
  <button disabled={busy} onClick={()=>run(()=>set('DESK-'+uid().match(/.{4}/g).join('-')))}>Join my phone’s room</button>
  </>}
  {notice}</div>
+}
+
+export function RoomAdmin({d}){
+ const modal=useRef()
+ const {run,busy,notice,warn}=useAction()
+ const [linked,setLinked]=useState(null),[confirm,setConfirm]=useState('')
+ const own=phone?'My phone':'My PC',extra=phone?'My PC':'My phone'
+ const check=()=>run(async()=>{
+  setLinked(null)
+  setLinked((await phoneLink('status')).linked)
+ })
+ const act=action=>run(async()=>{
+  setConfirm('')
+  await manageRoom(action)
+  if(action==='unlink')setLinked(false)
+ })
+ const paused=d.guestPaused
+ return <><button className="phoneLink" onClick={()=>{modal.current.showModal();check()}}>Admin panel</button>
+ <dialog ref={modal} className="prefs pocket roomDialog roomAdmin" aria-label="Room admin panel" onClose={()=>{setConfirm('');warn('')}}><section>
+ <header><ShieldCheck size={22}/><h2>Admin panel</h2><button className="flat" aria-label="Close admin panel" onClick={()=>modal.current.close()}><X size={19}/></button></header>
+ <div className="roomMember">{phone?<Smartphone/>:<Monitor/>}<div><b>{own}</b><small>Room admin · This device</small></div></div>
+ {notice}
+ {linked===null?<p role="status">{busy?'Checking linked devices…':<button onClick={check}>Retry</button>}</p>:<>
+ <div className="roomMember"><Monitor/><div><b>My partner’s PC</b><small role="status">{paused?'Typing blocked':'Typing allowed'} · Guest</small></div></div>
+ <div className="row"><button disabled={busy||!!confirm} onClick={()=>act(paused?'allow':'block')}>{paused?'Allow typing':'Block typing'}</button>
+ <button disabled={busy||!!confirm} className="removeMember" onClick={()=>setConfirm('remove')}>Remove partner</button></div>
+ <small>Blocks new Moonrise messages and typing indicators after sync on updated apps. Queued messages wait until you allow typing. Study tools stay available.</small>
+ {linked?<><div className="roomMember">{phone?<Monitor/>:<Smartphone/>}<div><b>{extra}</b><small>Linked to me</small></div></div>
+ <button disabled={busy||!!confirm} className="removeMember" onClick={()=>setConfirm('unlink')}>Remove linked device</button></>:<small>No extra device linked.</small>}
+ {confirm?<div className="adminConfirm" role="alert">
+ <b>{confirm==='remove'?'Close the room for everyone?':'Unlink '+extra+'?'}</b>
+ <p>{confirm==='remove'?'Removing your partner closes this two-person room, clears shared tasks and messages from the server and disconnects any linked device. You lose access to this room’s history. Existing copies may remain. A new invite is required to rejoin.':'The linked device loses room access. Both room members stay connected. Personal sync is separate.'}</p>
+ <div className="row"><button autoFocus onClick={()=>setConfirm('')}>Cancel</button><button className="removeMember" onClick={()=>act(confirm)}>{confirm==='remove'?'Close room and remove':'Confirm unlink'}</button></div></div>:
+ <button className="textbtn" disabled={busy} onClick={check}>{busy?'Updating…':'Refresh devices'}</button>}
+ </>}
+ </section></dialog></>
 }
 
 export function PocketLink(){

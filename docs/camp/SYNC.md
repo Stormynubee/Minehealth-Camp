@@ -100,6 +100,16 @@ Together connects an Android host to an invited Windows PC, or two Windows PCs w
 4. Open **Room** on the host and create an invite. Send the DUO code privately. The other person has 15 minutes to join. Each person chooses whether to share distraction alerts during a focus round. **Stop partner alerts** leaves local reminders on.
 5. To link your own phone, open **Room → My phone** on the host. Enter the one-time phone code in Room on Android within ten minutes. Unlinking the phone leaves the two PCs connected.
 
+### Room admin panel
+
+On the PC or Android phone that issued the invite, open **Room → Admin panel**. The device list shows membership by role. A paired room has one guest PC and at most one extra device on the host side. Use **Refresh devices** to recheck that link. The list does not track who is online or identify people sharing a device.
+
+- **Block typing** pauses new guest messages, replies, photos, GIFs and typing signals in Moonrise after the guest syncs. Existing drafts stay in the open chat. The guest can use the local History shortcut field. Reactions, Meow, Moonpeek controls, study tools and the ability to leave remain available.
+- **Allow typing** restores the composer. Messages queued before the guest received the pause are held locally and send automatically after sync resumes. A send committed before the pause can still arrive.
+- **Remove linked device** revokes the extra device’s room credential. Personal sync is separate. **Remove partner** closes this two-person room, revokes the guest and linked device, clears shared server data and ends access to that room’s history. A new invitation starts a fresh room. Neither operation remotely wipes offline copies. Both require confirmation.
+
+Use Camp and Miso 3.7.49 with web build 37 or later on all devices. Admin actions require an online host credential check. The pause is a preference inside the encrypted room and is enforced by updated clients. An older or modified client can ignore it. Use removal to revoke server access. The existing Disconnect action remains available to either participant.
+
 ### Moonrise on a linked phone
 
 After linking in Room, open **Settings → Quick access**, type `cookie` and tap the arrow. Personal Device sync alone cannot grant access. Use the bell to turn on a silent star notification and allow notifications in Android settings. The gear star stays until you open Moonrise on that phone. Delivery can pause while Android suspends the app. Open Camp to catch up. A recent private meow can play while Moonrise is open.
