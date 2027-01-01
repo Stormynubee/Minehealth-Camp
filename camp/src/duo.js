@@ -585,7 +585,7 @@ async function petMail(r){
   decoded.clear();tag=uid()
   return {...info,accepted:true}
  }
- if(blocked()&&(['write','chat','thread-send'].includes(r.op)||r.op==='typing'&&r.value==='1'))
+ if(blocked()&&(['write','chat','thread-send','request'].includes(r.op)||r.op==='typing'&&r.value==='1'))
   return {...info,error:pauseNotice}
  if(r.op==='typing'){
   live?.signal(r.value==='1'?'typing':'stop')
