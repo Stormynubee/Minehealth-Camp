@@ -894,6 +894,7 @@ with sync_playwright() as pl:
  click(panel,'Remove linked device')
  click(panel,'Confirm unlink')
  panel.get_by_text('No extra device linked.').wait_for()
+ mobile.goto(url+'#Together')
  sync(mobile)
  mobile.get_by_label('Phone setup or link code').wait_for()
  mobile.close()
