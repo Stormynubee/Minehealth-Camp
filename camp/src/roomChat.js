@@ -6,6 +6,17 @@ const legacy=m=>m.text!==undefined||m.image!==undefined
 export const isChat=op=>op.kind==='chat'||(op.kind==='message'&&legacy(op.value))
 export const isNote=m=>!legacy(m)
 export const validImage=s=>typeof s==='string'&&s.length<=200000&&(s===''||/^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(s))
+export const requestKinds={feature:'Feature',bug:'Bug',other:'Other'}
+export function requestDraft(raw){
+ const match=/^\s*\/[ \t]*req(?:uest)?(?=\s|$)/i.exec(raw)
+ return match?raw.slice(match[0].length).trim():null
+}
+export function requestDetails(value){
+ if(!value||!Object.hasOwn(requestKinds,value.kind)||typeof value.text!=='string')throw Error('Choose a request category and enter a description.')
+ const text=value.text.trim()
+ if(!text||text.length>500)throw Error('Use a description of 1–500 characters.')
+ return {kind:value.kind,text}
+}
 function chatBody(text='',image='',replyTo=''){
  if(typeof text!=='string'||(!text.trim()&&!image))throw Error('Write a message or add an image.')
  if(text.length>2000)throw Error('Keep messages under 2000 characters.')
@@ -26,7 +37,9 @@ const params=(m,iv)=>({name:'AES-GCM',iv,additionalData:utf8.encode(JSON.stringi
 export async function sealChat(m,secret){
  const {id,by,time}=m
  const iv=crypto.getRandomValues(new Uint8Array(12))
- const body=chatBody(m.text,m.image,m.replyTo)
+ const request=m.request&&requestDetails(m.request)
+ const body=chatBody(request?`Request · ${requestKinds[request.kind]}\n${request.text}`:m.text,m.image,m.replyTo)
+ if(request)body.requestKind=request.kind
  // Older clients can still read the caption and the rest of the conversation.
  if(body.image.startsWith('data:image/gif;')){
   body.gif=body.image;body.image=''
@@ -43,8 +56,12 @@ export async function readChat(m,secret){
  if(!m.body)return chatBody(m.text,m.image,m.replyTo)
  const bytes=Uint8Array.from(atob(m.body),c=>c.charCodeAt(0))
  const plain=await crypto.subtle.decrypt(params(m,bytes.subarray(0,12)),await key(secret),bytes.subarray(12))
- const {text,image,replyTo,gif,noCaption}=JSON.parse(new TextDecoder().decode(plain))
- return chatBody(gif&&noCaption?'':text,gif||image,replyTo)
+ const {text,image,replyTo,gif,noCaption,requestKind}=JSON.parse(new TextDecoder().decode(plain))
+ const body=chatBody(gif&&noCaption?'':text,gif||image,replyTo)
+ const prefix=`Request · ${requestKinds[requestKind]}\n`
+ if(Object.hasOwn(requestKinds,requestKind)&&!body.image&&!body.replyTo&&body.text.startsWith(prefix))
+  body.request=requestDetails({kind:requestKind,text:body.text.slice(prefix.length)})
+ return body
 }
 export function appendChat(list=[],m){
  if(list.some(x=>x.id===m.id))return list

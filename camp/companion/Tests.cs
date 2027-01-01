@@ -767,7 +767,7 @@ public partial class Cat {
  }
  public static int Tests(){
    try{
-    CheckLectures();CheckDailyGoals();CheckWater();CheckSignIn();CheckPlayground();CheckCoach();CheckMeditation();CheckChatRecovery();CheckStar();TestRoomEngine();
+    CheckLectures();CheckDailyGoals();CheckWater();CheckSignIn();CheckPlayground();CheckCoach();CheckMeditation();CheckRequestComposer();CheckChatRecovery();CheckStar();TestRoomEngine();
     var cat=new Cat(true);var a=cat.a;var e=cat.e;
     int n=0;
     Require(Engine.Days.Length==22&&Engine.All.Length==128&&Engine.All.Count(b=>b.optional)==15,"source calendar");

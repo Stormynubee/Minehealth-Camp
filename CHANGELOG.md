@@ -1,5 +1,10 @@
 # Camp release history
 
+## Moonrise request inbox
+
+- Type `/request` or `/req` in Moonrise and submit a feature idea, bug report, or other request. It appears in the chat and in the room host’s Camp home inbox. On Windows, right-click a pet and choose **Request inbox** while Camp is running to open it directly.
+- The host can resolve or reopen requests from Camp. Requests are encrypted and stay in the inbox independently of chat history. The inbox holds 24 requests and clears the oldest resolved ones first as new requests arrive.
+
 ## Web build 25 and Miso 3.7.38 | Chat stays open
 
 - Moonrise chat, emotes, meows, reactions, photos and stars stay available at any time on every paired device, including during study blocks and exams. The temporary break-only chat lock from web build 24 and desktop 3.7.37 is removed.

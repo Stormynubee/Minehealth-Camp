@@ -91,6 +91,7 @@ public partial class Cat {
    HasDropShadow=false,SnapsToDevicePixels=true};
   Shortcut(menu,"Features","M2,2 H7 V7 H2 Z M11,2 H16 V7 H11 Z M2,11 H7 V16 H2 Z M11,11 H16 V16 H11 Z",OpenFeatures);
   Shortcut(menu,"Today’s goals","M3,16 V2 L15,5 3,10",OpenDailyGoals);
+  if(Linked&&camp.requestInbox)Shortcut(menu,"Request inbox","M2,4 H16 V14 H2 Z M2,9 H6 L7,11 H11 L12,9 H16",()=>RequestCamp("request-inbox"),true);
   Divide(menu);
   if(who==Pet.Mochi){
    Command(menu,PracticeLabel,Box(MenuLabel(PracticeLabel,15,Ink,true),Mint,9,8,Mint),1,46,()=>StudyOne(false));

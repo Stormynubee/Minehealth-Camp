@@ -3,6 +3,7 @@ import {ArrowRight,ChevronLeft,ImagePlus,Smile,Send,Reply,X,Bell,BellOff} from '
 import {phoneChat,useDuo,syncRoom,earlierProof} from './duo'
 import {onNative,send,status as deviceStatus,watchSync} from './bridge'
 import RoomActivity from './RoomActivity'
+import {requestDraft,requestKinds} from './roomChat'
 import {completedName,EmoteTray,encodePackNames,packCompletion,PackSuggestions,packsAvailable,pickerValue,withPacks} from './MoonPacks'
 import './pocketChat.css'
 
@@ -108,8 +109,12 @@ function Conversation({mode,close}){
  const [error,tell]=useState(''),[alerts,notify]=useState(()=>localStorage.getItem(alertsKey)==='1')
  const [cool,setCool]=useState(0),[faces,setFaces]=useState(null)
  const [caret,setCaret]=useState(null),[active,setActive]=useState(-1)
- const dismissed=useRef(null)
- const completion=useMemo(()=>board||busy?null:packCompletion(text,caret),[board,busy,text,caret])
+ const [request,setRequest]=useState(null)
+ const requestInput=useRef(),dismissed=useRef(null)
+ const draft=requestDraft(text)
+ const completion=useMemo(()=>board||busy||draft!==null?null:packCompletion(text,caret),[board,busy,draft,text,caret])
+ useEffect(()=>{if(request)requestInput.current?.focus()},[!!request])
+ function closeRequest(){setRequest(null);tell('');requestAnimationFrame(()=>input.current?.focus())}
  function trackCaret(el,changed=false){
   const at=el.selectionStart===el.selectionEnd?el.selectionStart:null
   if(at!==dismissed.current)dismissed.current=null
@@ -254,9 +259,13 @@ function Conversation({mode,close}){
    }catch{if(!s.closed)setStatus('Reconnecting…')}
    finally{reading=false}
   }
-  const off=onNative(e=>{if(e.type==='chat-close'&&!picking.current)close()})
+  const off=onNative(e=>{
+   if(e.type!=='chat-close'||picking.current)return
+   if(dialog.current?.querySelector('.moonRequestForm')){if(!s.sending)closeRequest()}
+   else close()
+  })
   const hide=()=>{if(!document.hidden)picking.current=false;else if(!picking.current)close()}
-  const key=e=>{if(e.target.closest?.('.activityEditor'))return
+   const key=e=>{if(e.target.closest?.('.activityEditor,.moonRequestForm'))return
   if(e.key==='Escape'&&e.target===input.current&&input.current.hasAttribute('aria-controls'))return
   if(e.key==="'"||e.key==='Escape'){e.preventDefault();close()}}
   document.addEventListener('visibilitychange',hide)
@@ -276,12 +285,12 @@ function Conversation({mode,close}){
   }
  },[])
  async function action(op,value='',replyTo='',media=''){
-  if(busy||!s.room||s.closed)return
-  setBusy(true);tell('')
+  if(busy||s.sending||!s.room||s.closed)return
+  s.sending=true;setBusy(true);tell('')
   try{
    const result=await phoneChat(op,{room:s.room,value,replyTo,image:media,coat:0})
    if(!result.accepted)throw Error('Check the Room link.')
-   if(op==='thread-send'){
+    if(op==='thread-send'||op==='request'){
     if(result.sentId){
      if(s.closed){
       const ids=prior();ids.add(result.sentId)
@@ -289,16 +298,22 @@ function Conversation({mode,close}){
      }else if(!s.ids?.includes(result.sentId))s.ids=[...(s.ids||[]),result.sentId]
     }
     if(s.proof||s.pages.length||loading)latest()
-    edit('');attach('');quote(null);typing(false)
+    edit('');typing(false)
+    if(op==='request')closeRequest()
+    else{attach('');quote(null)}
    }
    if(op==='chime')setCool(600)
    select('');toggle(false)
    if(log.current)log.current.scrollTop=log.current.scrollHeight
   }catch(e){tell(e.message)}
-  finally{setBusy(false)}
+  finally{s.sending=false;setBusy(false)}
  }
  function submit(e){
   e.preventDefault()
+  if(draft!==null){
+   if(!s.room)return tell('Check the Room link.')
+   toggle(false);typing(false);tell('');setRequest({kind:'feature',text:draft});return
+  }
   const value=encodePackNames(text)
   if(value.length>2000)return tell(tooLong)
   if(value.trim()||image)action('thread-send',value,reply?.id,image)
@@ -316,14 +331,27 @@ function Conversation({mode,close}){
   send('room-alerts',{enabled:!alerts})
   notify(!alerts)
  }
- return <dialog ref={dialog} className="moonPhone" aria-label="Moonrise" onCancel={e=>{e.preventDefault();close()}}>
+ return <dialog ref={dialog} className="moonPhone" aria-label="Moonrise" onCancel={e=>{e.preventDefault();if(request){if(!busy)closeRequest()}else close()}}>
   <header>
    <button onClick={close} aria-label="Close Moonrise"><ChevronLeft/></button>
    <div><strong>Moonrise</strong><small role="status">{status}</small>{partner&&<small className="partnerStatus" dir="auto">{partner}</small>}</div>
    <RoomActivity compact/>
    {native&&<button onClick={setAlerts} aria-label="Star notifications" aria-pressed={alerts}>{alerts?<Bell/>:<BellOff/>}</button>}
   </header>
-  {show&&<div role="group" className="moonHistory" aria-label="Saved history">
+   {request&&<form className="moonRequestForm" aria-label="New request" onSubmit={e=>{e.preventDefault();const trimmed=request.text.trim();if(!trimmed||trimmed.length>500)return tell('Use a description of 1–500 characters.');action('request',JSON.stringify({...request,text:trimmed}))}}>
+    <h2>New request</h2>
+    <small>This posts to Moonrise and the room host’s request inbox.</small>
+    <label htmlFor="moon-request-category">Category</label>
+    <select id="moon-request-category" disabled={busy} value={request.kind} onChange={e=>setRequest({...request,kind:e.target.value})}>
+     {Object.entries(requestKinds).map(([kind,label])=><option key={kind} value={kind}>{label}</option>)}
+    </select>
+    <label htmlFor="moon-request-description">Description</label>
+    <textarea id="moon-request-description" ref={requestInput} rows={5} readOnly={busy} value={request.text} onChange={e=>{setRequest({...request,text:e.target.value});tell('')}}/>
+    <small>{request.text.trim().length} / 500</small>
+    {error&&<small role="alert">{error}</small>}
+    <div><button type="button" disabled={busy} onClick={closeRequest}>Cancel</button><button disabled={busy}>{busy?'Queueing request…':'Send request'}</button></div>
+   </form>}
+   {show&&<div hidden={!!request} role="group" className="moonHistory" aria-label="Saved history">
    <div>
     <button disabled={loading||!!page&&!page.next} onClick={()=>browse(true)}>{page&&!page.next?'Oldest':'Older'}</button>
     {page&&(!s.proof||s.pages.length>1)&&<button disabled={loading} onClick={()=>browse(false)}>Newer</button>}
@@ -332,7 +360,7 @@ function Conversation({mode,close}){
    </div>
    <small>{loading?'Loading…':savedStatus||(s.proof?'Earlier messages':page?'Saved messages · page '+s.pages.length:'History unlocked · latest messages')}</small>
   </div>}
-  <section className="moonLog" ref={log} aria-label="Conversation">
+  <section hidden={!!request} className="moonLog" ref={log} aria-label="Conversation">
    {!items.length&&<div className="moonEmpty"><i/>{s.proof?(loading?"Loading…":"No saved messages here"):show?"No recent messages":"Nothing new"}</div>}
    {items.map(m=>{
     if(m.system)return <small key={m.id} className="moonSystem">{m.text} · {time(m.time)}</small>
@@ -341,7 +369,7 @@ function Conversation({mode,close}){
      <button className="moonBubble" onClick={()=>select(selected===m.id?'':m.id)} aria-expanded={selected===m.id}>
       {original&&<small>↳ {rich(original.text.slice(0,65),faces)||'Image'}</small>}
       {m.image&&<img src={m.image} alt="Attachment" onLoad={()=>{if(log.current&&m===items.at(-1))log.current.scrollTop=log.current.scrollHeight}}/>}
-      <MessageText text={m.text} faces={faces}/>
+       {m.request?<><strong>{requestKinds[m.request.kind]} request</strong>{'\n'}{m.request.text}</>:<MessageText text={m.text} faces={faces}/>}
      </button>
      <small>{rich(m.mineReaction,faces)}{rich(m.otherReaction,faces)} {page&&new Date(m.time).toLocaleDateString()} {time(m.time)}{m.mine?(m.pending?' · Queued':'  ✓'):''}</small>
      {selected===m.id&&<div className="moonReact">
@@ -351,7 +379,7 @@ function Conversation({mode,close}){
     </article>
    })}
   </section>
-  <footer>
+   <footer hidden={!!request}>
    {native&&alerts&&!permissions.notify&&<small role="status">Allow notifications in Android settings for star alerts.</small>}
    {error&&<small role="alert">{error}</small>}
    {reply&&<div className="moonPreview"><span>↳ {reply.text||'Image'}</span><button aria-label="Cancel reply" onClick={()=>quote(null)}><X/></button></div>}
@@ -366,7 +394,7 @@ function Conversation({mode,close}){
     <input type="file" hidden ref={picker} accept="image/*" onCancel={()=>{picking.current=false}} onChange={fileChosen}/>
     <button type="button" aria-label="Photo or GIF" disabled={busy} onClick={()=>{picking.current=true;picker.current.click()}}><ImagePlus size={21}/></button>
     <button type="button" aria-label="Emoji" disabled={busy} aria-pressed={board} onClick={()=>toggle(!board)}><Smile size={21}/></button>
-    <textarea rows={1} maxLength={2000} ref={input} autoComplete="off" spellCheck={false} value={text} disabled={busy} placeholder={packsAvailable?"Message · / or : for emotes":"Write a message…"} aria-label="Message"
+    <textarea rows={1} maxLength={2000} ref={input} autoComplete="off" spellCheck={false} value={text} disabled={busy} placeholder={packsAvailable?"Message · / or : for emotes":"Write a message…"} title="Type /request to open a request form" aria-label="Message"
      aria-autocomplete={packsAvailable?'list':undefined} aria-controls={completion?'moon-emote-list':undefined}
      aria-activedescendant={completion&&active>=0?'moon-emote-'+active:undefined}
      onKeyDown={suggestionKey} onSelect={e=>trackCaret(e.target)}

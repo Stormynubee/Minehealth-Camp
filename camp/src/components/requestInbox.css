@@ -1,0 +1,45 @@
+.requestInbox{
+ margin-bottom:16px;
+ background:#17283b;
+ color:#fff7ef;
+ border:1px solid #53738a;
+ border-radius:14px;
+ overflow-wrap:anywhere;
+}
+.requestInbox button{min-height:44px;border-radius:10px}
+.requestInbox .requestToggle{
+ display:flex;
+ align-items:center;
+ justify-content:flex-start;
+ flex-wrap:wrap;
+ gap:8px;
+ width:100%;
+ padding:12px;
+ background:#214353;
+ color:#fff7ef;
+ border:0;
+ border-radius:13px;
+ font-size:16px;
+}
+.requestToggle span,.requestFilters button[aria-pressed=true]{
+ background:#a5efd3;
+ color:#132c31;
+}
+.requestToggle span{
+ margin-left:auto;
+ padding:5px 9px;
+ border-radius:20px;
+ font-size:14px;
+}
+.requestToggle[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+.requestInbox section{padding:12px}
+.requestFilters{display:flex;gap:8px}
+.requestFilters button{flex:1}
+.requestInbox article{
+ margin-top:12px;
+ border-top:1px solid #53738a;
+ padding-top:12px;
+}
+.requestInbox small{display:block;color:#b5d9df}
+.requestInbox p{margin:10px 0;color:inherit;white-space:pre-wrap}
+.requestInbox p[role=alert]{color:#ffb6a9}

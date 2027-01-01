@@ -204,6 +204,35 @@ with sync_playwright() as pw:
     assert 'private-245' not in dialog.inner_text()
     print('PASS strict cutoff, private view, wrong order, cookies, paging, quick access and relock')
     print('PASS 320px phone history sync, cookie variants, older, newer, latest and relock')
+    text='private-request retained outside the live window'
+    assert mail(host,'request',json.dumps(dict(kind='other',text=gesture))).get('error')
+    sent=mail(host,'request',json.dumps(dict(kind='other',text=text)))
+    assert sent['accepted']
+    host.wait_for_function('()=>!room().queue.length')
+    assert next(m for m in history(host) if m['id']==sent['sentId'])['request']==dict(kind='other',text=text)
+    assert text not in host.evaluate('JSON.stringify(localStorage)') and text not in db['body']
+    host.evaluate("""async()=>{
+      const r=room(),{appendChat,sealChat}=await import('./roomChat')
+      for(let i=0;i<60;i++){
+        const id=crypto.randomUUID().replaceAll('-','')
+        r.data.thread=appendChat(r.data.thread,await sealChat({id,by:'host',time:Date.now(),text:'Newer message'},r.secret))
+      }
+      localStorage.setItem('camp.together.1',JSON.stringify(r))
+    }""")
+    host.goto(origin+'#Camp/requests')
+    host.reload()
+    host.locator('.requestInbox').get_by_text(text,exact=True).wait_for()
+    assert all(m['id']!=sent['sentId'] for m in mail(host,'thread')['chats'])
+    print('PASS request survives the live window and remains sealed in saved history and Room storage')
+    for i in range(23):
+        assert mail(host,'request',json.dumps(dict(kind='feature',text='Request '+str(i))))['accepted']
+    host.wait_for_function('()=>!room().queue.length&&room().data.requests.length===24')
+    assert 'inbox is full' in mail(host,'request',json.dumps(dict(kind='bug',text='Overflow')))['error']
+    assert mail(host,'thread-send','Ordinary chat still works')['accepted']
+    host.locator('.requestInbox article').filter(has_text=text).get_by_role('button',name='Resolve').click()
+    assert mail(host,'request',json.dumps(dict(kind='bug',text='Replacement')))['accepted']
+    host.wait_for_function('id=>!room().queue.length&&room().data.requests.length===24&&!room().data.requests.some(r=>r.id===id)',arg=sent['sentId'])
+    print('PASS full request inbox preserves open requests, allows chat and reclaims the oldest resolved item')
     host.evaluate("""()=>{
       const r=room();r.secret='2'.repeat(32);r.data={messages:[],tasks:[]}
       localStorage.setItem('camp.together.1',JSON.stringify(r))

@@ -63,3 +63,12 @@ dialog.moonPhone[open]{color-scheme:dark;position:fixed;inset:0;display:flex;fle
 .moonPhone .moonSuggestions button{width:100%;min-height:44px;height:auto;display:flex;align-items:center;gap:4px;padding:4px;text-align:left}
 .moonSuggestions button[aria-selected=true],.moonSuggestions button:focus-visible{background:#315459;outline:1px solid #a7e4cb;outline-offset:-1px}
 .moonPhone .moonSuggestions img.moonPackArt{flex:none;width:25px;height:25px}
+.moonPhone [hidden]{display:none!important}
+.moonPhone .moonRequestForm{display:flex;flex:1;flex-direction:column;align-items:stretch;gap:8px;min-height:0;overflow:auto;margin:12px;padding:16px;border-radius:12px}
+.moonRequestForm h2{margin:0;font-size:19px}
+.moonRequestForm label{font-weight:600}
+.moonPhone .moonRequestForm textarea,.moonRequestForm select{flex:none;min-height:44px;max-height:none;padding:8px;border:1px solid #555974;border-radius:8px;background:#191c2a;color:inherit;font-size:16px}
+.moonPhone .moonRequestForm textarea:focus-visible,.moonPhone .moonRequestForm button:focus-visible{outline:2px solid #a7e4cb;outline-offset:2px}
+.moonRequestForm>div{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.moonPhone .moonRequestForm button{width:auto;height:auto;min-height:44px;padding:8px 12px;background:#30354b}
+.moonPhone .moonRequestForm button[type=submit]{background:#a7e4cb;color:#192a30}

@@ -3,7 +3,7 @@ import {seal,openBox,send,onNative,win,phone} from './bridge'
 import {uid,day} from './store'
 import {encode,decode} from './morse'
 import {emoteFor,validCoat} from './emoteCatalog'
-import {isChat,isNote,validImage,sealChat,readChat,appendChat,validThread,thread,migrateChat} from './roomChat'
+import {isChat,isNote,validImage,sealChat,readChat,appendChat,validThread,thread,migrateChat,requestDetails} from './roomChat'
 import cloud from './roomConfig'
 import {deviceChannel} from './deviceReports'
 import {moonpeek} from './moonpeek'
@@ -34,6 +34,9 @@ let active=false,timer,info={text:state.auth?'Connecting…':'',online:false}
 let roomVersion=0
 let view
 const errorText={busy:'Another device has an active invitation or room. Finish there first.',denied:'Invite unavailable. Check the code or ask for a fresh invitation.',paired:'You already have a room. Link your other device from that room instead.',size:'Room is full. Clear old messages before sending more.',conflict:'Room changed. Refresh and try again.',unpaired:'The room is no longer paired.'}
+const requestLimit=24,requestBodyLimit=4400
+const requestFull='The request inbox is full. Ask the host to resolve a request.'
+const canFile=(data,id)=>{const rows=data.requests||[];return rows.length<requestLimit||rows.some(r=>r.id===id||r.done)}
 function apply(base,op){
  const d={...base}
  const x=op.value
@@ -49,7 +52,16 @@ function apply(base,op){
   if(!(d.presence?.[x.by]?.time>x.time))d.presence={...d.presence,[x.by]:x}
   break
  case 'chat':
+  if(op.request){
+   const rows=d.requests||[]
+   if(rows.some(r=>r.id===x.id)||!canFile(d,x.id))break
+   const oldest=rows.filter(r=>r.done).sort((a,b)=>a.time-b.time||a.id.localeCompare(b.id))[0]
+   d.requests=[...rows.filter(r=>rows.length<requestLimit||r!==oldest),{...x,done:false}]
+  }
   d.thread=appendChat(d.thread,x)
+  break
+ case 'request-done':
+  d.requests=(d.requests||[]).map(r=>r.id===x.id&&(!r.edit||r.edit<x.edit)?{...r,done:x.done,edit:x.edit}:r)
   break
  case 'reaction':
   d.thread=(d.thread||[]).map(m=>m.id===x.id?{...m,[x.by+'Reaction']:x.glyph}:m)
@@ -143,6 +155,22 @@ export function saveGoals(version,edit){
  const items=edit.items.map(({text,done})=>({text:text.trim(),done}))
  change('daily-goals',{by:state.side,time:Date.now(),day:edit.day,items})
 }
+export function setRequestDone(version,id,done){
+ if(!state.paired||state.side!=='host'||version!==roomVersion)throw Error('Room changed. Reopen the inbox.')
+ const row=state.queue.reduce(apply,state.data).requests?.find(r=>r.id===id)
+ if(!row||typeof done!=='boolean')throw Error('Request unavailable.')
+ const time=Math.max(Date.now(),row.edit?Number(row.edit.slice(0,13))+1:0)
+ change('request-done',{id,done,edit:String(time).padStart(13,'0')+uid()})
+}
+export async function readRequests(version,rows){
+ if(!state.paired||state.side!=='host'||version!==roomVersion)return []
+ const secret=state.secret
+ const items=await Promise.all(rows.map(async ({id,body,by,time,done})=>{
+  try{const {request}=await readChat({id,body,by,time},secret);return request&&{...request,id,by,time,done}}
+  catch{return null}
+ }))
+ return version===roomVersion?items.filter(Boolean):[]
+}
 function refresh(){
  const data=state.queue.reduce(apply,state.data)
  const messages=data.messages.filter(isNote)
@@ -152,6 +180,7 @@ function refresh(){
   unread:unread.length,latest:unread.at(-1)?.id,pending:state.queue.filter(op=>!privateOp(op)).length,muted:state.muted,watch:state.watch,
   pendingEmotes:state.queue.filter(op=>op.kind==='message'&&op.value.emote).map(op=>op.value.id),
   mine:data.presence?.[state.side],partner:data.presence?.[state.side==='host'?'guest':'host'],
+  requests:state.side==='host'?state.queue.filter(op=>op.kind==='request-done').reduce(apply,state.data).requests:undefined,
   admin:isAdmin(),guestPaused:paused(),shareVersions:sharesUpdates(),mobile:state.mobile,hostReady:!!phoneAuth,configured:!!cloud.url,login:!!state.auth,...info}
  emit()
 }
@@ -266,7 +295,10 @@ const explain=e=>e.message==='host'?'Create the invitation on the original Windo
 async function readData(body,secret){
  const value=await openBox(body,secret)
  const id=v=>typeof v==='string'&&/^[a-f0-9]{32}$/.test(v)
- const valid=m=>m&&id(m.id)&&['host','guest'].includes(m.by)
+  const valid=m=>m&&id(m.id)&&['host','guest'].includes(m.by)
+  const rows=value.requests
+  if(rows!==undefined&&(!validThread(rows,valid)||rows.length>requestLimit||new Set(rows.map(r=>r.id)).size!==rows.length||
+   rows.some(r=>r.body.length>requestBodyLimit||typeof r.done!=='boolean'||(r.edit!==undefined&&!/^\d{13}[a-f0-9]{32}$/.test(r.edit)))))throw Error('invalid')
  if(!Array.isArray(value.messages)||!Array.isArray(value.tasks)||value.messages.length>60||value.tasks.length>100)throw Error('invalid')
  if(!value.messages.every(m=>valid(m)&&Number.isSafeInteger(m.time)&&typeof m.code==='string'&&m.code.length<=13000&&/^[. \/-]+$/.test(m.code)&&
   (m.text===undefined||(typeof m.text==='string'&&m.text.length<=2000))&&(m.image===undefined||validImage(m.image))))throw Error('invalid')
@@ -403,7 +435,12 @@ async function exchangeRoom(){
    const today=day()
    const queue=state.queue.filter(op=>op.kind!=='daily-goals'||op.value.day===today)
    if(queue.length!==state.queue.length)save({...state,queue})
-   const batch=new Set(state.queue.filter(op=>!held(op)))
+    let inbox=state.data
+    const batch=new Set(state.queue.filter(op=>{
+     if(held(op)||op.request&&!canFile(inbox,op.value.id))return false
+     if(op.request||op.kind==='request-done')inbox=apply(inbox,op)
+     return true
+    }))
    const changed=batch.size||state.data.messages.some(m=>!isNote(m))
    const previous=state.data.recall
    let repair
@@ -466,7 +503,9 @@ async function petMail(r){
   if(phone)info.chime=state.data.chimes?.[state.side==='host'?'guest':'host']
   if(paired&&r.room===petHandle&&r.value===tag)return {...info,unchanged:true}
   const data=state.queue.reduce(apply,state.data)
-  const list=paired?thread(data).filter(recentMessage):[]
+   const liveList=paired?thread(data):[]
+   const waiting=paired?state.queue.filter(op=>op.request&&!data.requests?.some(r=>r.id===op.value.id)).map(op=>op.value):[]
+   const list=[...liveList,...waiting.filter(m=>!liveList.some(x=>x.id===m.id))].filter(recentMessage)
   // Bound the decrypted cache to exactly the visible conversation. Identical
   // ciphertext survives a Room refresh, including reaction-only edits.
   const cache=new Map()
@@ -571,17 +610,25 @@ async function petMail(r){
   catch(e){return {...info,error:e.message}}
  }
  const shot=r.op==='moon-share'
- if(shot||r.op==='chat'||r.op==='thread-send'||r.op==='chime'){
+ if(shot||r.op==='chat'||r.op==='thread-send'||r.op==='chime'||r.op==='request'){
   try{
    const sound=r.op==='chime'
-   if(!shot&&!sound&&typeof r.value==='string'&&await earlierProof(r.value.trim()))
+   let request
+   if(r.op==='request'){
+    if(r.image||r.replyTo||typeof r.value!=='string'||r.value.length>4096)throw Error('Check the request description.')
+    try{request=requestDetails(JSON.parse(r.value))}catch(e){throw Error(e instanceof SyntaxError?'Check the request description.':e.message)}
+   }
+   const text=request?.text??r.value
+   if(!shot&&!sound&&typeof text==='string'&&await earlierProof(text.trim()))
     return {...info,error:'This shortcut stays on your device.'}
    if(shot&&(!moon||!r.image?.startsWith('data:image/jpeg;base64,')))throw Error('Screenshot unavailable.')
    const meta={id:uid(),by:state.side,time:Date.now()}
-   const value=sound?{...meta,coat:r.coat}:await sealChat({...meta,text:shot?'Moonpeek · Shared screen':r.value,image:r.image,replyTo:shot?'':r.replyTo},state.secret)
+   const value=sound?{...meta,coat:r.coat}:await sealChat({...meta,request,text:shot?'Moonpeek · Shared screen':text,image:r.image,replyTo:shot?'':r.replyTo},state.secret)
+   if(request&&value.body.length>requestBodyLimit)throw Error('Shorten the request description.')
    if(r.room!==petHandle||!state.paired)throw Error('Room changed.')
    if(state.queue.length>=80)throw Error('Reconnect before sending more.')
    if(!sound&&!shot&&blocked())throw Error(pauseNotice)
+   if(request&&!canFile(state.queue.reduce(apply,state.data),value.id))throw Error(requestFull)
    if(!sound){
     const pending=state.queue.filter(op=>op.kind==='chat')
     if(pending.length>=60||pending.reduce((n,op)=>n+op.value.body.length,value.body.length)>620000)
@@ -592,7 +639,7 @@ async function petMail(r){
     value.moonpeek=true
    }
    if(sound&&(!validCoat(r.coat)||meowLeft()>0))throw Error('Meow is resting.')
-   save({...state,queue:[...state.queue,{kind:sound?'chime':'chat',value}]})
+   save({...state,queue:[...state.queue,{kind:sound?'chime':'chat',value,...(request?{request:true}:{})}]})
    if(sound)localStorage.setItem(meowKey,String(value.time))
    schedule()
    return {...info,accepted:true,sentId:value.id,meowAt:meowAt()}

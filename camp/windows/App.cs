@@ -99,7 +99,8 @@ class Camp:Form {
   var r=Bus.Get<Request>(Bus.Ask,7,true);
   if(r==null)return;
   if(r.cmd=="emotes"){Bring();Emit(new{type="emotes"});return;}
- if(r.cmd=="together"){Bring();Emit(new{type="together"});return;}
+  if(r.cmd=="together"){Bring();Emit(new{type="together"});return;}
+  if(r.cmd=="request-inbox"){Bring();Emit(new{type="route",text="#Camp/requests"});return;}
   if(r.cmd=="watch"||r.cmd=="share"){
    Bring();var question=r.cmd=="watch"?"Let Miso check selected apps and visible YouTube titles on this PC during this session?":"Notify your teammate if you get distracted this session? Only the distraction signal is shared.";
    if(MessageBox.Show(this,question,"Miso forest",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;

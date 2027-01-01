@@ -35,7 +35,7 @@ export function usePetBridge(d,g,shared,pulse){
   blockEnd:!quietStudy&&slot?.kind==='study'&&!slot.optional&&!get('plan/'+slot.id)?Math.floor(now/60000)*60000+(slot.end-minute)*60000:0,
   attemptAt:now-latest<300000?latest:0,
   totals:win&&get('local/sendTotals')?daily().wire:undefined,
-  session,joint,phase,paired:!!d.paired,online:!!d.online,
+  session,joint,phase,paired:!!d.paired,online:!!d.online,requestInbox:!!d.paired&&d.side==='host',
   invited:!!(d.focus&&!d.focus.end&&d.focus.by!==d.side&&Date.now()<d.focus.time+900000),
   minutes:t?.minutes||90,end:jointRest?t.end+1200000:t?.end||0,left:t?.left||0,
   watch,share:!!(watch&&joint&&g.share),tree:t?.tree??get('config/seed',0),

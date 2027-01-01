@@ -21,6 +21,8 @@ using Microsoft.Win32;
 
 namespace Miso {
 public class ChatLine {
+ public class RequestBody { public string kind="",text=""; }
+ public RequestBody request;
  public string id="",text="",image="",replyTo="";
  public long time;
  public bool mine,pending,system;
@@ -311,7 +313,7 @@ public partial class Cat {
  bool ChatVisible{get{return chat!=null&&chat.IsVisible;}}
  void MinimizeChat(){
   // Minimize to the pet instead of exposing a conversation thumbnail on the taskbar.
-  CloseActivity();SetTyping(false);minimized=true;chatSession++;chat.Hide();
+  CloseActivity();CloseRequest();SetTyping(false);minimized=true;chatSession++;chat.Hide();
   if(Earlier)LatestChat();
  }
  void MaximizeChat(){
@@ -378,7 +380,7 @@ public partial class Cat {
   };
   chat.Closing+=delegate(object o,System.ComponentModel.CancelEventArgs ev){if(!exiting){ev.Cancel=true;HideChat();}};
   chat.PreviewKeyDown+=delegate(object o,KeyEventArgs ev){
-   if(question.IsKeyboardFocused&&Keyboard.Modifiers==ModifierKeys.None&&packKey(ev.Key)){ev.Handled=true;return;}
+   if(question.IsKeyboardFocused&&Keyboard.Modifiers==ModifierKeys.None&&(ev.Key!=Key.Enter||RequestPrefill(question.Text)==null)&&packKey(ev.Key)){ev.Handled=true;return;}
    if(ev.Key==Key.Escape){ev.Handled=true;HideChat();return;}
    if(Keyboard.Modifiers==ModifierKeys.Control||Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift)){
     if(ev.Key==Key.OemPlus||ev.Key==Key.Add){ev.Handled=true;ScaleChat(zoom+.1);return;}
@@ -432,7 +434,7 @@ public partial class Cat {
  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h,uint msg,IntPtr w,IntPtr l);
  void ClearThread(){
   if(stopMoon!=null)stopMoon();
-  CloseActivity();
+  CloseActivity();CloseRequest();
   myActivity=theirActivity="";
   typingBlocked=false;
   if(historyShortcut!=null)historyShortcut.Clear();
@@ -746,10 +748,10 @@ public partial class Cat {
   System.Windows.Automation.AutomationProperties.SetName(gif,"Choose GIF");
   Grid.SetColumn(gif,2);inputGrid.Children.Add(gif);
   var textHost=new Grid{Margin=new Thickness(2,0,4,0)};
-  chatHint=T("Message · / for emotes",14,ChatDim);chatHint.Margin=new Thickness(8,0,0,0);chatHint.VerticalAlignment=VerticalAlignment.Center;chatHint.IsHitTestVisible=false;
+  chatHint=T("Message · /req for requests",14,ChatDim);chatHint.Margin=new Thickness(8,0,0,0);chatHint.VerticalAlignment=VerticalAlignment.Center;chatHint.IsHitTestVisible=false;
   question=new TextBox{Text=partnerDraft,AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,MinLines=1,MaxLines=4,MaxHeight=98,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=C(ChatInk),FontSize=14.5,Padding=new Thickness(7,8,7,8),VerticalContentAlignment=VerticalAlignment.Center,CaretBrush=C(ChatInk)};
   question.FontSize=14.5*zoom;question.MaxLength=2000;
-  question.ToolTip="Enter sends • Shift + Enter adds a line • Type :PepeClap: or /PepeClap • Arrow keys select • Enter or Tab inserts";
+  question.ToolTip="/request opens a request form • Enter sends • Shift + Enter adds a line • Type :PepeClap: or /PepeClap • Arrow keys select • Enter or Tab inserts";
   System.Windows.Automation.AutomationProperties.SetName(question,"Message");
   question.TextChanged+=delegate{
    string proof=EarlierProof(question.Text);
@@ -906,7 +908,7 @@ public partial class Cat {
   if(caption){
    var text=T(m.text,14.5,ChatInk);text.TextWrapping=TextWrapping.Wrap;text.LineHeight=21;text.MaxWidth=500;
    text.Margin=new Thickness(0,stack.Children.Count>0?7:0,0,0);
-   AddEmojiRuns(text,m.text,17.5);
+   if(m.request==null)AddEmojiRuns(text,m.text,17.5);
    stack.Children.Add(text);
   }
   if(stack.Children.Count==0)stack.Children.Add(T(m.text,14,ChatInk));
@@ -1178,7 +1180,7 @@ public partial class Cat {
  void ApplyTypingBlock(bool blocked){
   if(typingBlocked==blocked)return;
   typingBlocked=blocked;
-  CloseActivity();
+  CloseActivity();CloseRequest();
   if(blocked){if(packKey!=null)packKey(Key.Escape);SetTyping(false);HideEmojiSheet();}
   else if(historyShortcut!=null)historyShortcut.Clear();
   UpdateChatControls();
@@ -1188,7 +1190,7 @@ public partial class Cat {
    if(reconnecting)return;
    // During a process handoff, keep the draft, disable sends
    // and let the next read confirm the room before enabling them again.
-   CloseActivity();
+   CloseActivity();CloseRequest();
    reconnecting=true;otherTyping=chatOnline=false;
    threadTag="";chatError="Reconnecting to Room…";
    if(chatRoom=="")RebuildChat(false);else UpdateChatControls();
@@ -1231,25 +1233,30 @@ public partial class Cat {
   }else UpdateChatControls();
   if(ChatVisible&&room!=""&&!String.IsNullOrEmpty(box.incomingId))SetStar(box.incomingId,false);
  }
- async Task<bool> SendChatValue(string text,string image){
+ async Task<bool> SendChatValue(string text,string image,string op="thread-send",TextBlock feedback=null){
+  bool request=op=="request";
   if(typingBlocked||reconnecting||chatSending||chatRoom==""||!ChatVisible)return false;
   text=(text??"").Trim();image=image??"";
   if(text==""&&image=="")return false;
-  if(text.Length>2000){ChatTell("Keep messages under 2000 characters.");return false;}
+  if(!request&&text.Length>2000){ChatTell("Keep messages under 2000 characters.");return false;}
   int session=chatSession;
   chatSending=true;UpdateChatControls();
   try{
-   string reply=replyId;
-   var result=await MailCall("thread-send",text,image,chatRoom,reply);
+   string reply=request?"":replyId;
+   var result=await MailCall(op,text,request?"":image,chatRoom,reply);
    if(result.accepted&&!String.IsNullOrEmpty(result.sentId)){
     if(session==chatSession&&ChatVisible)loadedIds=(loadedIds??new string[0]).Union(new[]{result.sentId}).ToArray();
     else {a.hiddenChat=(a.hiddenChat??new string[0]).Union(new[]{result.sentId}).ToArray();if(!forestTest)Save();}
    }
    if(session!=chatSession||!ChatVisible)return false;
-   if(!result.accepted){ChatTell(result.error!=""?result.error:"Couldn’t send. Check your room.");return false;}
+   if(!result.accepted){
+    string error=String.IsNullOrEmpty(result.error)?"Couldn’t send. Check your room.":result.error;
+    if(feedback!=null)feedback.Text=error;else ChatTell(error);
+    return false;
+   }
    if(searchRow.Visibility==Visibility.Visible)ToggleSearch();
    if(Earlier||historyPages.Count>0||loadingHistory)LatestChat();
-   if(replyId==reply)SetReply(null);
+   if(!request&&replyId==reply)SetReply(null);
    HideEmojiSheet();ScrollChatToEnd();
    return true;
   }finally{chatSending=false;UpdateChatControls();PollChat();}
@@ -1259,6 +1266,8 @@ public partial class Cat {
   if(chatSending||CookiePair(question.Text)||EarlierProof(question.Text)!="")return;
   string raw=question.Text,img=pendingImage;
   SetTyping(false);
+  string prefill=RequestPrefill(raw);
+  if(prefill!=null){ShowRequest(raw,prefill);return;}
   if(await SendChatValue(ExpandAliases(ExpandPackNames(raw)),img)){
    if(question.Text==raw)question.Clear();
    if(pendingImage==img)pendingImage="";

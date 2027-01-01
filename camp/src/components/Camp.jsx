@@ -79,6 +79,7 @@ export function Habits({edit=false}){
 import Lecture from '../Lecture'
 import {lectureNow} from '../lectures'
 import {PracticeStart} from '../Practice'
+import RequestInbox from './RequestInbox'
 import {BoardLink} from '../Boards'
 export function Home(){
  useTick()
@@ -86,7 +87,7 @@ export function Home(){
  let a=alarms(),next=a.find(x=>x.time>time())||a[0],p=profile()
  let part=n<360?'night':n<720?'morning':n<1020?'afternoon':n<1320?'evening':'night',t=get('clock/current')
  const greeting='Good '+part+(p.name?', '+p.name:'')+'!'
- return <>{lectureNow()?<Lecture/>:studyPlan()[0].pcm?<PackLink/>:<PracticeStart/>}<Scene><small><Item name={part==='night'?'moon':'sun'} size={22}/>{now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short',timeZone:'UTC'})} <span>·</span> {time()} IST</small>
+ return <><RequestInbox/>{lectureNow()?<Lecture/>:studyPlan()[0].pcm?<PackLink/>:<PracticeStart/>}<Scene><small><Item name={part==='night'?'moon':'sun'} size={22}/>{now.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short',timeZone:'UTC'})} <span>·</span> {time()} IST</small>
  <h1 className={greeting.length>22?'long':''}>{greeting}</h1>
  <p>{t?.id?(t.phase==='rest'?'Break':t.subject||'Focus')+' · '+stamp(remaining(t))+(t.end?' left':' paused'):slot?.id.startsWith('example-')&&!d.edited?'Example schedule · Use your own study plan':slot?<><b>{slot.shortName}</b> <span>·</span> {slot.end-n} min left{slot.keep?' · KEEP':slot.optional?' · Optional +':''}</>:'Ready for your next quest?'}</p>
  {!t?.id&&slot?.ref&&(!slot.id.startsWith('example-')||d.edited)&&<div className="reference">{slot.ref}</div>}

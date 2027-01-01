@@ -1,4 +1,4 @@
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect,sync_playwright
 import hashlib,os,secrets,json
 from datetime import datetime,timezone,timedelta
 from pathlib import Path
@@ -561,7 +561,7 @@ with sync_playwright() as pl:
  # Local Miso frame only. Keep the exact allowlist so answers, selected
  # subjects, page titles and partner messages cannot leak into it.
  frame=a.evaluate("petFrames.at(-1)")
- assert set(frame)==set('session joint phase paired online invited minutes end left watch share tree total recent recovery quietStudy working blockEnd attemptAt'.split())
+ assert set(frame)==set('session joint phase paired online requestInbox invited minutes end left watch share tree total recent recovery quietStudy working blockEnd attemptAt'.split())
  assert frame['recovery'] is True and frame['quietStudy'] is False and frame['working'] is False
  assert frame['blockEnd']==frame['attemptAt']==0
  a.evaluate("campEvent({type:'forest-command',action:{cmd:'watch',session:'wrong'}})")
@@ -803,7 +803,7 @@ with sync_playwright() as pl:
  sync(b)
  b.locator('.roomPause').wait_for()
  assert pet(b,'thread')['typingBlocked'] and not pet(a,'thread')['typingBlocked']
- for op in ['typing','chat','write','thread-send']:
+ for op in ['typing','chat','write','thread-send','request']:
   assert 'paused' in pet(b,op,rb,'1')['error']
  assert pet(b,'thread-send',rb,'',image=testimg).get('error')
  assert pet(b,'set-activity',rb,'custom message').get('error')
@@ -845,6 +845,52 @@ with sync_playwright() as pl:
  assert pet(b,'typing',rb,'1')['accepted']
  b.goto(url+'#Together')
  b.locator('.sharedList').wait_for()
+ request_text='A private request from the phone'
+ for invalid in ['{',json.dumps(dict(kind='invalid',text='test')),json.dumps(dict(kind='bug',text='x'*501))]:
+  assert pet(b,'request',rb,invalid).get('error')
+ assert pet(b,'request',ra,json.dumps(dict(kind='bug',text='stale'))).get('error')
+ assert pet(b,'request',rb,json.dumps(dict(kind='bug',text='attachment')),image=testimg).get('error')
+ chat=mobile.locator('dialog.moonPhone[open]')
+ if not chat.count():
+  mobile.locator('.settings').click()
+  enter('cookie')
+ composer=chat.get_by_label('Message',exact=True)
+ composer.fill('/req Cancel this')
+ click(chat,'Send message')
+ chat.get_by_label('Description',exact=True).press('Escape')
+ expect(composer).to_be_focused()
+ assert composer.input_value()=='/req Cancel this'
+ composer.fill('/ request '+request_text)
+ click(chat,'Send message')
+ form=chat.get_by_role('form',name='New request')
+ assert form.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+ form.get_by_label('Category').select_option('bug')
+ click(form,'Send request')
+ form.wait_for(state='detached')
+ flush(mobile)
+ sync(a)
+ wait(a,"JSON.parse(localStorage.getItem('camp.together.1')).data.requests?.length===1")
+ assert request_text not in db['body'] and request_text not in a.evaluate('JSON.stringify(localStorage)')
+ assert any(m.get('request',{}).get('text')==request_text and m['text'].startswith('Request · Bug') for m in pet(a,'thread')['chats'])
+ a.evaluate("campEvent({type:'route',text:'#Camp/requests'})")
+ inbox=a.locator('.requestInbox')
+ inbox.get_by_text(request_text,exact=True).wait_for()
+ click(inbox,'Resolve')
+ flush(a)
+ mobile.goto(url+'#Camp/requests')
+ mobile.locator('.requestInbox').get_by_role('button',name='Request inbox 0 open').wait_for()
+ click(mobile.locator('.requestInbox'),'Done')
+ mobile.locator('.requestInbox').get_by_text(request_text,exact=True).wait_for()
+ click(mobile.locator('.requestInbox'),'Reopen')
+ flush(mobile)
+ a.reload()
+ a.locator('.requestInbox').get_by_text(request_text,exact=True).wait_for()
+ b.goto(url+'#Camp')
+ assert not b.locator('.requestInbox').count()
+ a.goto(url+'#Together')
+ click(a,'Admin panel')
+ panel=a.get_by_role('dialog',name='Room admin panel')
+ print('PASS requests, validation, pause, phone composer, sealed delivery, resolve/reopen and reload',flush=True)
  click(panel,'Remove linked device')
  click(panel,'Confirm unlink')
  panel.get_by_text('No extra device linked.').wait_for()

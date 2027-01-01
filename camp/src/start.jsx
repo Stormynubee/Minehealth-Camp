@@ -65,7 +65,7 @@ function Main(){
  let ticker=setInterval(()=>change(day()),15000)
  let off=onNative(d=>{
  if(d.type==='pair-ready')location.hash='Sync'
- if(d.type==='feedback')toast(d.text);if(d.type==='open')location.hash='Alarms';if(d.type==='route'&&['#Boards','#Focus','#Together','#Alarms','#Camp'].includes(d.text))location.hash=d.text})
+ if(d.type==='feedback')toast(d.text);if(d.type==='open')location.hash='Alarms';if(d.type==='route'&&['#Boards','#Focus','#Together','#Alarms','#Camp','#Camp/requests'].includes(d.text))location.hash=d.text})
  send('pair-check')
  return ()=>{off();clearInterval(ticker);window.removeEventListener('hashchange',nav);window.removeEventListener('camp-import',imported)}},[])
  let [View,,name]=pages[key],p=profile(),t=theme(),sub=!!catalog[key]
