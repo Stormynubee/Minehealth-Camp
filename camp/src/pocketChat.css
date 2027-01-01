@@ -52,9 +52,14 @@ dialog.moonPhone[open]{color-scheme:dark;position:fixed;inset:0;display:flex;fle
 .moonPhone .partnerStatus{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#ffe5ac}
 .moonPacks>div:first-child{display:flex;gap:6px;margin:4px 0}
 .moonPacks select,.moonPacks input{flex:1;min-width:0;width:50%;padding:7px;color:inherit;font:14px system-ui;background:#282c42;border:1px solid #525e7b;border-radius:9px}
-.moonPhone .moonFaces.packGrid{grid-template-columns:repeat(auto-fit,minmax(51px,1fr))}
-.moonPhone .packGrid button{width:51px;height:51px}
 .moonPhone img.moonPackArt{display:inline-block;width:39px;height:39px;object-fit:contain;vertical-align:middle}
 .moonPhone .packGrid img.moonPackArt{width:46px;height:46px}
 .moonPhone .moonBubble img.moonPackArt.large{width:92px;height:92px}
 .moonPhone .packGrid small{grid-column:1/-1}
+.moonPhone .moonFaces.packGrid{grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:4px}
+.moonPhone .packGrid button{width:100%;min-height:72px;height:auto;align-content:start;padding:4px}
+.packGrid button span,.moonSuggestions button span{min-width:0;font-size:12px;overflow-wrap:anywhere;line-height:1.2}
+.moonSuggestions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));max-height:23vh;overflow:auto;gap:3px;background:#292d40;border-radius:12px;padding:4px}
+.moonPhone .moonSuggestions button{width:100%;min-height:44px;height:auto;display:flex;align-items:center;gap:4px;padding:4px;text-align:left}
+.moonSuggestions button[aria-selected=true],.moonSuggestions button:focus-visible{background:#315459;outline:1px solid #a7e4cb;outline-offset:-1px}
+.moonPhone .moonSuggestions img.moonPackArt{flex:none;width:25px;height:25px}

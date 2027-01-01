@@ -94,7 +94,8 @@ const blocked=()=>state.side==='guest'&&paused()
 const pauseNotice='The room admin paused your messages.'
 // Keep pre-existing offline sends on this device. Other changes, including
 // sharing receipts, must still sync while ordinary messages are paused.
-const held=op=>blocked()&&((isChat(op)&&!op.value.moonpeek)||(op.kind==='message'&&!op.value.emote))
+const held=op=>blocked()&&((isChat(op)&&!op.value.moonpeek)||(op.kind==='message'&&!op.value.emote)||
+ (op.kind==='presence'&&op.value.label&&!activities.includes(op.value.label)))
 export const activities=['Studying','In a lecture','Solving questions','Taking a break','Busy','Free to chat','Away']
 export const activityText=entry=>entry&&(!entry.until||entry.until>Date.now())?entry.label:''
 function validActivity(x,side){
@@ -103,8 +104,11 @@ function validActivity(x,side){
 }
 export function setActivity(label,minutes){
  if(!state.paired||typeof label!=='string'||![0,30,60,120,240].includes(minutes))throw Error('Check your room and status.')
- const value={by:state.side,time:Date.now(),label:label.trim(),until:minutes?Date.now()+60000*minutes:0}
- if(!validActivity(value,state.side))throw Error('Use one line of up to 60 characters.')
+ const value={by:state.side,time:Date.now(),label,until:0}
+ // Older room envelopes may contain line separators. Reject them on new edits only.
+ if(!validActivity(value,state.side)||/[\x80-\x9f\u2028\u2029]/.test(label))throw Error('Use one line of up to 60 characters.')
+ value.label=label.trim()
+ value.until=value.label&&minutes?value.time+60000*minutes:0
  if(blocked()&&value.label&&!activities.includes(value.label))throw Error(pauseNotice)
  change('presence',value)
 }
@@ -309,7 +313,9 @@ function schedule(){
 }
 export function change(kind,value){
  if(!state.paired)return
- if(state.queue.length>=80)throw Error('Reconnect before making more changes.')
+ // A newer status or clear supersedes a custom status held during a pause.
+ const queue=kind==='presence'?state.queue.filter(op=>op.kind!=='presence'):state.queue
+ if(queue.length>=80)throw Error('Reconnect before making more changes.')
  if(kind==='emote'){
   const e=emoteFor(value.id)
   if(!e||!validCoat(value.coat))throw Error('Choose a Miso emote.')
@@ -322,7 +328,7 @@ export function change(kind,value){
   if(e.id==='meow')localStorage.setItem(meowKey,String(value.time))
  }else if(kind==='message')value={id:uid(),by:state.side,time:Date.now(),code:encode(value.trim())}
  if(kind==='add')value={id:uid(),title:value.trim(),done:false,by:state.side}
- save({...state,queue:[...state.queue,{kind,value}]})
+ save({...state,queue:[...queue,{kind,value}]})
  schedule()
 }
 let syncing
@@ -453,10 +459,15 @@ async function petMail(r){
  if(['moon-start','moon-tick','moon-stop','moon-ask'].includes(r.op)){
   return moon?moon.control(r.op,r.value):{error:'Open Moonrise on an updated PC.'}
  }
- if(r.op==='set-activity'){
-  if(r.value!==''&&!activities.includes(r.value))return {...info,error:'Choose a status in Room.'}
-  try{setActivity(r.value,r.value?120:0);return {...info,accepted:true}}
-  catch(e){return {...info,error:e.message}}
+ if(r.op==='edit-activity'||r.op==='set-activity'){
+  try{
+   // Older companions send a plain preset with a fixed two-hour duration.
+   if(r.op==='set-activity'&&r.value!==''&&!activities.includes(r.value))throw Error('Choose a preset status.')
+   const edit=r.op==='edit-activity'?JSON.parse(r.value):{label:r.value,minutes:r.value?120:0}
+   if(!edit||typeof edit.label!=='string')throw Error('Check your room and status.')
+   setActivity(edit.label,edit.minutes)
+   return {...info,accepted:true}
+  }catch(e){return {...info,error:e instanceof SyntaxError?'Check your room and status.':e.message}}
  }
  if(r.op==='history-sync'){
   if(!restore||!info.online)return {...info,error:'Connect to Room first.'}

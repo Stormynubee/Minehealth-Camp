@@ -90,27 +90,72 @@ public partial class Cat {
  Image previewThumb,lightboxImage;
  TextBlock chatStatus,chatHint,chatNotice,partnerActivity;
  string myActivity="",theirActivity="";
- async void SetActivity(string label){
-  if(chatRoom==""||!chatPaired)return;
-  string room=chatRoom;
-  var result=await MailCall("set-activity",label,"",room);
-  if(chatRoom!=room)return;
-  ChatTell(result.accepted?(label==""?"Status cleared":label+" · 2 hours"):result.error??"Check Room.");
+ Window activityEditor;
+ void CloseActivity(){
+  if(activityEditor!=null)activityEditor.Close();
+ }
+ async void ShareActivity(Window editor,string room,int session,string label,int minutes,TextBlock feedback){
+  if(editor!=activityEditor||session!=chatSession||room!=chatRoom||!chatPaired||reconnecting)return;
+  editor.IsEnabled=false;
+  string value=Store.Json().Serialize(new{label=label,minutes=minutes});
+  var result=await MailCall("edit-activity",value,"",room);
+  if(editor!=activityEditor||room!=chatRoom||session!=chatSession)return;
+  editor.IsEnabled=true;
+  if(!result.accepted){feedback.Text=String.IsNullOrEmpty(result.error)?"Check Room.":result.error;return;}
+  editor.Close();
+  ChatTell(!result.online?"Status change queued":label==""?"Status cleared":"Status shared");
   PollChat();
  }
  void ShowActivity(){
-  if(!chatPaired||chatRoom=="")return;
-  var menu=new ContextMenu{PlacementTarget=partnerActivity,Placement=PlacementMode.Bottom};
-  menu.Items.Add(new MenuItem{Header="My status · 2 hours",IsEnabled=false});
-  foreach(string item in new[]{"Studying","In a lecture","Solving questions","Taking a break","Busy","Free to chat","Away",""}){
-   var option=new MenuItem{Header=item==""?"Clear status":item,IsChecked=item!=""&&item==myActivity};
-   option.Click+=delegate{SetActivity(item);};
-   menu.Items.Add(option);
+  if(!chatPaired||chatRoom==""||reconnecting||activityEditor!=null)return;
+  string room=chatRoom;
+  int session=chatSession;
+  var editor=new Window{Title="Moonrise · My status",Owner=chat,WindowStartupLocation=WindowStartupLocation.CenterOwner,
+   Width=350,SizeToContent=SizeToContent.Height,MaxHeight=SystemParameters.WorkArea.Height,
+   ResizeMode=ResizeMode.NoResize,ShowInTaskbar=false,Background=C(ChatPaper)};
+  activityEditor=editor;
+  editor.Closed+=delegate{if(activityEditor==editor)activityEditor=null;};
+  var presets=new[]{"Studying","In a lecture","Solving questions","Taking a break","Busy","Free to chat","Away"};
+  var field=Input(typingBlocked&&!presets.Contains(myActivity)?"":myActivity,60);
+  field.Background=C(ChatSurface);field.Foreground=C(ChatInk);field.CaretBrush=C(ChatInk);field.BorderBrush=C(ChatEdge);
+  field.IsReadOnly=typingBlocked;
+  System.Windows.Automation.AutomationProperties.SetName(field,"Custom status");
+  var choices=new WrapPanel();
+  foreach(string preset in presets){
+   var option=Btn(preset,delegate{field.Text=preset;},ChatSubtle,ChatInk,30,12);
+   option.Margin=new Thickness(0,0,5,5);choices.Children.Add(option);
   }
-  menu.IsOpen=true;
+  int minutes=120;
+  var expiry=new WrapPanel();
+  foreach(int duration in new[]{30,60,120,240,0}){
+   string caption=duration==0?"Until cleared":duration==30?"30m":duration/60+"h";
+   var option=Btn(caption,delegate{
+    minutes=duration;
+    foreach(Button choice in expiry.Children){
+     bool selected=(int)choice.Tag==minutes;
+     choice.Background=C(selected?ChatAccent:ChatSubtle);
+     choice.Foreground=C(selected?ChatAction:ChatInk);
+    }
+   },duration==minutes?ChatAccent:ChatSubtle,duration==minutes?ChatAction:ChatInk,30,12);
+   option.Tag=duration;option.Margin=new Thickness(0,0,4,4);
+   option.Padding=new Thickness(8,4,8,4);
+   expiry.Children.Add(option);
+  }
+  var feedback=T(typingBlocked?"Choose a preset while typing is paused.":"",12,ChatDim,false,true);
+  var clear=Btn("Clear status",delegate{ShareActivity(editor,room,session,"",0,feedback);},ChatSubtle,ChatInk);
+  var share=Btn("Share status",delegate{ShareActivity(editor,room,session,field.Text,minutes,feedback);},ChatAccent,ChatAction);
+  share.IsDefault=true;share.IsEnabled=!String.IsNullOrWhiteSpace(field.Text);
+  field.TextChanged+=delegate{share.IsEnabled=!String.IsNullOrWhiteSpace(field.Text);};
+  editor.PreviewKeyDown+=delegate(object sender,KeyEventArgs e){if(e.Key==Key.Escape){e.Handled=true;editor.Close();}};
+  var form=Stack(T("My status",20,ChatInk,true),Gap(5),T("Partner · "+(theirActivity==""?"No status":theirActivity),13,ChatDim,false,true),
+   Gap(14),choices,Gap(6),T(typingBlocked?"Selected status":"Custom status",12,ChatInk,true),Gap(4),field,
+   Gap(10),T("Clear after",12,ChatInk,true),Gap(4),expiry,Gap(6),feedback,Gap(10),Row(clear,share));
+  form.Margin=new Thickness(18);editor.Content=Scroll(form);
+  editor.ContentRendered+=delegate{if(!typingBlocked){field.Focus();field.SelectAll();}};
+  editor.ShowDialog();
  }
  Ellipse chatDot;
- ScrollViewer chatScroll;
+ ScrollViewer chatScroll,emojiScroll;
  StackPanel messages,quickRow;
  TextBox question;
  Border previewHost,inputBorder,emojiSheet,lightbox;
@@ -266,7 +311,7 @@ public partial class Cat {
  bool ChatVisible{get{return chat!=null&&chat.IsVisible;}}
  void MinimizeChat(){
   // Minimize to the pet instead of exposing a conversation thumbnail on the taskbar.
-  SetTyping(false);minimized=true;chatSession++;chat.Hide();
+  CloseActivity();SetTyping(false);minimized=true;chatSession++;chat.Hide();
   if(Earlier)LatestChat();
  }
  void MaximizeChat(){
@@ -386,6 +431,7 @@ public partial class Cat {
  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h,uint msg,IntPtr w,IntPtr l);
  void ClearThread(){
   if(stopMoon!=null)stopMoon();
+  CloseActivity();
   myActivity=theirActivity="";
   typingBlocked=false;
   if(historyShortcut!=null)historyShortcut.Clear();
@@ -586,6 +632,10 @@ public partial class Cat {
   partnerActivity=T("Set status  ▾",12,Mint,true);
   partnerActivity.TextWrapping=TextWrapping.NoWrap;partnerActivity.TextTrimming=TextTrimming.CharacterEllipsis;
   partnerActivity.Cursor=Cursors.Hand;
+  partnerActivity.Focusable=true;
+  partnerActivity.KeyDown+=delegate(object sender,KeyEventArgs ev){
+   if(ev.Key==Key.Enter||ev.Key==Key.Space){ev.Handled=true;ShowActivity();}
+  };
   partnerActivity.MouseLeftButtonDown+=delegate(object sender,MouseButtonEventArgs ev){ev.Handled=true;ShowActivity();};
   titleStack.Children.Add(partnerActivity);
   Grid.SetColumn(titleStack,1);headGrid.Children.Add(titleStack);
@@ -695,10 +745,10 @@ public partial class Cat {
   System.Windows.Automation.AutomationProperties.SetName(gif,"Choose GIF");
   Grid.SetColumn(gif,2);inputGrid.Children.Add(gif);
   var textHost=new Grid{Margin=new Thickness(2,0,4,0)};
-  chatHint=T("Write a message…",14,ChatDim);chatHint.Margin=new Thickness(8,0,0,0);chatHint.VerticalAlignment=VerticalAlignment.Center;chatHint.IsHitTestVisible=false;
+  chatHint=T("Message · / for emotes",14,ChatDim);chatHint.Margin=new Thickness(8,0,0,0);chatHint.VerticalAlignment=VerticalAlignment.Center;chatHint.IsHitTestVisible=false;
   question=new TextBox{Text=partnerDraft,AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,MinLines=1,MaxLines=4,MaxHeight=98,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=C(ChatInk),FontSize=14.5,Padding=new Thickness(7,8,7,8),VerticalContentAlignment=VerticalAlignment.Center,CaretBrush=C(ChatInk)};
   question.FontSize=14.5*zoom;question.MaxLength=2000;
-  question.ToolTip="Enter sends • Shift + Enter adds a line • Try :sob: :catjam: :skull:";
+  question.ToolTip="Enter sends • Shift + Enter adds a line • Type :PepeClap: or /PepeClap • Tab completes a suggestion";
   System.Windows.Automation.AutomationProperties.SetName(question,"Message");
   question.TextChanged+=delegate{
    string proof=EarlierProof(question.Text);
@@ -732,6 +782,7 @@ public partial class Cat {
   sendButton=Btn(sendContent,SendPartner,ChatAccent,ChatAction,38,13);sendButton.Width=78;sendButton.Margin=new Thickness(6,0,0,0);sendButton.ToolTip="Send (Enter)";
   System.Windows.Automation.AutomationProperties.SetName(sendButton,"Send");
   Grid.SetColumn(sendButton,4);inputGrid.Children.Add(sendButton);
+  AddPackSuggestions(composer,question);
   inputBorder.Child=inputGrid;composer.Children.Add(inputBorder);
   // The local history shortcut stays available without editing the draft or
   // sending typing signals while the room admin has paused messages.
@@ -1023,7 +1074,7 @@ public partial class Cat {
   if(chatStatus!=null){
    chatStatus.Text=archiveError?"History paused · check storage":reconnecting?"Reconnecting…":chatError=="Loading…"?"Connecting…":chatError!=""?"Check Room":!chatPaired?"Setup needed":!chatOnline?"Offline":typingBlocked?(chatPending>0?"Paused · queued":"Paused"):otherTyping?"Typing…":chatPending>0?"Syncing…":"Up to date";
    partnerActivity.Text=theirActivity==""?(myActivity==""?"Set status  ▾":"Me · "+myActivity+"  ▾"):"Partner · "+theirActivity+"  ▾";
-   partnerActivity.ToolTip="Partner · "+(theirActivity==""?"No status":theirActivity)+"\nMe · "+(myActivity==""?"No status":myActivity)+"\nClick to set status. Custom text in Camp → Room.";
+   partnerActivity.ToolTip="Partner · "+(theirActivity==""?"No status":theirActivity)+"\nMe · "+(myActivity==""?"No status":myActivity)+"\nClick to edit your status.";
    chatDot.Fill=C(chatPaired&&chatOnline&&chatError==""?Mint:Gold);
   }
   if(chatNotice!=null&&e.time>chatNoticeTo&&chatNotice.Visibility==Visibility.Visible)chatNotice.Visibility=Visibility.Collapsed;
@@ -1126,6 +1177,7 @@ public partial class Cat {
  void ApplyTypingBlock(bool blocked){
   if(typingBlocked==blocked)return;
   typingBlocked=blocked;
+  CloseActivity();
   if(blocked){SetTyping(false);HideEmojiSheet();}
   else if(historyShortcut!=null)historyShortcut.Clear();
   UpdateChatControls();
@@ -1135,6 +1187,7 @@ public partial class Cat {
    if(reconnecting)return;
    // During a process handoff, keep the draft, disable sends
    // and let the next read confirm the room before enabling them again.
+   CloseActivity();
    reconnecting=true;otherTyping=chatOnline=false;
    threadTag="";chatError="Reconnecting to Room…";
    if(chatRoom=="")RebuildChat(false);else UpdateChatControls();
@@ -1205,7 +1258,7 @@ public partial class Cat {
   if(chatSending||CookiePair(question.Text)||EarlierProof(question.Text)!="")return;
   string raw=question.Text,img=pendingImage;
   SetTyping(false);
-  if(await SendChatValue(ExpandAliases(raw),img)){
+  if(await SendChatValue(ExpandAliases(ExpandPackNames(raw)),img)){
    if(question.Text==raw)question.Clear();
    if(pendingImage==img)pendingImage="";
    UpdatePreview();UpdateChatControls();
@@ -1244,7 +1297,7 @@ public partial class Cat {
   emojiChips=new WrapPanel{Margin=new Thickness(0,9,0,8)};
   DockPanel.SetDock(emojiChips,Dock.Top);dock.Children.Add(emojiChips);
   emojiWrap=new WrapPanel{};
-  var scroll=Scroll(emojiWrap);dock.Children.Add(scroll);
+  emojiScroll=Scroll(emojiWrap);dock.Children.Add(emojiScroll);
   sheet.Child=dock;
   return sheet;
  }
@@ -1281,8 +1334,11 @@ public partial class Cat {
  void InsertEmoji(string emoji){
   if(typingBlocked)return;
   if(question==null)return;
-  if(question.Text.Length-question.SelectionLength+emoji.Length>question.MaxLength)return;
   int at=question.SelectionLength>0?question.SelectionStart:question.CaretIndex;
+  string left=question.Text.Substring(0,at),right=question.Text.Substring(at+question.SelectionLength);
+  if(EndsInPackName(left))emoji=" "+emoji;
+  if(StartsInPackName(right))emoji+=" ";
+  if(question.Text.Length-question.SelectionLength+emoji.Length>question.MaxLength){ChatTell("Message is too long for this emote.");return;}
   question.SelectedText=emoji;
   question.CaretIndex=Math.Min(question.Text.Length,at+emoji.Length);
   question.Focus();

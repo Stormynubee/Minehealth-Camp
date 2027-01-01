@@ -648,6 +648,27 @@ with sync_playwright() as pl:
  b.evaluate("window.actualTime=Date.now;Date.now=()=>window.actualTime()+31*60000")
  assert not pet(b,'thread',rb,before['tag'])['partnerActivity']
  b.evaluate('Date.now=window.actualTime')
+ # The desktop editor submits a JSON string through the native mailbox.
+ def edit_status(label,minutes,room=rb):
+  return pet(b,'edit-activity',room,json.dumps(dict(label=label,minutes=minutes)))
+ assert edit_status('Wrong room',30,ra).get('error')
+ for payload in ['{','null','{}','{"label":42,"minutes":30}']:
+  assert pet(b,'edit-activity',rb,payload).get('error')
+ for label,minutes in [('x'*61,30),('two\nlines',30),('hidden\u202e',30),('split\u2028line',30),('OK',15),('OK','30')]:
+  assert edit_status(label,minutes).get('error')
+ assert not pet(b,'thread')['myActivity']
+ for minutes in [30,60,120,240,0]:
+  assert edit_status('  Reading "optics" 🌙  ',minutes)['accepted']
+  flush(b)
+  entry=b.evaluate("JSON.parse(localStorage.getItem('camp.together.1')).data.presence.guest")
+  assert entry['until']==(entry['time']+minutes*60000 if minutes else 0)
+  assert pet(b,'thread')['myActivity']=='Reading "optics" 🌙'
+ sync(a)
+ wait(a,"JSON.parse(localStorage.getItem('camp.together.1')).data.presence?.guest?.until===0")
+ assert pet(a,'thread')['partnerActivity']=='Reading "optics" 🌙'
+ assert edit_status('',0)['accepted']
+ assert not pet(b,'thread')['myActivity']
+ assert pet(b,'set-activity',rb,'Custom').get('error')
  assert pet(b,'set-activity',ra,'Busy').get('error')
  assert pet(b,'set-activity',rb,'Busy')['accepted']
  flush(b)
@@ -669,7 +690,14 @@ with sync_playwright() as pl:
  assert chat.locator('.packGrid button').count()==50
  chat.get_by_label('Search packs').fill('rooSips')
  click(chat,'rooSips')
- assert chat.get_by_label('Message',exact=True).input_value()==':mh_rooSips:'
+ draft=chat.get_by_label('Message',exact=True)
+ assert draft.input_value()==':mh_rooSips:'
+ draft.fill(':mh_rooSips: /pepecl')
+ chat.locator('.moonSuggestions button').filter(has_text='PepeClap').first.click()
+ assert draft.input_value()==':mh_rooSips: /PepeClap'
+ draft.fill(':mh_rooSips: /pepeclap :gatoHOT: https://example.org/rooSips /missing')
+ assert not chat.locator('.moonSuggestions').count()
+ expected=':mh_rooSips: :mh_PepeClap: :mh_GatoHot: https://example.org/rooSips /missing'
  click(chat,'Send message')
  img=chat.locator('.moonBubble img[alt=rooSips]')
  img.wait_for()
@@ -678,7 +706,7 @@ with sync_playwright() as pl:
  flush(mobile)
  sync(b)
  wait(b,"JSON.parse(localStorage.getItem('camp.together.1')).data.thread.length===10")
- sent=next(m for m in pet(b,'thread')['chats'] if m['text']==':mh_rooSips:')
+ sent=next(m for m in pet(b,'thread')['chats'] if m['text']==expected)
  assert not sent['image'] and ':mh_rooSips:' not in db['body']
  click(chat,'Close Moonrise')
  mobile.locator('.duoLink').click()
@@ -703,6 +731,7 @@ with sync_playwright() as pl:
  del auth['denyAdmin']
  offline.add(b)
  assert pet(b,'thread-send',rb,'Held offline')['accepted']
+ assert edit_status('Private offline draft',60)['accepted']
  click(panel,'Block typing')
  panel.get_by_text('Typing blocked',exact=False).wait_for()
  offline.clear()
@@ -715,13 +744,25 @@ with sync_playwright() as pl:
   assert 'paused' in pet(b,op,rb,'1')['error']
  assert pet(b,'thread-send',rb,'',image=testimg).get('error')
  assert pet(b,'set-activity',rb,'custom message').get('error')
- assert pet(a,'thread-send',ra,'Host still sends')['accepted']
- flush(a)
+ assert 'paused' in edit_status('custom message',0)['error']
+ assert pet(b,'thread')['myActivity']=='Private offline draft'
+ # A normal allowed change must sync while the offline custom status stays local.
  add(b,'Allowed quest')
- wait(b,"JSON.parse(localStorage.getItem('camp.together.1')).queue.length===1")
+ wait(b,"JSON.parse(localStorage.getItem('camp.together.1')).queue.length===2")
  sync(a)
  a.get_by_text('Allowed quest',exact=True).wait_for()
+ assert pet(a,'thread')['partnerActivity']=='Busy'
+ assert edit_status('Away',30)['accepted']
+ assert pet(b,'thread')['myActivity']=='Away'
+ assert edit_status('',0)['accepted']
+ assert not pet(b,'thread')['myActivity']
+ assert pet(a,'thread-send',ra,'Host still sends')['accepted']
+ flush(a)
+ wait(b,"JSON.parse(localStorage.getItem('camp.together.1')).queue.length===1")
+ sync(a)
+ wait(a,"!JSON.parse(localStorage.getItem('camp.together.1')).data.presence.guest.label")
  assert 'Held offline' not in str(pet(a,'thread'))
+ assert not pet(a,'thread')['partnerActivity']
  b.goto(url+'worker.html')
  wait(b,"window.workerStatus===''")
  assert pet(b,'thread')['typingBlocked'] and pet(b,'chat',rb,'blocked').get('error')
@@ -732,6 +773,7 @@ with sync_playwright() as pl:
  sync(a)
  wait(a,"JSON.parse(localStorage.getItem('camp.together.1')).data.thread.length===12")
  assert str(pet(a,'thread')).count('Held offline')==1
+ assert not pet(a,'thread')['partnerActivity']
  assert pet(b,'typing',rb,'1')['accepted']
  b.goto(url+'#Together')
  b.locator('.sharedList').wait_for()

@@ -1,9 +1,9 @@
-import React,{useEffect,useRef,useState,useSyncExternalStore} from 'react'
+import React,{useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react'
 import {ArrowRight,ChevronLeft,ImagePlus,Smile,Send,Reply,X,Bell,BellOff} from 'lucide-react'
 import {phoneChat,useDuo,syncRoom,earlierProof} from './duo'
 import {onNative,send,status as deviceStatus,watchSync} from './bridge'
 import RoomActivity from './RoomActivity'
-import {EmoteTray,withPacks} from './MoonPacks'
+import {completedName,EmoteTray,encodePackNames,packCompletion,PackSuggestions,packsAvailable,pickerValue,withPacks} from './MoonPacks'
 import './pocketChat.css'
 
 // Earlier Android shells receive the web update before native assets arrive.
@@ -32,6 +32,7 @@ function rich(text,faces){
 }
 const cookiePair=value=>value.replace(/[\s\u200b-\u200f\u2060\ufe0e\ufe0f\ufeff]/gu,'')==='🍪🍪'
 const hiddenKey='camp.pocket.hidden'
+const tooLong='Emotes and message text must fit within 2,000 characters.'
 const alertsKey='camp.pocket.alerts'
 const reactions=['❤️','😹','😭','🙀','🐾','✨']
 const emoji='😹 😻 😿 😼 😽 🙀 😸 😾 🐱 🐈‍⬛ 🐈 🐾 💀 😭 🫠 🫡 🤡 🥀 💅 🗿 🫶 🫰 🥹 😮‍💨 🫣 🥺 🫂 🥲 🤍 🩷 💜 ❤️ 🌙 ⭐ ✨ 💫 🔥 👀 💯 🫵 🤝 🙏 🤨 😭 🥳 😌 😴 💤 🧶 🎧 🪄 🍓 🍪 🍜 🧋 🌷 🦦 🐧 🐻 🐸 🐥 🐰 🦊 🦋 🌸 🎀 🧷 🪐 🪩 🎮 🎯 👾 🚀'.split(' ')
@@ -91,6 +92,11 @@ export default function PocketChat(){
  </div>
 }
 
+// Keep grapheme segmentation and pack parsing off the typing path.
+const MessageText=React.memo(function MessageText({text,faces}){
+ return withPacks(text,t=>rich(t,faces))
+})
+
 function Conversation({mode,close}){
  const [partner,setPartner]=useState('')
  const dialog=useRef(),log=useRef(),input=useRef(),picker=useRef(),picking=useRef(false)
@@ -101,6 +107,47 @@ function Conversation({mode,close}){
  const [busy,setBusy]=useState(false),[board,toggle]=useState(false),[selected,select]=useState(''),[reply,quote]=useState(null)
  const [error,tell]=useState(''),[alerts,notify]=useState(()=>localStorage.getItem(alertsKey)==='1')
  const [cool,setCool]=useState(0),[faces,setFaces]=useState(null)
+ const [caret,setCaret]=useState(null),[active,setActive]=useState(-1)
+ const dismissed=useRef(null)
+ const completion=useMemo(()=>board||busy?null:packCompletion(text,caret),[board,busy,text,caret])
+ function trackCaret(el,changed=false){
+  const at=el.selectionStart===el.selectionEnd?el.selectionStart:null
+  if(at!==dismissed.current)dismissed.current=null
+  setCaret(at===dismissed.current?null:at)
+  if(changed||at!==caret)setActive(-1)
+ }
+ function insert(value,start,end){
+  const next=text.slice(0,start)+value+text.slice(end)
+  if(next.length>2000||encodePackNames(next).length>2000){
+   tell(tooLong)
+   return
+  }
+  dismissed.current=start+value.length
+  tell('');change(next);toggle(false);setCaret(null)
+  requestAnimationFrame(()=>{
+   const el=input.current
+   if(el&&el.value===next){el.focus();el.setSelectionRange(start+value.length,start+value.length)}
+  })
+ }
+ function insertFromPicker(value){
+  const {selectionStart:start,selectionEnd:end}=input.current
+  insert(pickerValue(text,start,end,value),start,end)
+ }
+ function choose(i){
+  if(completion)insert(completedName(completion,i),completion.start,completion.end)
+ }
+ function suggestionKey(e){
+  if(!completion||e.nativeEvent.isComposing)return
+  const n=completion.matches.length
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+   e.preventDefault()
+   setActive(e.key==='ArrowDown'?(active+1)%n:(active<=0?n-1:active-1))
+  }else if((e.key==='Enter'&&active>=0)||(e.key==='Tab'&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey)){
+   e.preventDefault();choose(Math.max(active,0))
+  }else if(e.key==='Escape'){
+   e.preventDefault();dismissed.current=caret;setCaret(null)
+  }
+ }
  const permissions=useSyncExternalStore(watchSync,deviceStatus)
  const s=session.current
  const items=page?.chats||(s.proof?[]:recent)
@@ -141,6 +188,7 @@ function Conversation({mode,close}){
   const editId=++s.edit
   if(cookiePair(value))return unlock('')
   if(value.length>2000)return
+  if(error===tooLong)tell('')
   edit(value)
   if(value.length>=4&&value.length<=6){
    const proof=await earlierProof(value)
@@ -201,6 +249,7 @@ function Conversation({mode,close}){
   const off=onNative(e=>{if(e.type==='chat-close'&&!picking.current)close()})
   const hide=()=>{if(!document.hidden)picking.current=false;else if(!picking.current)close()}
   const key=e=>{if(e.target.closest?.('.activityEditor'))return
+  if(e.key==='Escape'&&e.target===input.current&&input.current.hasAttribute('aria-controls'))return
   if(e.key==="'"||e.key==='Escape'){e.preventDefault();close()}}
   document.addEventListener('visibilitychange',hide)
   document.addEventListener('keydown',key,true)
@@ -240,6 +289,12 @@ function Conversation({mode,close}){
   }catch(e){tell(e.message)}
   finally{setBusy(false)}
  }
+ function submit(e){
+  e.preventDefault()
+  const value=encodePackNames(text)
+  if(value.length>2000)return tell(tooLong)
+  if(value.trim()||image)action('thread-send',value,reply?.id,image)
+ }
  async function fileChosen(e){
   picking.current=false
   const file=e.target.files?.[0]
@@ -278,7 +333,7 @@ function Conversation({mode,close}){
      <button className="moonBubble" onClick={()=>select(selected===m.id?'':m.id)} aria-expanded={selected===m.id}>
       {original&&<small>↳ {rich(original.text.slice(0,65),faces)||'Image'}</small>}
       {m.image&&<img src={m.image} alt="Attachment" onLoad={()=>{if(log.current&&m===items.at(-1))log.current.scrollTop=log.current.scrollHeight}}/>}
-      {withPacks(m.text,t=>rich(t,faces))}
+      <MessageText text={m.text} faces={faces}/>
      </button>
      <small>{rich(m.mineReaction,faces)}{rich(m.otherReaction,faces)} {page&&new Date(m.time).toLocaleDateString()} {time(m.time)}{m.mine?(m.pending?' · Queued':'  ✓'):''}</small>
      {selected===m.id&&<div className="moonReact">
@@ -293,17 +348,21 @@ function Conversation({mode,close}){
    {error&&<small role="alert">{error}</small>}
    {reply&&<div className="moonPreview"><span>↳ {reply.text||'Image'}</span><button aria-label="Cancel reply" onClick={()=>quote(null)}><X/></button></div>}
    {image&&<div className="moonPreview"><img src={image} alt="Preview"/><button aria-label="Remove image" onClick={()=>attach('')}><X/></button></div>}
-   {board&&<EmoteTray disabled={busy} insert={token=>{change(text+token);toggle(false)}}><div className="moonFaces">{[...new Set([...emoji,...(faces?.keys()||[])])].map((g,i)=><button key={i} onClick={()=>change(text+g)}>{rich(g,faces)}</button>)}</div></EmoteTray>}
+   {board&&<EmoteTray disabled={busy} insert={insertFromPicker}><div className="moonFaces">{[...new Set([...emoji,...(faces?.keys()||[])])].map((g,i)=><button key={i} disabled={busy} onClick={()=>insertFromPicker(g)}>{rich(g,faces)}</button>)}</div></EmoteTray>}
+   {completion&&<PackSuggestions completion={completion} active={active} choose={choose}/>}
    <div className="moonQuick">
     <button disabled={busy||!!cool} onClick={()=>action('chime')}>{cool?Math.floor(cool/60)+':'+String(cool%60).padStart(2,'0'):'Meow'}</button>
-    {['❤️','🌙','🐾','😹','✨'].map(g=><button key={g} disabled={busy} onClick={()=>change(text+g)}>{rich(g,faces)}</button>)}
+    {['❤️','🌙','🐾','😹','✨'].map(g=><button key={g} disabled={busy} onClick={()=>insertFromPicker(g)}>{rich(g,faces)}</button>)}
    </div>
-   <form onSubmit={e=>{e.preventDefault();if(text.trim()||image)action('thread-send',text,reply?.id,image)}}>
+   <form onSubmit={submit}>
     <input type="file" hidden ref={picker} accept="image/*" onCancel={()=>{picking.current=false}} onChange={fileChosen}/>
     <button type="button" aria-label="Photo or GIF" disabled={busy} onClick={()=>{picking.current=true;picker.current.click()}}><ImagePlus size={21}/></button>
     <button type="button" aria-label="Emoji" disabled={busy} aria-pressed={board} onClick={()=>toggle(!board)}><Smile size={21}/></button>
-    <textarea rows={1} maxLength={2000} ref={input} autoComplete="off" spellCheck={false} value={text} disabled={busy} placeholder="Write a message…" aria-label="Message"
-     onChange={e=>{if(e.target.value.endsWith("'"))close();else change(e.target.value)}} onBlur={()=>typing(false)}/>
+    <textarea rows={1} maxLength={2000} ref={input} autoComplete="off" spellCheck={false} value={text} disabled={busy} placeholder={packsAvailable?"Message · / for emotes":"Write a message…"} aria-label="Message"
+     aria-autocomplete={packsAvailable?'list':undefined} aria-controls={completion?'moon-emote-list':undefined}
+     aria-activedescendant={completion&&active>=0?'moon-emote-'+active:undefined}
+     onKeyDown={suggestionKey} onSelect={e=>trackCaret(e.target)}
+     onChange={e=>{dismissed.current=null;trackCaret(e.target,true);if(e.target.value.endsWith("'"))close();else change(e.target.value)}} onBlur={e=>{typing(false);if(!e.relatedTarget?.closest('.moonSuggestions'))setCaret(null)}}/>
     <button disabled={busy||(!text.trim()&&!image)} aria-label="Send message"><Send size={19}/></button>
    </form>
   </footer>

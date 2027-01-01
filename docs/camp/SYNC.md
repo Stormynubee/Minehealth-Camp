@@ -102,11 +102,11 @@ Together connects an Android host to an invited Windows PC, or two Windows PCs w
 
 ### Partner status and emotes
 
-Open **Room → Set status** to choose a preset or enter up to 60 characters. The default is two hours. Choose 30 minutes, one hour, four hours or until cleared if that works better. Windows Moonrise offers two-hour presets below its title. Android Moonrise has a profile button. A guest whose typing is paused can still use presets or clear a status.
+Open **Room → Set status** to choose a preset or enter up to 60 characters. The default is two hours. Choose 30 minutes, one hour, four hours or until cleared if that works better. In Windows Moonrise, click the status below the title to write your own, set an expiry or clear it. On Android, tap the profile button. A guest whose typing is paused can still use presets or clear a status.
 
 Each side has one status. A linked device shares its host’s status. A later timestamp wins when a phone reconnects, so keep device clocks synchronized. Expiry hides the label locally, including while offline. The last value can remain in the encrypted room until cleared or replaced. Status updates never open chat history, light the message star or automatically broadcast what the coach detects.
 
-In Moonrise’s emoji picker, open **Packs** on Windows or the collection list on Android. The ten supplied archives appear as seven collections with static and animated artwork together. Search across collections by emote name. Select an emote, optionally add text, then send. Miso previews loops on hover. Each message renders up to six emotes, with additional names shown as text. The encrypted conversation carries short names. Updated native apps supply the artwork locally. Older versions may display the names.
+In Moonrise’s emoji picker, open **Packs** on Windows or the collection list on Android. The ten supplied archives appear as seven collections with static and animated artwork together. Search across collections by emote name. In a message, type `:PepeClap:` or `/rooSips` as a separate word. Names ignore capitalization. Choose a suggestion as you type or press Tab on Windows to complete the first match. Select an emote, optionally add text, then send. Miso previews loops on hover. Each message renders up to six emotes, with additional names shown as text. The encrypted conversation carries short names. Updated native apps supply the artwork locally. Older versions may display the names.
 
 ### Room admin panel
 
