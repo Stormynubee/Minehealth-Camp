@@ -5,6 +5,7 @@ const names=Object.keys(packs),files=Object.values(packs).flat()
 const nameOf=file=>file.slice(0,-4)
 const token=file=>':mh_'+nameOf(file)+':'
 const catalogue=files.map(file=>({file,key:nameOf(file).toLowerCase()}))
+const alphabetical=[...catalogue].sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0)
 const maxNameLength=Math.max(...catalogue.map(({key})=>key.length))
 const lookup=new Map(catalogue.map(({file,key})=>[key,file]))
 // Older shells can receive the web update before the bundled assets.
@@ -68,25 +69,55 @@ export function packCompletion(text,caret){
  let end=caret
  if(hit[1]===':'&&text[end]===':')end++
  if(!endsWord(text,end))return null
- const prefix=hit[2].toLowerCase()
- const matches=[]
- for(const {file,key} of catalogue){
-  if(key.startsWith(prefix))matches.push(file)
-  if(matches.length===6)break
+ const query=hit[2].toLowerCase()
+ const exact=[],prefix=[],contains=[]
+ for(const {file,key} of alphabetical){
+  if(key===query)exact.push(file)
+  else if(key.startsWith(query))prefix.push(file)
+  else if(key.includes(query))contains.push(file)
  }
+ const matches=exact.concat(prefix,contains)
  return matches.length?{start,end,marker:hit[1],matches}:null
 }
+// Arrow navigation only changes the previously selected and newly selected tiles.
+const Suggestion=React.memo(function Suggestion({file,index,selected}){
+ return <button type="button" role="option" tabIndex={-1} aria-label={nameOf(file)}
+  id={'moon-emote-'+index} data-index={index} aria-selected={selected}>
+  <img className="moonPackArt" data-src={'./pack-'+file.toLowerCase()} alt="" loading="lazy" decoding="async"/>
+  <span>{nameOf(file)}</span>
+ </button>
+})
 export function PackSuggestions({completion,active,choose}){
  const list=useRef()
  useEffect(()=>{
   if(active<0)list.current.scrollTop=0
   else list.current.children[active]?.scrollIntoView({block:'nearest'})
  },[active,completion])
- return <div ref={list} className="moonSuggestions" id="moon-emote-list" role="listbox" aria-label="Matching emotes">
-  {completion.matches.map((file,i)=><button type="button" role="option" tabIndex={-1} aria-label={nameOf(file)} id={'moon-emote-'+i}
-   aria-selected={active===i} key={file} onMouseDown={e=>e.preventDefault()} onClick={()=>choose(i)}>
-   <Art file={file}/><span>{nameOf(file)}</span>
-  </button>)}
+ // Native lazy loading can fetch several screens of animated GIFs ahead.
+ // Keep every option searchable and attach image sources only while visible.
+ useEffect(()=>{
+  const root=list.current
+  const images=root.querySelectorAll('img')
+  if(!window.IntersectionObserver){
+   for(const img of images)img.src=img.dataset.src
+   return
+  }
+  const observer=new IntersectionObserver(entries=>{
+   for(const {target,isIntersecting} of entries){
+    if(isIntersecting)target.src=target.dataset.src
+    else target.removeAttribute('src')
+   }
+  },{root})
+  for(const img of images)observer.observe(img)
+  return ()=>observer.disconnect()
+ },[completion])
+ function select(e){
+  const option=e.target.closest('button[data-index]')
+  if(option)choose(Number(option.dataset.index))
+ }
+ return <div ref={list} className="moonSuggestions" id="moon-emote-list" role="listbox" aria-label="Matching emotes"
+  onMouseDown={e=>{if(e.target.closest('button'))e.preventDefault()}} onClick={select}>
+  {completion.matches.map((file,i)=><Suggestion key={file} file={file} index={i} selected={active===i}/>)}
  </div>
 }
 export function completedName(completion,i){

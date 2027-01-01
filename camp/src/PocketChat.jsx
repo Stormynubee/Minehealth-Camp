@@ -137,12 +137,20 @@ function Conversation({mode,close}){
   if(completion)insert(completedName(completion,i),completion.start,completion.end)
  }
  function suggestionKey(e){
-  if(!completion||e.nativeEvent.isComposing)return
+  if(!completion||e.nativeEvent.isComposing||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey)return
   const n=completion.matches.length
-  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+  const horizontal=e.key==='ArrowRight'||e.key==='ArrowLeft'
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'||(horizontal&&active>=0)){
    e.preventDefault()
-   setActive(e.key==='ArrowDown'?(active+1)%n:(active<=0?n-1:active-1))
-  }else if((e.key==='Enter'&&active>=0)||(e.key==='Tab'&&!e.shiftKey&&!e.ctrlKey&&!e.altKey&&!e.metaKey)){
+   const grid=document.getElementById('moon-emote-list')
+   const columns=getComputedStyle(grid).gridTemplateColumns.split(' ').length
+   const forward=e.key==='ArrowDown'||e.key==='ArrowRight'
+   const next=active+(forward?1:-1)*(horizontal?1:columns)
+   if(active<0)setActive(forward?0:n-1)
+   else if(next<0)setActive(active===0?n-1:0)
+   else if(next>=n)setActive(active===n-1?0:n-1)
+   else setActive(next)
+  }else if((e.key==='Enter'&&active>=0)||e.key==='Tab'){
    e.preventDefault();choose(Math.max(active,0))
   }else if(e.key==='Escape'){
    e.preventDefault();dismissed.current=caret;setCaret(null)
@@ -358,7 +366,7 @@ function Conversation({mode,close}){
     <input type="file" hidden ref={picker} accept="image/*" onCancel={()=>{picking.current=false}} onChange={fileChosen}/>
     <button type="button" aria-label="Photo or GIF" disabled={busy} onClick={()=>{picking.current=true;picker.current.click()}}><ImagePlus size={21}/></button>
     <button type="button" aria-label="Emoji" disabled={busy} aria-pressed={board} onClick={()=>toggle(!board)}><Smile size={21}/></button>
-    <textarea rows={1} maxLength={2000} ref={input} autoComplete="off" spellCheck={false} value={text} disabled={busy} placeholder={packsAvailable?"Message · / for emotes":"Write a message…"} aria-label="Message"
+    <textarea rows={1} maxLength={2000} ref={input} autoComplete="off" spellCheck={false} value={text} disabled={busy} placeholder={packsAvailable?"Message · / or : for emotes":"Write a message…"} aria-label="Message"
      aria-autocomplete={packsAvailable?'list':undefined} aria-controls={completion?'moon-emote-list':undefined}
      aria-activedescendant={completion&&active>=0?'moon-emote-'+active:undefined}
      onKeyDown={suggestionKey} onSelect={e=>trackCaret(e.target)}

@@ -54,47 +54,134 @@ public partial class Cat {
   var hit=packStem.Match(text.Substring(begin,at-begin));
   return hit.Success?hit.Groups[1].Value:null;
  }
- void AddPackSuggestions(StackPanel composer,TextBox editor){
-  var row=new WrapPanel{Visibility=Visibility.Collapsed};
-  composer.Children.Add(row);
+ static readonly string[] alphabeticalPacks=packNames.Keys.OrderBy(n=>n,StringComparer.OrdinalIgnoreCase).ToArray();
+ static string[] MatchingPacks(string query){
+  if(query=="")return alphabeticalPacks;
+  var leading=new List<string>();
+  var other=new List<string>();
+  foreach(string name in alphabeticalPacks){
+   int index=name.IndexOf(query,StringComparison.OrdinalIgnoreCase);
+   if(index==0)leading.Add(name);
+   else if(index>0)other.Add(name);
+  }
+  // In alphabetical order the complete name precedes every longer prefix match.
+  leading.AddRange(other);
+  return leading.ToArray();
+ }
+ Func<Key,bool> packKey;
+ void AddPackSuggestions(Grid body,TextBox editor){
+  const int rowHeight=44;
+  var canvas=new Canvas();
+  var scroll=Scroll(canvas);
+  scroll.MaxHeight=4*rowHeight;
+  scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Visible;
+  var title=T("",12,ChatAccent,true);
+  var hint=T("↑ ↓  Select     Tab  Insert",12,ChatDim);
+  var header=Pair(title,hint);
+  header.Margin=new Thickness(7,2,7,6);
+  var dock=new DockPanel();
+  DockPanel.SetDock(header,Dock.Top);
+  dock.Children.Add(header);dock.Children.Add(scroll);
+  var panel=Box(dock,ChatSurface,7,14,ChatEdge);
+  panel.Margin=new Thickness(16,0,16,2);
+  panel.VerticalAlignment=VerticalAlignment.Bottom;
+  panel.Visibility=Visibility.Collapsed;
+  body.Children.Insert(body.Children.IndexOf(emojiSheet),panel);
   string previous=null;
-  Action<string> choose=name=>{
-   string prefix=PackPrefix(editor);
-   if(typingBlocked||prefix==null||!name.StartsWith(prefix,StringComparison.OrdinalIgnoreCase))return;
-   string token=packNames[name];
-   int length=prefix.Length+1,start=editor.CaretIndex-length;
+  string[] matches=new string[0];
+  int active=-1,columns=2;
+  Action hide=delegate{
+   previous=null;active=-1;
+   panel.Visibility=Visibility.Collapsed;
+  };
+  Action<int> choose=index=>{
+   string query=PackPrefix(editor);
+   if(typingBlocked||query==null||query!=previous||index<0||index>=matches.Length)return;
+   string token=packNames[matches[index]];
+   int length=query.Length+1,start=editor.CaretIndex-length;
    if(editor.Text.Length-length+token.Length>editor.MaxLength){ChatTell("Message is too long for this emote.");return;}
    editor.Select(start,length);
    editor.SelectedText=token;
    editor.CaretIndex=start+token.Length;
    editor.Focus();
   };
-  Action refresh=delegate{
-   string prefix=PackPrefix(editor);
-   if(previous==prefix)return;
-   previous=prefix;
-   row.Children.Clear();
-   if(prefix!=null){
-    foreach(string name in packNames.Keys.Where(n=>n.StartsWith(prefix,StringComparison.OrdinalIgnoreCase)).Take(3)){
-     var content=new StackPanel{Orientation=Orientation.Horizontal};
-     content.Children.Add(PackImage(packNames[name],21,false,false));
-     var label=T(name,12,ChatInk);
-     label.Margin=new Thickness(5,0,0,0);
-     content.Children.Add(label);
-     var button=Btn(content,()=>choose(name),ChatMine,ChatInk,30,12);
-     button.Tag=name;button.ToolTip=":"+name+":";button.Margin=new Thickness(2);
-     System.Windows.Automation.AutomationProperties.SetName(button,name);
-     row.Children.Add(button);
+  // Reuse visible buttons. The full catalogue needs only a handful of still previews.
+  var pool=new List<Button>();
+  Action draw=delegate{
+   if(previous==null||scroll.ViewportWidth<=0)return;
+   columns=Math.Max(1,(int)(scroll.ViewportWidth/158));
+   double width=scroll.ViewportWidth/columns;
+   canvas.Height=((matches.Length+columns-1)/columns)*rowHeight;
+   int first=(int)(scroll.VerticalOffset/rowHeight)*columns;
+   int last=Math.Min(matches.Length,first+columns*((int)Math.Ceiling(scroll.ViewportHeight/rowHeight)+1));
+   int used=0;
+   for(int index=first;index<last;index++){
+    if(used==pool.Count){
+     Button tile=null;
+     tile=Btn("",()=>choose((int)tile.Tag),ChatSubtle,ChatInk,rowHeight-4,12);
+     tile.Focusable=false;tile.HorizontalContentAlignment=HorizontalAlignment.Left;
+     tile.Padding=new Thickness(6,2,6,2);
+     pool.Add(tile);canvas.Children.Add(tile);
     }
+    var button=pool[used++];
+    string name=matches[index];
+    button.Visibility=Visibility.Visible;
+    button.Tag=index;button.Width=width-4;
+    button.Background=C(active==index?ChatAccent:ChatSubtle);
+    button.Foreground=C(active==index?ChatAction:ChatInk);
+    if((string)button.ToolTip!=name){
+     button.ToolTip=name;
+     var content=new DockPanel();
+     var image=PackImage(packNames[name],28,false,false);
+     image.Margin=new Thickness(0,0,6,0);
+     content.Children.Add(image);
+     content.Children.Add(new TextBlock{Text=name,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center});
+     button.Content=content;
+     System.Windows.Automation.AutomationProperties.SetName(button,name);
+    }
+    Canvas.SetLeft(button,index%columns*width+2);
+    Canvas.SetTop(button,index/columns*rowHeight+2);
    }
-   row.Visibility=row.Children.Count>0?Visibility.Visible:Visibility.Collapsed;
+   for(int i=used;i<pool.Count;i++)pool[i].Visibility=Visibility.Collapsed;
   };
+  Action refresh=delegate{
+   if(editor!=question||typingBlocked||(!editor.IsKeyboardFocused&&!forestTest)){hide();return;}
+   string query=PackPrefix(editor);
+   if(previous==query)return;
+   if(query==null){hide();return;}
+   previous=query;active=-1;
+   matches=MatchingPacks(query);
+   if(matches.Length==0){hide();return;}
+   title.Text=matches.Length+(matches.Length==1?" emote":" emotes");
+   panel.Visibility=Visibility.Visible;
+   scroll.ScrollToTop();
+   draw();
+  };
+  scroll.ScrollChanged+=delegate{draw();};
+  scroll.SizeChanged+=delegate{draw();};
   editor.SelectionChanged+=delegate{refresh();};
   editor.TextChanged+=delegate{refresh();};
-  editor.PreviewKeyDown+=delegate(object sender,KeyEventArgs e){
-   if(e.Key!=Key.Tab||Keyboard.Modifiers!=ModifierKeys.None||row.Children.Count==0)return;
-   choose((string)((Button)row.Children[0]).Tag);
-   e.Handled=true;
+  editor.GotKeyboardFocus+=delegate{refresh();};
+  editor.LostKeyboardFocus+=delegate{hide();};
+  scroll.Focusable=false;
+  packKey=key=>{
+   if(panel.Visibility!=Visibility.Visible||previous==null)return false;
+   if(key==Key.Escape){hide();return true;}
+   if(key==Key.Tab||(key==Key.Enter&&active>=0)){choose(Math.Max(0,active));return true;}
+   bool horizontal=key==Key.Left||key==Key.Right;
+   if(key!=Key.Down&&key!=Key.Up&&!(horizontal&&active>=0))return false;
+   int last=matches.Length-1;
+   bool forward=key==Key.Down||key==Key.Right;
+   int step=horizontal?1:columns;
+   if(active<0)active=forward?0:last;
+   else if(forward)active=active==last?0:Math.Min(last,active+step);
+   else active=active==0?last:Math.Max(0,active-step);
+   double top=active/columns*rowHeight;
+   if(top<scroll.VerticalOffset)scroll.ScrollToVerticalOffset(top);
+   else if(top+rowHeight>scroll.VerticalOffset+scroll.ViewportHeight)
+    scroll.ScrollToVerticalOffset(top+rowHeight-scroll.ViewportHeight);
+   draw();
+   return true;
   };
  }
  static bool PackAt(string text,int index,out string token){
@@ -262,11 +349,30 @@ public partial class Cat {
   Require(PackPrefix(probe)=="pepecl","emote completion at caret");
   probe.CaretIndex=6;
   Require(PackPrefix(probe)==null,"no partial replacement inside words");
+  Require(MatchingPacks("").Length==349,"all packs appear");
+  foreach(string query in new[]{"pe","roo","clap","PepeClap"}){
+   var expected=packNames.Keys.Where(n=>n.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0)
+    .OrderBy(n=>n.Equals(query,StringComparison.OrdinalIgnoreCase)?0:n.StartsWith(query,StringComparison.OrdinalIgnoreCase)?1:2)
+    .ThenBy(n=>n,StringComparer.OrdinalIgnoreCase);
+   Require(MatchingPacks(query).SequenceEqual(expected),"rank all matches "+query);
+  }
   var sample=T("");
   AddEmojiRuns(sample,":mh_rooSips:",17.5);
   Require(sample.Inlines.FirstInline is System.Windows.Documents.InlineUIContainer,"pack in conversation");
   string token;
   Require(PackAt("a:mh_PepeClap:",1,out token)&&!PackAt(":mh_missing:",0,out token),"only known emotes");
+  c.HideEmojiSheet();
+  string saved=c.question.Text;
+  c.question.Text="hi /pe";c.question.CaretIndex=c.question.Text.Length;
+  c.PaintDraftEmoji();
+  Draw(view,658,786,"chat-suggestions");
+  var results=MatchingPacks("pe");
+  Require(results.Length>6&&c.packKey(Key.Up)&&c.packKey(Key.Left)&&c.packKey(Key.Enter),"select beyond first row");
+  Require(c.question.Text=="hi "+packNames[results[results.Length-2]],"insert matching name");
+  c.question.Text=":clap";c.question.CaretIndex=c.question.Text.Length;
+  Require(c.packKey(Key.Tab)&&c.question.Text==packNames[MatchingPacks("clap")[0]],"substring completion");
+  c.question.Text=saved;
+  c.emojiSheet.Visibility=Visibility.Visible;
   c.emojiCategory="Packs";c.DrawEmojiBoard();Draw(view,658,786,"chat-packs");
  }
 }

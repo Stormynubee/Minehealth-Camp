@@ -692,6 +692,23 @@ with sync_playwright() as pl:
  click(chat,'rooSips')
  draft=chat.get_by_label('Message',exact=True)
  assert draft.input_value()==':mh_rooSips:'
+ names=[f[:-4] for group in json.loads(Path('src/moonPacks.json').read_text()).values() for f in group]
+ options=chat.locator('.moonSuggestions button')
+ for letters in ['', 'pe', 'roo', 'clap', 'pepeclap']:
+  draft.fill('/'+letters)
+  matches=[n for n in names if letters in n.lower()]
+  matches.sort(key=lambda n:(n.lower()!=letters,not n.lower().startswith(letters),n.lower()))
+  assert options.all_text_contents()==matches
+ draft.fill(':pe')
+ draft.press('ArrowUp')
+ assert options.last.get_attribute('aria-selected')=='true'
+ draft.press('ArrowLeft')
+ selected=options.nth(-2).text_content()
+ draft.press('Enter')
+ assert draft.input_value()==':'+selected+':'
+ draft.fill('/pe')
+ draft.press('Escape')
+ assert not options.count() and chat.is_visible()
  draft.fill(':mh_rooSips: /pepecl')
  chat.locator('.moonSuggestions button').filter(has_text='PepeClap').first.click()
  assert draft.input_value()==':mh_rooSips: /PepeClap'

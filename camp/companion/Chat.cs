@@ -378,6 +378,7 @@ public partial class Cat {
   };
   chat.Closing+=delegate(object o,System.ComponentModel.CancelEventArgs ev){if(!exiting){ev.Cancel=true;HideChat();}};
   chat.PreviewKeyDown+=delegate(object o,KeyEventArgs ev){
+   if(question.IsKeyboardFocused&&Keyboard.Modifiers==ModifierKeys.None&&packKey(ev.Key)){ev.Handled=true;return;}
    if(ev.Key==Key.Escape){ev.Handled=true;HideChat();return;}
    if(Keyboard.Modifiers==ModifierKeys.Control||Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift)){
     if(ev.Key==Key.OemPlus||ev.Key==Key.Add){ev.Handled=true;ScaleChat(zoom+.1);return;}
@@ -748,7 +749,7 @@ public partial class Cat {
   chatHint=T("Message · / for emotes",14,ChatDim);chatHint.Margin=new Thickness(8,0,0,0);chatHint.VerticalAlignment=VerticalAlignment.Center;chatHint.IsHitTestVisible=false;
   question=new TextBox{Text=partnerDraft,AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,MinLines=1,MaxLines=4,MaxHeight=98,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=C(ChatInk),FontSize=14.5,Padding=new Thickness(7,8,7,8),VerticalContentAlignment=VerticalAlignment.Center,CaretBrush=C(ChatInk)};
   question.FontSize=14.5*zoom;question.MaxLength=2000;
-  question.ToolTip="Enter sends • Shift + Enter adds a line • Type :PepeClap: or /PepeClap • Tab completes a suggestion";
+  question.ToolTip="Enter sends • Shift + Enter adds a line • Type :PepeClap: or /PepeClap • Arrow keys select • Enter or Tab inserts";
   System.Windows.Automation.AutomationProperties.SetName(question,"Message");
   question.TextChanged+=delegate{
    string proof=EarlierProof(question.Text);
@@ -782,7 +783,7 @@ public partial class Cat {
   sendButton=Btn(sendContent,SendPartner,ChatAccent,ChatAction,38,13);sendButton.Width=78;sendButton.Margin=new Thickness(6,0,0,0);sendButton.ToolTip="Send (Enter)";
   System.Windows.Automation.AutomationProperties.SetName(sendButton,"Send");
   Grid.SetColumn(sendButton,4);inputGrid.Children.Add(sendButton);
-  AddPackSuggestions(composer,question);
+  AddPackSuggestions(body,question);
   inputBorder.Child=inputGrid;composer.Children.Add(inputBorder);
   // The local history shortcut stays available without editing the draft or
   // sending typing signals while the room admin has paused messages.
@@ -1178,7 +1179,7 @@ public partial class Cat {
   if(typingBlocked==blocked)return;
   typingBlocked=blocked;
   CloseActivity();
-  if(blocked){SetTyping(false);HideEmojiSheet();}
+  if(blocked){if(packKey!=null)packKey(Key.Escape);SetTyping(false);HideEmojiSheet();}
   else if(historyShortcut!=null)historyShortcut.Clear();
   UpdateChatControls();
  }

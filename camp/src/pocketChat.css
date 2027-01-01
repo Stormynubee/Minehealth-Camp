@@ -59,7 +59,7 @@ dialog.moonPhone[open]{color-scheme:dark;position:fixed;inset:0;display:flex;fle
 .moonPhone .moonFaces.packGrid{grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:4px}
 .moonPhone .packGrid button{width:100%;min-height:72px;height:auto;align-content:start;padding:4px}
 .packGrid button span,.moonSuggestions button span{min-width:0;font-size:12px;overflow-wrap:anywhere;line-height:1.2}
-.moonSuggestions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));max-height:23vh;overflow:auto;gap:3px;background:#292d40;border-radius:12px;padding:4px}
+.moonSuggestions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));max-height:23vh;max-height:min(23dvh,240px);overflow-y:auto;overscroll-behavior:contain;gap:3px;background:#292d40;border-radius:12px;padding:4px}
 .moonPhone .moonSuggestions button{width:100%;min-height:44px;height:auto;display:flex;align-items:center;gap:4px;padding:4px;text-align:left}
 .moonSuggestions button[aria-selected=true],.moonSuggestions button:focus-visible{background:#315459;outline:1px solid #a7e4cb;outline-offset:-1px}
 .moonPhone .moonSuggestions img.moonPackArt{flex:none;width:25px;height:25px}
