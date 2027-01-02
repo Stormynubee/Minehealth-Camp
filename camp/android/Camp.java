@@ -113,11 +113,15 @@ public final class Camp extends Activity{
     catch(Exception ex){event("feedback","Could not save backup");}
   }).start();}
  }
- private boolean roomView,breatheView;
+ private boolean roomView,breatheView,priorGesture;
  private int priorBars,priorBehavior;
  private void immersivePause(boolean open){
   if(breatheView==open)return;
   breatheView=open;
+  WebSettings settings=web.getSettings();
+  if(open)priorGesture=settings.getMediaPlaybackRequiresUserGesture();
+  settings.setMediaPlaybackRequiresUserGesture(open?false:priorGesture);
+  if(open)web.evaluateJavascript("window.dispatchEvent(new Event('breathe-audio-ready'))",null);
   View decor=getWindow().getDecorView();
   if(Build.VERSION.SDK_INT>=30){
    WindowInsetsController bars=getWindow().getInsetsController();

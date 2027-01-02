@@ -22,6 +22,9 @@ public partial class Cat {
     "return !!root.querySelector('canvas').width && !!root.querySelector('button.close').offsetWidth"+
     " && !!root.querySelector('button.quiet').offsetWidth==="+(incoming?"true":"false")+"})()";
    Require(await view.Script(script)=="true","visible breathing controls");
+   const string playing="!!document.querySelector('#root').shadowRoot.querySelector('.sound.on')";
+   for(int n=0;n<100&&await view.Script(playing)!="true";n++)await Task.Delay(50);
+   Require(await view.Script(playing)=="true","nature audio started without a click");
    await view.Script("Promise.all(['rain','waves','forest'].map(async n=>(await (await fetch(n+'.ogg')).arrayBuffer()).byteLength>100000)).then(r=>window.loadedSounds=r.every(Boolean))");
    for(int n=0;n<50&&await view.Script("window.loadedSounds")!="true";n++)await Task.Delay(40);
    Require(await view.Script("window.loadedSounds")=="true","offline nature recordings");

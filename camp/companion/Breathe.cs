@@ -162,13 +162,15 @@ public partial class Cat {
    public async Task Open(){
     var profile=parent.cat.forestTest?Path.GetFullPath("qa/breathe-"+Guid.NewGuid().ToString("N")):
      Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MinehealthCamp","Breathe");
-    var env=await CoreWebView2Environment.CreateAsync(null,profile);
+    var env=await CoreWebView2Environment.CreateAsync(null,profile,new CoreWebView2EnvironmentOptions{
+     AdditionalBrowserArguments="--autoplay-policy=no-user-gesture-required"});
     if(closed)return;
     var host=await env.CreateCoreWebView2ControllerAsync(new WindowInteropHelper(parent.window).Handle);
     if(closed){host.Close();return;}
     controller=host;controller.IsVisible=false;
     FitView();
     var web=host.CoreWebView2;
+    if(parent.cat.forestTest)web.IsMuted=true;
     web.Settings.AreDevToolsEnabled=false;web.Settings.AreHostObjectsAllowed=false;
     web.Settings.AreDefaultContextMenusEnabled=false;web.Settings.IsZoomControlEnabled=false;
     web.Settings.AreBrowserAcceleratorKeysEnabled=false;web.Settings.IsBuiltInErrorPageEnabled=false;

@@ -19,7 +19,7 @@ def serve(route):
 
 
 with sync_playwright() as playwright:
-    browser=playwright.chromium.launch(executable_path=os.environ.get('CHROME'))
+    browser=playwright.chromium.launch(executable_path=os.environ.get('CHROME'),args=['--autoplay-policy=no-user-gesture-required'])
     page=browser.new_page(reduced_motion='reduce')
     page.set_default_timeout(5000)
     page.route('**/*',serve)
@@ -43,9 +43,41 @@ with sync_playwright() as playwright:
       window.find=s=>document.querySelector('#root').shadowRoot.querySelector(s)
       window.move=ms=>{t=ms;return new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))}
     }""")
-    assert page.evaluate('contexts.length')==0
+    expect(page.locator('.sound.on')).to_have_text('River')
+    for ms,cue,sound in [(20000,'Find a color','Rain'),(30000,'Soften a little','Rain'),
+                         (40000,'Make room','Forest'),(50000,'Make it small','Forest')]:
+        page.evaluate(f'move({ms})')
+        expect(page.locator('h1')).to_have_text(cue)
+        expect(page.locator('.sound.on')).to_have_text(sound)
+        expect(page.locator('time')).to_be_visible()
+    page.evaluate('move(60000)')
+    assert page.evaluate('closedScene')
+    page.evaluate("""async ()=>{
+      dispose()
+      window.contexts=[]
+      const {mountBreathe}=await import('./breatheScene.js')
+      t=32500
+      window.dispose=mountBreathe(document.querySelector('#root'),{
+        remote:false,shared:true,start:0,close:()=>window.closedScene=true})
+      window.closedScene=false
+    }""")
+    expect(page.locator('.sound.on')).to_have_text('Rain')
+    page.locator('.mode').click()
+    page.evaluate('move(45000)')
+    expect(page.locator('h1')).to_have_text('Soften a little')
+    expect(page.locator('time')).to_be_hidden()
+    expect(page.locator('.sound.on')).to_have_text('Forest')
+    page.locator('.paths').click()
+    page.locator('[data-path="-1"]').click()
+    expect(page.locator('h1')).to_have_text('Make room')
+    page.evaluate('move(60000)')
+    expect(page.locator('.sound.on')).to_have_count(0)
+    page.locator('.again').click()
+    expect(page.locator('.sound.on')).to_have_text('River')
+    page.evaluate('window.replayStart=t')
+    print('PASS incoming tour, unattended close, sender late join, stay, return, end and replay')
     page.evaluate("window.initial=find('.glow').toDataURL();true")
-    page.evaluate('move(4000)')
+    page.evaluate('move(replayStart+4000)')
     expect(page.locator('h1')).to_have_text('Breathe out')
     assert page.evaluate("initial===find('.glow').toDataURL()")
     page.locator('.sound').click()
@@ -58,15 +90,20 @@ with sync_playwright() as playwright:
           return contexts.length===1&&contexts[0].state==='running'&&latest.loop&&b.duration>1&&
             data.some(x=>Math.abs(x)>.005)
         }""")
+    page.evaluate('move(replayStart+22000)')
+    expect(page.locator('.sound.on')).to_have_text('Forest')
     page.locator('input').fill('15')
     expect(page.locator('output')).to_have_text('15%')
     page.locator('[data-track=""]').click()
     page.keyboard.press('Escape')
+    page.evaluate('move(replayStart+45000)')
+    expect(page.locator('.sound.on')).to_have_count(0)
     assert not page.evaluate('closedScene')
+    page.evaluate("find('.quiet').hidden=false")
     print('PASS all three recordings decode, loop and play locally, volume and silence')
     for width,height in [(320,520),(360,640),(390,844),(490,320),(568,320),(844,390),(800,600),(1366,768),(1920,1080)]:
         page.set_viewport_size({'width':width,'height':height})
-        page.evaluate('move(t+8000)')
+        page.evaluate('move(replayStart)')
         def layout():
             issues=page.evaluate("""()=>{
               const box=s=>find(s).getBoundingClientRect(), issues=[]
@@ -80,7 +117,10 @@ with sync_playwright() as playwright:
               return issues
             }""")
             assert not issues,(width,height,issues,page.locator('h1').inner_text())
-        layout()
+        for at in (0,20000,30000,40000,50000):
+            page.evaluate(f'move(replayStart+{at})')
+            layout()
+            expect(page.locator('.sound.on')).to_have_count(0)
         for i,count in enumerate([5,3,4,3]):
             page.locator('.paths').click()
             page.locator(f'[data-path="{i}"]').click()
@@ -94,8 +134,22 @@ with sync_playwright() as playwright:
             expect(page.locator('h1')).to_have_text('Take your time')
             layout()
             page.locator('.again').click()
+            page.evaluate('replayStart=t')
     page.evaluate('dispose()')
     page.wait_for_function('contexts[0].state==="closed"')
+    page.evaluate('''async ()=>{
+      const {mountBreathe}=await import('./breatheScene.js')
+      window.AudioContext=class extends AudioContext{
+        resume(){return window.allow ? super.resume() : new Promise(()=>{})}
+        get state(){return window.allow ? super.state : 'suspended'}
+      }
+      window.dispose=mountBreathe(document.querySelector('#root'),{remote:true,shared:true,close:()=>{}})
+    }''')
+    expect(page.locator('.sound.blocked')).to_have_text('Play')
+    page.evaluate('window.allow=true')
+    page.locator('.sound').click()
+    expect(page.locator('.sound.on')).to_have_text('River')
+    page.evaluate('dispose()')
     assert not errors,errors
     browser.close()
     print('PASS reduced motion, untimed paths, navigation, replay, nine screen sizes and cleanup')

@@ -462,6 +462,7 @@ const styles = `
   .sound { position:absolute; right:calc(var(--inset) + 52px); top:var(--inset); padding:8px 14px; background:#111b3bc9; }
   .sound svg,.paths svg { color:#9ce4d5; }
   .sound.on { border-color:#9ce4d5; color:#bcf5e6; }
+  .sound.blocked { border-color:#ffdda6; color:#ffdda6; }
   .paths { width:44px; padding:0; }
   .options { margin:auto; width:min(370px,94%); max-height:94%; overflow:auto; padding:20px;
     background:linear-gradient(150deg,#252f55,#101932); color:#fff7e3; border:1px solid #838fad66;
@@ -486,7 +487,7 @@ const styles = `
     .wide .paths span { display:inline; }
   }
   .wide .actions { gap:6px; }
-  @media(max-width:380px) { .sound { width:44px; padding:0; } .sound span { display:none; } }
+  @media(max-width:380px) { .sound { width:44px; padding:0; } .sound span { display:none; } .blocked svg { display:none; } .blocked span { display:inline; } }
   @media(max-width:620px) { .wide .actions button { padding-inline:8px; } .wide .mode svg { display:none; } }
   @media(min-width:940px) and (min-height:570px) {
     .wide .cue { top:22%; } .wide .support { bottom:18%; }
@@ -524,11 +525,16 @@ const exercises = [
   ]]
 ]
 
-// Only a local button press can start audio. Decode the bundled CC0 recordings
+// Two breaths, then one prompt from each path. Derive both cues and sounds
+// from the invitation clock so a delayed frame never queues missed prompts.
+const tour=[[0,0],[1,1],[2,2],[3,1]]
+
+// Decode the bundled CC0 recordings
 // in memory so looping also works in WebViews without HTTP range requests.
 function soundPlayer(report){
-  let ctx, gain, source, generation=0, level=.28
+  let ctx, gain, source, blocked, generation=0, level=.28
   function stop(){
+    clearTimeout(blocked)
     generation++
     if(!source)return
     const now=ctx.currentTime
@@ -544,8 +550,15 @@ function soundPlayer(report){
     report(null,'Loading…')
     try{
       ctx ||= new AudioContext()
+      // Some WebViews leave resume pending until a local gesture.
+      blocked=setTimeout(()=>{
+        if(id===generation && ctx.state==='suspended')report(null,'Tap to play')
+      },800)
       await ctx.resume()
+      if(id!==generation)return
+      clearTimeout(blocked)
       const response=await fetch(name+'.ogg')
+      if(id!==generation)return
       if(!response.ok)throw Error()
       const buffer=await ctx.decodeAudioData(await response.arrayBuffer())
       if(id!==generation)return
@@ -558,11 +571,16 @@ function soundPlayer(report){
       source.connect(gain).connect(ctx.destination)
       source.start()
       report(name)
-    }catch{
-      if(id===generation){stop();report('','Sound unavailable. Try again or stay in quiet.')}
+    }catch(error){
+      if(id!==generation)return
+      stop()
+      if(error.name==='NotAllowedError')report(null,'Tap to play')
+      else report('','Sound unavailable. Try again or stay in quiet.')
     }
   }
-  return {play,volume(value){
+  return {play,resume(){
+    if(ctx?.state==='suspended')ctx.resume().catch(()=>{})
+  },volume(value){
     level=value
     if(source)gain.gain.setTargetAtTime(level,ctx.currentTime,.045)
   },dispose(){
@@ -572,8 +590,6 @@ function soundPlayer(report){
 }
 const reminders = [
   '<strong>What you feel matters.</strong><br>There’s more ahead than this moment.',
-  '<strong>It’s okay to take space.</strong><br>Talk when you’re both ready.',
-  '<strong>One small step is enough.</strong><br>One page, one question, or a rest.',
   'Maybe get some water, or say,<br>“Can we come back to this later?”'
 ]
 const icon = d => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+d+'"/></svg>'
@@ -613,7 +629,7 @@ export function mountBreathe(root,{start=Date.now(),remote,close,quiet,shared}) 
         <dialog class="options" aria-labelledby="choices">
           <header><h2 id="choices"></h2><button class="back" aria-label="Back to lake">${xIcon}</button></header>
           <section class="audio">
-            <p>Only you hear this. Start low and adjust to comfort.</p>
+            <p>Sounds change every 20 seconds. Pick one to keep it on this device, or choose Silence.</p>
             <div class="list">${sounds.map(([key,name])=>`<button data-track="${key}" aria-pressed="${!key}">${name}</button>`).join('')}</div>
             <label>Volume<input type="range" min="0" max="100" value="28"/><output>28%</output></label>
             <p class="feedback" role="status"></p>
@@ -621,7 +637,7 @@ export function mountBreathe(root,{start=Date.now(),remote,close,quiet,shared}) 
           <section class="exercises">
             <p>Go at your pace. Skip any step. Your choices stay on this device.</p>
             <div class="list">${exercises.map(([title,detail],i)=>`<button data-path="${i}"><span>${title}<small>${detail}</small></span></button>`).join('')}
-              <button data-path="-1">Back to the lake</button>
+              <button data-path="-1">Return to the timed pause</button>
             </div>
           </section>
         </dialog>
@@ -633,9 +649,14 @@ export function mountBreathe(root,{start=Date.now(),remote,close,quiet,shared}) 
   let layout, details, light, frame, lastDraw=-Infinity, lastTime, previousCue
   let path=-1, step=0, replay=false, disposed=false, lastReminder
   const options=get('.options'), previous=get('.previous'), sound=get('.sound')
+  let manualTrack, currentTrack, autoPath, needsTap=false
   const player=soundPlayer((track,message='')=>{
     if(disposed)return
     get('.feedback').textContent=message
+    needsTap=message==='Tap to play'
+    sound.classList.toggle('blocked',needsTap)
+    sound.setAttribute('aria-label',needsTap?'Tap to play nature sounds':'Nature sounds')
+    if(needsTap)get('.sound span').textContent='Play'
     if(track===null)return
     sound.classList.toggle('on',!!track)
     get('.sound span').textContent=track?sounds.find(([key])=>key===track)[1]:'Sounds'
@@ -647,7 +668,12 @@ export function mountBreathe(root,{start=Date.now(),remote,close,quiet,shared}) 
     get('output').value=e.target.value+'%'
   }
   for(const button of shadow.querySelectorAll('[data-track]'))
-    button.onclick=()=>player.play(button.dataset.track)
+    button.onclick=()=>{
+      manualTrack=currentTrack=button.dataset.track
+      player.play(currentTrack)
+    }
+  function resume(){if(currentTrack)player.resume()}
+  window.addEventListener('breathe-audio-ready',resume)
   function menu(audio){
     get('h2').textContent=audio?'Nature sounds':'Choose a pause'
     get('.audio').hidden=!audio
@@ -655,11 +681,15 @@ export function mountBreathe(root,{start=Date.now(),remote,close,quiet,shared}) 
     options.showModal()
     options.scrollTop=0
   }
-  sound.onclick=()=>menu(true)
+  sound.onclick=()=>{
+    if(needsTap)player.play(currentTrack)
+    else resume()
+    menu(true)
+  }
   get('.paths').onclick=()=>menu(false)
   get('.back').onclick=()=>options.close()
-  function choose(index){
-    path=index;step=0
+  function choose(index,initial=0){
+    path=index;step=initial;lastReminder=undefined
     options.close()
     refresh()
     const target=mode.hidden?again:mode
@@ -728,23 +758,31 @@ export function mountBreathe(root,{start=Date.now(),remote,close,quiet,shared}) 
       lastTime=remaining
     }
     const t=elapsed%10
-    const grounding=path>=0
-    const finished=done&&!grounding
-    const steps=grounding?exercises[path][2]:null
-    const cue=grounding?steps[step]:done?['Take your time','You can stay here a little longer.']
+    const track=done?'':manualTrack??sounds[Math.floor(elapsed/20)][0]
+    if(currentTrack!==track){
+      currentTrack=track
+      player.play(track)
+    }
+    const manual=path>=0
+    autoPath=!manual && !done && elapsed>=20 ? tour[Math.floor(elapsed/10)-2] : null
+    const finished=done&&!manual
+    const active=manual?path:autoPath?.[0]
+    const steps=exercises[active]?.[2]
+    const cue=steps?steps[manual?step:autoPath[1]]:done?['Take your time','You can stay here a little longer.']
       :[t<4?'Breathe in':'Breathe out','Gently, at your own pace.']
-    const reminder=grounding?cue[2]:reminders[Math.floor(elapsed/20)]
+    const reminder=steps?cue[2]:reminders[done?1:0]
     if(lastReminder!==reminder){
       lastReminder=reminder
       const focusMode=shadow.activeElement===mode
-      timer.hidden=grounding||done
+      timer.hidden=manual||done
       mode.hidden=finished
-      previous.hidden=!grounding||step===0
+      previous.hidden=!manual||step===0
       again.hidden=get('.done').hidden=!finished
-      get('.label span').textContent=grounding?exercises[path][0]+' · '+(step+1)+' / '+steps.length
-        :done?'Minute complete':replay||!shared?'Quiet minute':remote?'Pause invitation':'Shared pause'
-      mode.innerHTML=grounding?(step+1===steps.length?'Back to lake':'Next step'):leaf+' Try grounding instead'
-      if(grounding)get('.note').textContent=reminder
+      get('.label span').textContent=manual?exercises[path][0]+' · '+(step+1)+' / '+steps.length
+        :autoPath?exercises[active][0]:done?'Minute complete':replay||!shared?'Quiet minute':remote?'Pause invitation':'Shared pause'
+      mode.innerHTML=manual?(step+1===steps.length?'Back to lake':'Next step')
+        :leaf+(autoPath?' Stay here':' Try grounding instead')
+      if(steps)get('.note').textContent=reminder
       else get('.note').innerHTML=reminder
       if(finished&&focusMode)again.focus()
     }
@@ -755,7 +793,7 @@ export function mountBreathe(root,{start=Date.now(),remote,close,quiet,shared}) 
     }
     if(lastDraw===-Infinity || (!motion.matches && (now-lastDraw>=40 || done))){
       const phase=t<4?t/4:(10-t)/6
-      const amount=motion.matches || grounding ? .5 : (1-Math.cos(phase*Math.PI))/2
+      const amount=motion.matches || steps ? .5 : (1-Math.cos(phase*Math.PI))/2
       paintLight(light,layout,details,amount,motion.matches?0:elapsed)
       lastDraw=now
     }
@@ -768,7 +806,8 @@ export function mountBreathe(root,{start=Date.now(),remote,close,quiet,shared}) 
   }
   previous.onclick=()=>{step--;refresh();if(!step)mode.focus()}
   mode.onclick=()=>{
-    if(path<0)choose(0)
+    if(autoPath)choose(...autoPath)
+    else if(path<0)choose(0)
     else if(step+1===exercises[path][2].length)choose(-1)
     else{step++;refresh()}
   }
@@ -790,6 +829,7 @@ export function mountBreathe(root,{start=Date.now(),remote,close,quiet,shared}) 
     cancelAnimationFrame(frame)
     observer.disconnect()
     motion.removeEventListener('change',refresh)
+    window.removeEventListener('breathe-audio-ready',resume)
     window.removeEventListener('keydown',key)
     shadow.replaceChildren()
   }

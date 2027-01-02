@@ -202,7 +202,7 @@ with sync_playwright() as playwright:
     entry.fill('/breathe')
     entry.press('Enter')
     expect(pause).to_be_visible()
-    for cue in ['What you feel matters.', 'It’s okay to take space.', 'One small step is enough.']:
+    for cue in ['What you feel matters.', 'Find a color', 'Make room']:
         expect(pause.get_by_text(cue, exact=True)).to_be_visible()
         phone.evaluate('()=>{const now=Date.now;Date.now=()=>now()+20500}')
     pause.get_by_role('button', name='Replay solo').click()

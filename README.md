@@ -177,7 +177,7 @@ On web build 24, answer directly from Home, then write a related problem and che
 
 On Miso 3.7.37, right-click Mochi and choose **Study one question**. With Camp running, unlocked and updated to web build 24, this brings the practice screen forward. Finish any open question or draft first. If Camp is disconnected, Mochi offers a paper exercise. Manual practice and **Small goal** work with monitoring off.
 
-Type `/breathe` in Moonrise for a [fullscreen pause together](docs/camp/SYNC.md#take-a-minute-together) with optional sounds and private grounding exercises.
+Type `/breathe` in Moonrise for a [fullscreen pause together](docs/camp/SYNC.md#take-a-minute-together) with automatic nature sounds and guided grounding exercises.
 
 Right-click any Windows pet and choose **Features** for goal reminders, sharing, coaching, breathing, water reminders, movement and forest settings. Choose **Today’s goals** to write up to ten goals and tick them off. Miso asks at the first available PC activity each day (IST), including afternoon and evening starts. Active focus timers, breaks, exams and quiet periods take priority. Choose **In 15 min** to snooze. Closing the card or choosing **Skip today** dismisses it for today. A timed-out or interrupted card can return after 15 minutes.
 
