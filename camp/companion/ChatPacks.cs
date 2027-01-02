@@ -48,7 +48,7 @@ public partial class Cat {
   int at=editor.CaretIndex;
   if(editor.IsReadOnly||editor.SelectionLength!=0||at==0)return null;
   string text=editor.Text;
-  if(!packBoundary.IsMatch(text,at))return null;
+  if(IsBreathe(text)||!packBoundary.IsMatch(text,at))return null;
   // A 44-character token, its marker and one preceding boundary are sufficient.
   int begin=Math.Max(0,at-46);
   var hit=packStem.Match(text.Substring(begin,at-begin));

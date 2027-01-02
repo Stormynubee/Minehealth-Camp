@@ -123,6 +123,7 @@ public partial class Cat {
   }
  }
  async Task<string> RouteMail(string request){
+  if(forestTest&&worker!=null)return await worker.Call(request);
   if(worker!=null&&(worker.Failed||CampRunning()))StopWorker();
   if(worker==null&&!CampRunning()){
    var lease=new Mutex(false,@"Local\MinehealthRoomOwner");

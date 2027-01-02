@@ -70,7 +70,7 @@ public partial class Cat {
   double t=seconds%10;
   return Ease(t<4?t/4:(10-t)/6);
  }
- Grid MeditationScene(Action close,out Action<double> frame){
+ Grid MeditationScene(Action close,out Action<double> frame,int cycles=3){
   var sky=new Grid{Background=new RadialGradientBrush(C("#29575D").Color,C("#101C33").Color){
    Center=new Point(.5,.42),GradientOrigin=new Point(.5,.42),RadiusX=.65,RadiusY=.8}};
   var halo=new Grid{Width=332,Height=332,RenderTransformOrigin=new Point(.5,.5)};
@@ -103,11 +103,11 @@ public partial class Cat {
   bool animate=SystemParameters.ClientAreaAnimation;
   int last=-1;
   frame=seconds=>{
-   int step=Math.Min(29,(int)seconds);
+   int step=Math.Min(cycles*10-1,(int)seconds);
    if(last!=step){
-    last=step;count.Text="BREATH   "+(step/10+1)+"   /   3       ·       "+(30-step)+"s";
+    last=step;count.Text="BREATH   "+(step/10+1)+"   /   "+cycles+"       ·       "+(cycles*10-step)+"s";
     cue.Text=step%10<4?"Breathe in":"Breathe out";
-    guide.Text=prompts[step/10];
+    guide.Text=prompts[step/10%prompts.Length];
    }
    if(!animate)return;
    scale.ScaleX=scale.ScaleY=.73+.27*BreathSize(seconds);

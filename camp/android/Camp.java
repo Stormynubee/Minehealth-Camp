@@ -113,9 +113,10 @@ public final class Camp extends Activity{
     catch(Exception ex){event("feedback","Could not save backup");}
   }).start();}
  }
- private boolean roomView;
+ private boolean roomView,breatheView;
  private static final int STAR=30729;
  public void onBackPressed(){
+  if(breatheView){event("breathe-close","");return;}
   if(roomView){event("chat-close","");return;}
   if(web.canGoBack())web.goBack();else moveTaskToBack(true);
  }
@@ -248,9 +249,11 @@ public final class Camp extends Activity{
   try{startForegroundService(guard.putExtra("joint",m.optBoolean("joint")).putExtra("until",until).putExtra("session",m.optString("session")).putExtra("browsers",m.optBoolean("browsers")).putExtra("extra",m.optString("extra")));}catch(Exception ignored){event("guard-stopped",m.optString("session"));event("feedback","Open Together to enable reminders.");}
   break;
  case "room-meow":playMeow();break;
+ case "breathe-view":
  case "room-view":
-  roomView=m.optBoolean("open");
-  if(roomView)getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+  if("breathe-view".equals(cmd))breatheView=m.optBoolean("open");
+  else roomView=m.optBoolean("open");
+  if(roomView||breatheView)getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
   else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
   break;
  case "room-alerts":

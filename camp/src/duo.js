@@ -21,7 +21,7 @@ export function meowAt(){
 }
 export function meowLeft(){return Math.max(0,meowAt()+600000-Date.now())}
 const reactionSet=['❤️','😹','😭','🙀','🐾','✨']
-const privateOp=op=>isChat(op)||['chime','reaction','opened'].includes(op.kind)
+const privateOp=op=>isChat(op)||['chime','reaction','opened','breathe'].includes(op.kind)
 const empty=()=>({messages:[],tasks:[],focus:null})
 const blank=()=>({rev:-1,data:empty(),queue:[],seen:[],muted:false,watch:false})
 const listeners=new Set()
@@ -42,6 +42,9 @@ function apply(base,op){
  const d={...base}
  const x=op.value
  switch(op.kind){
+ case 'breathe':
+  if(!d.breathe||d.breathe.time<x.time)d.breathe=x
+  break
  case 'daily-goals': {
   const current=d.goals?.[x.by]
   if(x.day===day()&&(!current||current.day<x.day||current.day===x.day&&current.time<=x.time))
@@ -114,7 +117,7 @@ const blocked=()=>state.side==='guest'&&paused()
 const pauseNotice='The room admin paused your messages.'
 // Keep pre-existing offline sends on this device. Other changes, including
 // sharing receipts, must still sync while ordinary messages are paused.
-const held=op=>blocked()&&((isChat(op)&&!op.value.moonpeek)||(op.kind==='message'&&!op.value.emote)||
+const held=op=>blocked()&&(op.kind==='breathe'||(isChat(op)&&!op.value.moonpeek)||(op.kind==='message'&&!op.value.emote)||
  (op.kind==='daily-goals'&&op.value.items.length>0)||
  (op.kind==='presence'&&op.value.label&&!activities.includes(op.value.label)))
 export const activities=['Studying','In a lecture','Solving questions','Taking a break','Busy','Free to chat','Away']
@@ -172,12 +175,42 @@ export async function readRequests(version,rows){
  }))
  return version===roomVersion?items.filter(Boolean):[]
 }
+// Only the invitation crosses the room. Dismissing, switching exercises and
+// repeating a minute are local, and a late reconnect must never interrupt someone.
+let breathe,lastInvite
+const recentPause=(time,limit)=>Number.isSafeInteger(time)&&time<=Date.now()+3000&&Date.now()-time<limit
+const freshPause=time=>recentPause(time,18000)
+const inMinute=time=>recentPause(time,60000)
+function receivePause(event){
+ if(!event||event.by===state.side||!freshPause(event.time)||inMinute(breathe?.start))return
+ if(!state.paired||state.muted||event.by==='guest'&&paused())return
+ lastInvite=event.time
+ breathe={id:event.id,start:event.time,remote:true,shared:true}
+ refresh()
+}
+function startPause(){
+ const id=uid(),time=Date.now()
+ const invite={id,time,by:state.side}
+ const canShare=navigator.onLine!==false&&(info.online||live?.ready)&&!blocked()&&
+  !inMinute(lastInvite)&&!inMinute(state.data.breathe?.time)
+ let shared=false
+ if(canShare){
+  // Send immediately, with one short-lived encrypted Room marker for a peer
+  // whose socket is asleep. A full queue or unavailable storage still allows a pause.
+  if(live?.ready){live.signal('breathe:'+id+':'+time);shared=true}
+  try{change('breathe',invite);shared=true}catch{}
+ }
+ if(shared)lastInvite=time
+ breathe={id,start:time,remote:false,shared}
+ refresh()
+ return breathe
+}
 function refresh(){
  const data=state.queue.reduce(apply,state.data)
  const messages=data.messages.filter(isNote)
  const incoming=phone&&state.paired?incomingChat():''
  const unread=messages.filter(m=>m.emote&&m.by!==state.side&&!state.seen.includes(m.id))
- view={roomVersion,goals:data.goals,messages,star:incoming&&incoming!==localStorage.getItem(key+'.read')?incoming:'',tasks:data.tasks,focus:data.focus,side:state.side,paired:state.paired,expires:state.expires,code:state.paired?'':state.secret,
+ view={roomVersion,breathe,goals:data.goals,messages,star:incoming&&incoming!==localStorage.getItem(key+'.read')?incoming:'',tasks:data.tasks,focus:data.focus,side:state.side,paired:state.paired,expires:state.expires,code:state.paired?'':state.secret,
   unread:unread.length,latest:unread.at(-1)?.id,pending:state.queue.filter(op=>!privateOp(op)).length,muted:state.muted,watch:state.watch,
   pendingEmotes:state.queue.filter(op=>op.kind==='message'&&op.value.emote).map(op=>op.value.id),
   mine:data.presence?.[state.side],partner:data.presence?.[state.side==='host'?'guest':'host'],
@@ -189,6 +222,7 @@ refresh()
 let moon,live,tag='',decoded=new Map(),lastThread=0
 let archive,restore,archiveError=false
 function resetLive(){
+ breathe=lastInvite=undefined
  archive=state.paired&&state.secret?archiveFor(state.secret,digest):null
  restore=archive?restoreFor(state,archive):null
  archiveError=false
@@ -196,7 +230,7 @@ function resetLive(){
  live=(win||phone)&&state.paired&&state.secret&&cloud.url?roomLive(cloud,state,digest,schedule):null
  moon=live&&win&&!phone?moonpeek(live,()=>info.online&&state.paired):null
  const reports=deviceChannel(live,state.side,()=>sharesUpdates()&&info.online)
- if(live)live.onDevices=reports
+ if(live){live.onDevices=reports;live.onBreathe=receivePause}
  decoded.clear()
  tag=uid()
 }
@@ -309,6 +343,7 @@ async function readData(body,secret){
  if(value.presence!==undefined&&(!value.presence||typeof value.presence!=='object'||Array.isArray(value.presence)||
    !Object.entries(value.presence).every(([side,x])=>validActivity(x,side))))throw Error('invalid')
  if(value.guestPaused!==undefined&&typeof value.guestPaused!=='boolean')throw Error('invalid')
+ if(value.breathe!==undefined&&(!valid(value.breathe)||!Number.isSafeInteger(value.breathe.time)))throw Error('invalid')
  if(value.thread!==undefined&&!validThread(value.thread,valid))throw Error('invalid')
  for(const m of value.thread||[])for(const k of ['hostReaction','guestReaction'])
   if(m[k]!==undefined&&m[k]!==''&&!reactionSet.includes(m[k]))throw Error('invalid')
@@ -433,8 +468,12 @@ async function exchangeRoom(){
   // Also rewrite the previous release's mixed inbox on the next successful
   // exchange, even when this device has no new messages to send.
   if(state.paired){
+   receivePause(state.data.breathe)
    const today=day()
-   const queue=state.queue.filter(op=>op.kind!=='daily-goals'||op.value.day===today)
+   const queue=state.queue.filter(op=>{
+    if(op.kind==='breathe')return !blocked()&&freshPause(op.value.time)
+    return op.kind!=='daily-goals'||op.value.day===today
+   })
    if(queue.length!==state.queue.length)save({...state,queue})
     let inbox=state.data
     const batch=new Set(state.queue.filter(op=>{
@@ -451,6 +490,7 @@ async function exchangeRoom(){
    }
    if(changed||repair!==undefined){
     let data=await migrateChat([...batch].reduce(apply,state.data),state.secret)
+    if(data.breathe&&!inMinute(data.breathe.time)){data={...data};delete data.breathe}
     // Retire yesterday's lists on the next room write, even if neither
     // partner creates a new list. Keep today's clears to outrank offline edits.
     if(data.goals)data={...data,goals:Object.fromEntries(Object.entries(data.goals).filter(([,x])=>x.day>=today))}
@@ -462,6 +502,10 @@ async function exchangeRoom(){
     let payload=await seal(data,state.secret)
     // A repair is optional. It must never crowd out a real send or force
     // compaction of the live thread, even in a room full of large photos.
+    if(payload.length>1048576&&data.breathe){
+     data={...data};delete data.breathe
+     payload=await seal(data,state.secret)
+    }
     if(payload.length>1048576&&data.recall){
      restore?.failed()
      data={...data};delete data.recall
@@ -493,6 +537,7 @@ async function petMail(r){
  const paired=!!state.paired
  const quiet=!!(view.focus?.end>Date.now())
  const info={paired,online:view.online,quiet,room:paired?petHandle:'',pending:view.pending,meowAt:meowAt()}
+ if(paired&&(r.op==='thread'||r.op==='peek')&&freshPause(breathe?.start))info.breathe=breathe
  // Compare the committed incoming ID only. A background peek must never
  // open message bodies, or count a local send, note or meow as new mail.
  if(paired&&(r.op==='peek'||r.op==='thread'||r.op==='chat-list'))
@@ -536,6 +581,7 @@ async function petMail(r){
  }
  if(r.op==='status')return info
  if(r.room!==petHandle)return {...info,error:'Room changed. Check your teammate before sending.'}
+ if(r.op==='breathe')return {...info,accepted:true,breathe:startPause()}
  if(r.op==='daily-goals'){
   try{
    if(r.value!=='')saveGoals(roomVersion,JSON.parse(r.value))
@@ -674,7 +720,7 @@ export async function phoneChat(op,request={}){
  if(!phone||!state.paired||!petHandle)throw Error('Link this phone in Room first.')
  const result=await petMail({op,room:petHandle,...request})
  if(result.error)throw Error(result.error)
- if(op==='thread'&&!request.browsing&&result.incomingId&&result.incomingId===view.star&&!document.hidden&&document.querySelector('dialog.moonPhone[open]')){
+ if(op==='thread'&&!request.browsing&&result.incomingId&&result.incomingId===view.star&&!document.hidden&&document.querySelector('dialog.moonPhone[open]')&&!document.querySelector('.moonBreathe[open]')){
   localStorage.setItem(key+'.read',result.incomingId)
   refresh()
  }

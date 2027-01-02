@@ -147,7 +147,8 @@ function Conversation({mode,close}){
  const [request,setRequest]=useState(null)
  const requestInput=useRef(),dismissed=useRef(null)
  const draft=requestDraft(text)
- const completion=useMemo(()=>board||busy||draft!==null?null:packCompletion(text,caret),[board,busy,draft,text,caret])
+ const breathing=text.trim().toLowerCase()==='/breathe'
+ const completion=useMemo(()=>board||busy||breathing||draft!==null?null:packCompletion(text,caret),[board,busy,breathing,draft,text,caret])
  useEffect(()=>{if(request)requestInput.current?.focus()},[!!request])
  function closeRequest(){setRequest(null);tell('');requestAnimationFrame(()=>input.current?.focus())}
  function trackCaret(el,changed=false){
@@ -177,6 +178,12 @@ function Conversation({mode,close}){
   if(completion)insert(completedName(completion,i),completion.start,completion.end)
  }
  function suggestionKey(e){
+  s.modifiedEnter=e.key==='Enter'&&(e.shiftKey||e.ctrlKey||e.altKey||e.metaKey)
+  if(breathing&&e.key==='Enter'&&!e.nativeEvent.isComposing&&!s.modifiedEnter){
+   e.preventDefault()
+   if(!e.repeat)submit(e)
+   return
+  }
   if(!completion||e.nativeEvent.isComposing||e.shiftKey||e.ctrlKey||e.altKey||e.metaKey)return
   const n=completion.matches.length
   const horizontal=e.key==='ArrowRight'||e.key==='ArrowLeft'
@@ -262,7 +269,7 @@ function Conversation({mode,close}){
   })
   resize.observe(pane)
   async function read(){
-   if(s.closed||reading||document.hidden)return
+   if(s.closed||reading||document.hidden||document.querySelector('.moonBreathe[open]'))return
    reading=true
    try{
     const generation=s.generation,first=!s.room
@@ -295,12 +302,12 @@ function Conversation({mode,close}){
    finally{reading=false}
   }
   const off=onNative(e=>{
-   if(e.type!=='chat-close'||picking.current)return
+   if(e.type!=='chat-close'||picking.current||document.querySelector('.moonBreathe[open]'))return
    if(dialog.current?.querySelector('.moonRequestForm')){if(!s.sending)closeRequest()}
    else close()
   })
   const hide=()=>{if(!document.hidden)picking.current=false;else if(!picking.current)close()}
-   const key=e=>{if(e.target.closest?.('.activityEditor,.moonRequestForm'))return
+   const key=e=>{if(e.target.closest?.('.activityEditor,.moonRequestForm,.moonBreathe'))return
   if(e.key==='Escape'&&e.target===input.current&&input.current.hasAttribute('aria-controls'))return
   if(e.key==="'"||e.key==='Escape'){e.preventDefault();close()}}
   document.addEventListener('visibilitychange',hide)
@@ -326,7 +333,8 @@ function Conversation({mode,close}){
    const room=s.room,link=op==='thread-send'?await linkMarkup(value):undefined
    const result=await phoneChat(op,{room,value,replyTo,image:media,coat:0,link})
    if(!result.accepted)throw Error('Check the Room link.')
-    if(op==='thread-send'||op==='request'){
+   if(op==='breathe'){edit('');typing(false);setCaret(null)}
+   if(op==='thread-send'||op==='request'){
     if(result.sentId){
      if(s.closed){
       const ids=prior();ids.add(result.sentId)
@@ -346,6 +354,11 @@ function Conversation({mode,close}){
  }
  function submit(e){
   e.preventDefault()
+  if(breathing){
+   if(!s.room)return tell('Check the Room link.')
+   action('breathe')
+   return
+  }
   if(draft!==null){
    if(!s.room)return tell('Check the Room link.')
    toggle(false);typing(false);tell('');setRequest({kind:'feature',text:draft});return
@@ -425,6 +438,7 @@ function Conversation({mode,close}){
    <footer hidden={!!request}>
    {native&&alerts&&!permissions.notify&&<small role="status">Allow notifications in Android settings for star alerts.</small>}
    {error&&<small role="alert">{error}</small>}
+   {breathing&&<small className="moonPauseHint">Send to invite your partner to a one-minute pause. Your attachments stay here.</small>}
    {reply&&<div className="moonPreview"><span>↳ {reply.text||'Image'}</span><button aria-label="Cancel reply" onClick={()=>quote(null)}><X/></button></div>}
    {image&&<div className="moonPreview"><img src={image} alt="Preview"/><button aria-label="Remove image" onClick={()=>attach('')}><X/></button></div>}
    {board&&<EmoteTray disabled={busy} insert={insertFromPicker}><div className="moonFaces">{[...new Set([...emoji,...(faces?.keys()||[])])].map((g,i)=><button key={i} disabled={busy} onClick={()=>insertFromPicker(g)}>{rich(g,faces)}</button>)}</div></EmoteTray>}
@@ -437,11 +451,18 @@ function Conversation({mode,close}){
     <input type="file" hidden ref={picker} accept="image/*" onCancel={()=>{picking.current=false}} onChange={fileChosen}/>
     <button type="button" aria-label="Photo or GIF" disabled={busy} onClick={()=>{picking.current=true;picker.current.click()}}><ImagePlus size={21}/></button>
     <button type="button" aria-label="Emoji" disabled={busy} aria-pressed={board} onClick={()=>toggle(!board)}><Smile size={21}/></button>
-    <textarea rows={1} maxLength={2000} ref={input} autoComplete="off" spellCheck={false} value={text} disabled={busy} placeholder={packsAvailable?"Message · / or : for emotes":"Write a message…"} title="Type /request to open a request form" aria-label="Message"
+    <textarea rows={1} maxLength={2000} ref={input} autoComplete="off" spellCheck={false} value={text} disabled={busy} placeholder={packsAvailable?"Message · / or : for emotes":"Write a message…"} title="/breathe to pause together · /request to open a request form" aria-label="Message"
      aria-autocomplete={packsAvailable?'list':undefined} aria-controls={completion?'moon-emote-list':undefined}
      aria-activedescendant={completion&&active>=0?'moon-emote-'+active:undefined}
      onKeyDown={suggestionKey} onSelect={e=>trackCaret(e.target)}
-     onChange={e=>{dismissed.current=null;trackCaret(e.target,true);if(e.target.value.endsWith("'"))close();else change(e.target.value)}} onBlur={e=>{typing(false);if(!e.relatedTarget?.closest('.moonSuggestions'))setCaret(null)}}/>
+     onChange={e=>{
+      // Some Android keyboards send insertLineBreak without an Enter key event.
+      if(breathing&&!s.modifiedEnter&&!e.nativeEvent.isComposing&&e.nativeEvent.inputType==='insertLineBreak'){
+       submit(e);return
+      }
+      dismissed.current=null;trackCaret(e.target,true)
+      if(e.target.value.endsWith("'"))close();else change(e.target.value)
+     }} onBlur={e=>{typing(false);if(!e.relatedTarget?.closest('.moonSuggestions'))setCaret(null)}}/>
     <button disabled={busy||(!text.trim()&&!image)} aria-label="Send message"><Send size={19}/></button>
    </form>
   </footer>

@@ -124,6 +124,16 @@ After linking in Room, open **Settings → Quick access**, type `cookie` and tap
 
 Press Back, the close arrow, Escape or the apostrophe to clear the view and the unsent draft. To view retained messages again, enter 🍪🍪 in Quick access or in the empty composer. The pair of cookies is consumed locally. An ordinary reopening shows messages received since the last dismissal. These controls do not delete the encrypted room history. Both opening methods share an opening notice with the other side.
 
+### Take a minute together
+
+In Moonrise, type or paste `/breathe` on its own and press **Enter** or **Send**. Leave Miso running on Windows or keep Camp in the foreground on a linked Android phone. Both people need the update (3.7.56 with web build 44 or newer) and a connected Room. The invitation opens beside the Windows pet or over Camp on Android, even with chat closed. The two screens use the same start time, so a device that takes a few seconds to connect joins partway through. Keep device clocks set automatically.
+
+Follow the moon if it feels comfortable. It grows for four seconds and shrinks for six, with no breath hold. Breathe at your own pace, or choose **Try grounding instead** for simple sensory prompts. Reduced motion keeps the scene still. **Close**, Escape or Android Back ends only your view. After a minute, **Replay solo** gives you more time. An incoming invitation also has **Mute invites for 1h** for that device. None of these choices sends a response.
+
+The command leaves replies and attachments in place. It creates no chat message, history entry or unread star. The encrypted Room carries a live invitation and a fallback marker with an ID, side and start time. Devices ignore invitations after 18 seconds and discard old markers on a subsequent write. Quick repeats and offline starts give a local minute. Muting Miso alerts silences incoming invitations. Guests cannot send invitations while their messages are paused. A shared pause means an invitation was sent or queued, without confirming that anyone opened it.
+
+The guidance draws on [NHS breathing exercises](https://www.nhs.uk/mental-health/self-help/guides-tools-and-activities/breathing-exercises-for-stress/), [taking time out during conflict](https://www.nhs.uk/every-mind-matters/lifes-challenges/maintaining-healthy-relationships-and-mental-wellbeing/), [Oxford Health grounding exercises](https://www.oxfordhealth.nhs.uk/camhs/self-care/sleep/relaxation/ground-yourself/) and [YoungMinds on exam stress](https://www.youngminds.org.uk/young-person/coping-with-life/exam-stress/). The one-minute format and timing are app design choices.
+
 ### Sharing websites in Moonrise
 
 Paste an `https://`, `http://` or `www.` address into a chat message. Every recognized link opens in your regular browser. The first link also gets a clickable preview card. You can still reply to the message or react from its message actions.

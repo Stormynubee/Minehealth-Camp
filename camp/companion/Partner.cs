@@ -19,6 +19,7 @@ public partial class Cat {
   public long meowAt,meowTime;
   public bool archiveError;
   public string next="",historyStatus="";
+  public BreatheSession breathe;
   public ChatLine[] chats;
  }
  static readonly string[] stamps={"play","read","nap","chat","boop","hug","zoom","crown","dance","peek","cheer","kiss","spin","water","sun","grow","meow"};
@@ -174,6 +175,7 @@ public partial class Cat {
   try{
    var box=await MailCall("peek");
    if(exiting)return;
+   ApplyBreathe(box);
    ApplyStarPeek(box,session);
    if(box.meowAt>a.meowAt){a.meowAt=box.meowAt;Save();UpdateMeowUi();}
    if(box.paired&&!String.IsNullOrEmpty(box.meowId)&&box.meowId!=a.meowSeen){

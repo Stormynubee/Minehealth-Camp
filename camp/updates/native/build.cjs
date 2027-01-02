@@ -32,6 +32,7 @@ if (mode==='prepare') {
   for (const dir of ['windows','companion','tests']) copy('camp/'+dir,pc+'/'+dir)
   copy(stage+'/src/plan.json',pc+'/src/plan.json')
   copy(stage+'/src/moonPacks.json',pc+'/src/moonPacks.json')
+  copy(stage+'/src/breatheScene.js',pc+'/src/breatheScene.js')
   copy(stage+'/web',pc+'/web')
   copy(stage+'/androidbuild/web',mobile+'/web')
   copy(stage+'/androidbuild/android',mobile+'/android')

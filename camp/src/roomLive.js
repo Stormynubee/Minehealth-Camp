@@ -1,7 +1,7 @@
 import {sealChat,readChat} from './roomChat'
 import {uid} from './store'
 
-// Encrypted relay hints, typing indicators and read-only device status requests.
+// Encrypted relay hints, shared pauses, typing and read-only device status requests.
 // The socket never carries drafts, room credentials, messages or media.
 export function roomLive(cloud,session,digest,wake){
  const {secret,side}=session
@@ -54,6 +54,11 @@ export function roomLive(cloud,session,digest,wake){
     // A linked phone and its own PC share a side. Both need refresh hints.
     if(text==='refresh')return wake()
     if(m.by!==other)return
+    if(text.startsWith('breathe:')){
+     const match=/^breathe:([a-f0-9]{32}):(\d{13})$/.exec(text)
+     if(match)transport.onBreathe?.({by:m.by,id:match[1],time:Number(match[2])})
+     return
+    }
     if(text.startsWith('moon:'))return transport.onMoon?.(text,m.time)
     if(m.time>lastSignal&&['typing','stop'].includes(text)){
      lastSignal=m.time

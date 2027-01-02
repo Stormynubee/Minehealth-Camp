@@ -756,6 +756,7 @@ public partial class Cat {
     await worker.Start(new System.Windows.Interop.WindowInteropHelper(win).Handle,dir,true);
     var status=Store.Json().Deserialize<Mailbox>(await worker.Call("{\"op\":\"status\"}"));
     Require(status.paired&&!String.IsNullOrEmpty(status.room),"isolated WebView room: "+status.error);
+    await CheckBreathe(worker,status.room);
     var request=Store.Json().Serialize(new{op="chime",coat=2,room=status.room});
     var result=Store.Json().Deserialize<Mailbox>(await worker.Call(request));
     Require(result.accepted&&result.meowAt>0,"standalone meow");

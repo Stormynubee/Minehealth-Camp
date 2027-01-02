@@ -385,7 +385,7 @@ public partial class Cat {
   };
   chat.Closing+=delegate(object o,System.ComponentModel.CancelEventArgs ev){if(!exiting){ev.Cancel=true;HideChat();}};
   chat.PreviewKeyDown+=delegate(object o,KeyEventArgs ev){
-   if(question.IsKeyboardFocused&&Keyboard.Modifiers==ModifierKeys.None&&(ev.Key!=Key.Enter||RequestPrefill(question.Text)==null)&&packKey(ev.Key)){ev.Handled=true;return;}
+   if(question.IsKeyboardFocused&&Keyboard.Modifiers==ModifierKeys.None&&(ev.Key!=Key.Enter||!IsBreathe(question.Text)&&RequestPrefill(question.Text)==null)&&packKey(ev.Key)){ev.Handled=true;return;}
    if(ev.Key==Key.Escape){ev.Handled=true;HideChat();return;}
    if(Keyboard.Modifiers==ModifierKeys.Control||Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift)){
     if(ev.Key==Key.OemPlus||ev.Key==Key.Add){ev.Handled=true;ScaleChat(zoom+.1);return;}
@@ -756,7 +756,7 @@ public partial class Cat {
   chatHint=T("Message · /req for requests",14,ChatDim);chatHint.Margin=new Thickness(8,0,0,0);chatHint.VerticalAlignment=VerticalAlignment.Center;chatHint.IsHitTestVisible=false;
   question=new TextBox{Text=partnerDraft,AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,MinLines=1,MaxLines=4,MaxHeight=98,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=C(ChatInk),FontSize=14.5,Padding=new Thickness(7,8,7,8),VerticalContentAlignment=VerticalAlignment.Center,CaretBrush=C(ChatInk)};
   question.FontSize=14.5*zoom;question.MaxLength=2000;
-  question.ToolTip="/request opens a request form • Enter sends • Shift + Enter adds a line • Type :PepeClap: or /PepeClap • Arrow keys select • Enter or Tab inserts";
+  question.ToolTip="/breathe starts a shared pause • /request opens a request form • Enter sends • Shift + Enter adds a line • Type :PepeClap: or /PepeClap • Arrow keys select • Enter or Tab inserts";
   System.Windows.Automation.AutomationProperties.SetName(question,"Message");
   question.TextChanged+=delegate{
    string proof=EarlierProof(question.Text);
@@ -1203,6 +1203,7 @@ public partial class Cat {
    if(chatRoom=="")RebuildChat(false);else UpdateChatControls();
    return;
   }
+  ApplyBreathe(box);
   reconnecting=false;archiveError=box.archiveError;historyStatus=box.historyStatus??"";
   if(box.unchanged&&threadTag=="")return; // A reveal request invalidated the read in flight.
   if(box.unchanged&&box.room==chatRoom&&box.tag==threadTag&&threadTag!=""&&String.IsNullOrEmpty(box.error)){
@@ -1276,6 +1277,7 @@ public partial class Cat {
   if(chatSending||CookiePair(question.Text)||EarlierProof(question.Text)!="")return;
   string raw=question.Text,img=pendingImage;
   SetTyping(false);
+  if(IsBreathe(raw)){await SendBreathe(raw);return;}
   string prefill=RequestPrefill(raw);
   if(prefill!=null){ShowRequest(raw,prefill);return;}
   if(await SendChatValue(ExpandChatText(raw),img)){

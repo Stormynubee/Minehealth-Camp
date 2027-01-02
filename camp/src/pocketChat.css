@@ -5,6 +5,10 @@
 .moonStar::after,.moonEmpty i{display:block;content:"";width:100%;height:100%;background:#ffe57f;clip-path:polygon(40% 0,60% 0,60% 25%,75% 25%,75% 40%,100% 40%,100% 60%,75% 60%,75% 75%,60% 75%,60% 100%,40% 100%,40% 75%,25% 75%,25% 60%,0 60%,0 40%,25% 40%,25% 25%,40% 25%)}
 dialog.moonPhone[open]{color-scheme:dark;position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;margin:auto;padding:0;width:min(100%,580px);max-width:100%;height:100%;height:100dvh;max-height:100%;border:0;border-radius:0;background:#191c2a;color:#fff5eb;font:15px/1.45 system-ui,sans-serif;text-align:left}
 .moonPhone::backdrop{background:#0a0c1aec}
+.moonPhone .moonPauseHint{color:#b2efd7;margin:2px 6px 6px}
+dialog.moonBreathe[open]{position:fixed;inset:0;margin:0;padding:0;border:0;border-radius:0;max-width:none;max-height:none;width:100%;height:100%;height:100dvh;overflow:hidden;background:#10182c}
+dialog.moonBreathe>div{height:100%;width:100%}
+dialog.moonBreathe::backdrop{background:#10182c}
 .moonPhone header,.moonPhone form,.moonPreview,.moonQuick,.moonReact{display:flex;align-items:center;gap:3px}
 .moonPhone header{position:static;flex:none;padding:12px 10px;background:linear-gradient(90deg,#29243ff5,#28223b50),url('/panorama.png') 75% 60% /cover;gap:9px;box-shadow:none}
 .moonPhone header div{flex:1}
