@@ -37,8 +37,6 @@ async function key(secret){
 }
 const params=(m,iv)=>({name:'AES-GCM',iv,additionalData:utf8.encode(JSON.stringify([m.id,m.by,m.time]))})
 export async function sealChat(m,secret){
- const {id,by,time}=m
- const iv=crypto.getRandomValues(new Uint8Array(12))
  const request=m.request&&requestDetails(m.request)
  const body=chatBody(request?`Request · ${requestKinds[request.kind]}\n${request.text}`:m.text,m.image,m.replyTo)
  if(request)body.requestKind=request.kind
@@ -48,6 +46,11 @@ export async function sealChat(m,secret){
   body.gif=body.image;body.image=''
   if(!body.text){body.text='GIF';body.noCaption=true}
  }
+ return sealEnvelope(m,secret,body)
+}
+export async function sealEnvelope(m,secret,body){
+ const {id,by,time}=m
+ const iv=crypto.getRandomValues(new Uint8Array(12))
  const data=await crypto.subtle.encrypt(params(m,iv),await key(secret),utf8.encode(JSON.stringify(body)))
  const bytes=new Uint8Array(12+data.byteLength)
  bytes.set(iv);bytes.set(new Uint8Array(data),12)
@@ -55,11 +58,14 @@ export async function sealChat(m,secret){
  for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192))
  return {id,by,time,body:btoa(raw)}
 }
-export async function readChat(m,secret){
- if(!m.body)return chatBody(m.text,m.image,m.replyTo)
+export async function openEnvelope(m,secret){
  const bytes=Uint8Array.from(atob(m.body),c=>c.charCodeAt(0))
  const plain=await crypto.subtle.decrypt(params(m,bytes.subarray(0,12)),await key(secret),bytes.subarray(12))
- const {text,image,replyTo,gif,noCaption,requestKind,linkPreview}=JSON.parse(new TextDecoder().decode(plain))
+ return JSON.parse(new TextDecoder().decode(plain))
+}
+export async function readChat(m,secret){
+ if(!m.body)return chatBody(m.text,m.image,m.replyTo)
+ const {text,image,replyTo,gif,noCaption,requestKind,linkPreview}=await openEnvelope(m,secret)
  const body=chatBody(gif&&noCaption?'':text,gif||image,replyTo)
  const prefix=`Request · ${requestKinds[requestKind]}\n`
  if(Object.hasOwn(requestKinds,requestKind)&&!body.image&&!body.replyTo&&body.text.startsWith(prefix))

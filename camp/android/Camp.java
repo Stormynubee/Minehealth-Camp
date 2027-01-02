@@ -31,14 +31,59 @@ public final class Camp extends Activity{
   pendingPair=key;
   return true;
  }
- PermissionRequest camera;
- static final String CAMERA=android.Manifest.permission.CAMERA;
- void finishCamera(boolean granted){
-  PermissionRequest pending=camera;camera=null;
+ static final String CAMERA=android.Manifest.permission.CAMERA,MIC=android.Manifest.permission.RECORD_AUDIO;
+ static final int CAPTURE=31;
+ PermissionRequest capture;
+ boolean asking,visible,callActive,callVideo,callView,callRunning,callCamera;
+ static String[] capturePermissions(String[] resources,boolean active,boolean video){
+  boolean audio=false,camera=false;
+  for(String resource:resources){
+   if(PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resource)&&!audio&&active)audio=true;
+   else if(PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(resource)&&!camera&&(!active||video))camera=true;
+   else return null;
+  }
+  if(audio&&camera)return new String[]{MIC,CAMERA};
+  return audio?new String[]{MIC}:camera?new String[]{CAMERA}:null;
+ }
+ String[] allowedCapture(PermissionRequest request){
+  Uri origin=request.getOrigin();
+  String url=web==null?null:web.getUrl();
+  if(!visible||isFinishing()||url==null||!url.split("[?#]",2)[0].equals(ORIGIN+"index.html")
+    ||!"https".equals(origin.getScheme())||!"camp.minehealth.invalid".equals(origin.getAuthority()))return null;
+  return capturePermissions(request.getResources(),callActive,callVideo);
+ }
+ void finishCapture(boolean granted){
+  PermissionRequest pending=capture;capture=null;
   if(pending==null)return;
-  if(granted&&web!=null&&web.getUrl()!=null&&web.getUrl().startsWith(ORIGIN+"index.html"))
-   pending.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
-  else pending.deny();
+  String[] required=granted?allowedCapture(pending):null;
+  if(required==null){pending.deny();return;}
+  for(String permission:required)if(checkSelfPermission(permission)!=0){pending.deny();return;}
+  boolean audio=Arrays.asList(required).contains(MIC),camera=Arrays.asList(required).contains(CAMERA);
+  boolean addCamera=callActive&&camera&&!callCamera;
+  if(addCamera)callCamera=true;
+  if(callActive&&(callRunning?addCamera:audio)){
+   try{
+    startForegroundService(new Intent(this,CallService.class));
+    callRunning=true;
+    setVolumeControlStream(android.media.AudioManager.STREAM_VOICE_CALL);
+   }catch(RuntimeException unavailable){endCall(true);pending.deny();return;}
+  }
+  ArrayList<String> approved=new ArrayList<>();
+  if(audio)approved.add(PermissionRequest.RESOURCE_AUDIO_CAPTURE);
+  if(camera)approved.add(PermissionRequest.RESOURCE_VIDEO_CAPTURE);
+  pending.grant(approved.toArray(new String[0]));
+ }
+ void endCall(boolean notify){
+  if(!callActive)return;
+  callActive=callVideo=callView=callCamera=false;
+  web.getSettings().setMediaPlaybackRequiresUserGesture(!breatheView);
+  finishCapture(false);
+  if(callRunning){
+   callRunning=false;
+   stopService(new Intent(this,CallService.class));
+   setVolumeControlStream(android.media.AudioManager.USE_DEFAULT_STREAM_TYPE);
+  }
+  if(notify)event("call-end","");
  }
  WebView web; ValueCallback<Uri[]> choose;String export;
  public void onCreate(Bundle b){
@@ -58,6 +103,7 @@ public final class Camp extends Activity{
   WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);
   s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
   web.setWebViewClient(new WebViewClient(){
+   public void onPageStarted(WebView w,String url,android.graphics.Bitmap icon){endCall(false);finishCapture(false);}
    public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){return !r.getUrl().toString().startsWith(ORIGIN+"index.html");}
    public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){
     Uri u=r.getUrl();if(!u.toString().startsWith(ORIGIN))return null;
@@ -72,16 +118,18 @@ public final class Camp extends Activity{
   });
   web.setWebChromeClient(new WebChromeClient(){
    public void onPermissionRequest(PermissionRequest request){
-    Uri origin=request.getOrigin();
-    if(camera!=null||!"https".equals(origin.getScheme())||!"camp.minehealth.invalid".equals(origin.getAuthority())
-     ||request.getResources().length!=1||!PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(request.getResources()[0])){
-     request.deny();return;
+    String[] required=allowedCapture(request);
+    if(asking||capture!=null||required==null){request.deny();return;}
+    capture=request;
+    ArrayList<String> missing=new ArrayList<>();
+    for(String permission:required)if(checkSelfPermission(permission)!=0)missing.add(permission);
+    if(missing.isEmpty())finishCapture(true);
+    else{
+     asking=true;
+     requestPermissions(missing.toArray(new String[0]),CAPTURE);
     }
-    camera=request;
-    if(checkSelfPermission(CAMERA)==android.content.pm.PackageManager.PERMISSION_GRANTED)finishCamera(true);
-    else requestPermissions(new String[]{CAMERA},31);
    }
-   public void onPermissionRequestCanceled(PermissionRequest request){if(camera==request)camera=null;}
+   public void onPermissionRequestCanceled(PermissionRequest request){if(capture==request)capture=null;}
    public boolean onShowFileChooser(WebView w,ValueCallback<Uri[]> cb,FileChooserParams p){
     if(choose!=null)choose.onReceiveValue(null);choose=cb;
     String type=Arrays.asList(p.getAcceptTypes()).contains("image/*")?"image/*":"*/*";
@@ -103,8 +151,9 @@ public final class Camp extends Activity{
   }catch(Exception ignored){}});
  }
  void permissions(){event("permissions","");}
+ protected void onStart(){super.onStart();visible=true;}
  protected void onResume(){super.onResume();permissions();try{Bell.restore(this);}catch(Exception ignored){}}
- public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==31)finishCamera(g.length==1&&g[0]==android.content.pm.PackageManager.PERMISSION_GRANTED);permissions();}
+ public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==CAPTURE){asking=false;finishCapture(g.length>0);}permissions();}
  protected void onActivityResult(int r,int code,Intent i){
   super.onActivityResult(r,code,i);Uri url=code==RESULT_OK&&i!=null?i.getData():null;
   if(r==10&&choose!=null){choose.onReceiveValue(url==null?null:new Uri[]{url});choose=null;}
@@ -113,14 +162,13 @@ public final class Camp extends Activity{
     catch(Exception ex){event("feedback","Could not save backup");}
   }).start();}
  }
- private boolean roomView,breatheView,priorGesture;
+ private boolean roomView,breatheView;
  private int priorBars,priorBehavior;
  private void immersivePause(boolean open){
   if(breatheView==open)return;
   breatheView=open;
   WebSettings settings=web.getSettings();
-  if(open)priorGesture=settings.getMediaPlaybackRequiresUserGesture();
-  settings.setMediaPlaybackRequiresUserGesture(open?false:priorGesture);
+  settings.setMediaPlaybackRequiresUserGesture(!open&&!callActive);
   if(open)web.evaluateJavascript("window.dispatchEvent(new Event('breathe-audio-ready'))",null);
   View decor=getWindow().getDecorView();
   if(Build.VERSION.SDK_INT>=30){
@@ -141,12 +189,15 @@ public final class Camp extends Activity{
  }
  private static final int STAR=30729;
  public void onBackPressed(){
+  if(callView){event("call-back","");return;}
   if(breatheView){event("breathe-close","");return;}
   if(roomView){event("chat-close","");return;}
+  if(callActive){moveTaskToBack(true);return;}
   if(web.canGoBack())web.goBack();else moveTaskToBack(true);
  }
  protected void onStop(){
-  if(roomView&&choose==null)event("chat-close","");
+  visible=false;
+  if(roomView&&choose==null&&!callActive)event("chat-close","");
   super.onStop();
  }
  void roomStar(boolean lit){
@@ -162,7 +213,7 @@ public final class Camp extends Activity{
     .setContentIntent(launch).setAutoCancel(true).setOnlyAlertOnce(true)
     .setVisibility(Notification.VISIBILITY_SECRET).build());
  }
- public void onDestroy(){finishCamera(false);stopService(new Intent(this,Grove.class));if(current.get()==this)current.clear();WebView w=web;web=null;if(w!=null)w.destroy();super.onDestroy();}
+ public void onDestroy(){endCall(false);finishCapture(false);stopService(new Intent(this,Grove.class));if(current.get()==this)current.clear();WebView w=web;web=null;if(w!=null)w.destroy();super.onDestroy();}
  void playMeow(){
   if(!roomView||!hasWindowFocus())return;
   android.media.MediaPlayer player=new android.media.MediaPlayer();
@@ -256,6 +307,17 @@ public final class Camp extends Activity{
  }
  void handle(String cmd,JSONObject m){
  try{switch(cmd){
+ case "call-view":callView=m.optBoolean("open");break;
+ case "call-active":
+  if(!m.optBoolean("active"))endCall(false);
+  else if(!callActive){
+   if(!visible||isFinishing()){event("call-end","");break;}
+   finishCapture(false);
+   callActive=true;
+   web.getSettings().setMediaPlaybackRequiresUserGesture(false);
+   callVideo=m.optBoolean("video");
+  }
+  break;
  case "pair-check":if(pendingPair!=null)event("pair-ready","");break;
  case "pair-take":
   if(pendingPair!=null){String code=pendingPair;pendingPair=null;event("pair-link",code);}

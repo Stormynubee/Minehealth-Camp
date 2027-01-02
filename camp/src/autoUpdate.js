@@ -27,7 +27,7 @@ export function autoUpdate(service,show){
  events.forEach(name=>window.addEventListener(name,active,true))
  function blocked(){
   const now=Date.now()
-  if(phone&&document.hidden)return true
+  if(phone&&(document.hidden||document.querySelector('.callReturn')))return true
   if(get('clock/current')?.end>now||get('local/calm')?.end>now||
      get('boardlive/sprint')?.end>now||jointEnd()>now)return true
   // Our own confirmation must not prevent a scheduled idle update.

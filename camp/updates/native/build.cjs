@@ -30,6 +30,7 @@ if (mode==='prepare') {
     [path.join(__dirname,'../release_source.py'),stage],{encoding:'utf8'})
   if (fs.existsSync(pc)||fs.existsSync(mobile)) throw Error('Use a fresh destination')
   for (const dir of ['windows','companion','tests']) copy('camp/'+dir,pc+'/'+dir)
+  copy(stage+'/src/call.js',pc+'/src/call.js')
   copy(stage+'/src/skyArt.json',pc+'/src/skyArt.json')
   copy(stage+'/src/plan.json',pc+'/src/plan.json')
   copy(stage+'/src/moonPacks.json',pc+'/src/moonPacks.json')

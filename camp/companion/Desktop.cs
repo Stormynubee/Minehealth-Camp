@@ -237,6 +237,7 @@ public partial class Cat {
     restartMiso.IsEnabled=version>0&&version==reviewVersion&&!blocked;
     updateDetail.Text=available==0?"Update unavailable. Miso will check again shortly.":
      version==0?"Downloading and verifying the update…":
+     call!=null?"End your call before restarting Miso.":
      blocked?"Finish your session or draft and return to Focus before updating.":
      "Ready to restart Miso. Your settings will be saved and any open chat will close.";
     if(!confirmed||!restartMiso.IsEnabled)return;
@@ -252,7 +253,7 @@ public partial class Cat {
  }
 #endif
  bool UpdateBlocked(){
-   return exiting||dailyEditor!=null||changingSharing||moonBar!=null||breathing!=null||aiBusy||CoachBusy||posting||chatSending||menuOpen||clicked||pickingImage||
+   return exiting||dailyEditor!=null||changingSharing||moonBar!=null||breathing!=null||call!=null||aiBusy||CoachBusy||posting||chatSending||menuOpen||clicked||pickingImage||
      aiDraft!=""||partnerDraft!=""||pendingImage!=""||replyId!=""||
      (shortcutSheet!=null&&shortcutSheet.IsVisible)||
      (panel!=null&&panel.IsVisible&&(page!=0||!panel.IsEnabled||Keyboard.FocusedElement is TextBox))||
@@ -305,7 +306,7 @@ public partial class Cat {
    else Say("Good to see you. I'm "+a.name+". "+(e.OnDuty?"I’ll watch for detours.":"I’ll be here when you study."));
  }
  void Quit(){
-   exiting=true;CloseBreathe();if(stopMoon!=null)stopMoon();RememberHistory();StopWorker();if(secretHook!=null){secretHook.Dispose();secretHook=null;}
+   exiting=true;if(call!=null)call.Close();CloseBreathe();if(stopMoon!=null)stopMoon();RememberHistory();StopWorker();if(secretHook!=null){secretHook.Dispose();secretHook=null;}
    if(chat!=null)chat.Close();if(meowMoon!=null)meowMoon.Close();if(star!=null)star.Close();
    StopPlay();if(!forestTest)CampForest.Bus.Clear(CampForest.Bus.Ready);Save();if(tick!=null)tick.Stop();if(anim!=null)anim.Stop();
    if(tray!=null){tray.Visible=false;tray.Dispose();}if(icon!=null)icon.Dispose();

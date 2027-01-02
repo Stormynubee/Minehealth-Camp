@@ -356,7 +356,7 @@ with sync_playwright() as pl:
  sync(b)
  wait(b,"JSON.parse(localStorage.getItem('camp.together.1')).data.thread?.length===2")
  peek=pet(b,'peek')
- assert set(peek)==set('paired online quiet room pending meowAt incomingId meowId meowTime meowCoat'.split())
+ assert set(peek)==set('paired online quiet room pending meowAt incomingId meowId meowTime meowCoat callRing'.split())
  assert 'Hello partner' not in str(peek) and testimg not in str(peek)
  cl=pet(b,'thread')
  brief=pet(b,'thread',rb,cl['tag'])

@@ -21,6 +21,9 @@ class RoomConfigTest(unittest.TestCase):
             module.configure(source, root)
             self.assertEqual(json.loads((root / 'cloud.json').read_text()), sync)
             self.assertEqual(json.loads((root / 'duoConfig.json').read_text()), dict(public, guestOnly=False))
+            source.write_text(json.dumps(dict(sync, turnEnabled=True, TURN_API_TOKEN='private')))
+            module.configure(source, root)
+            self.assertEqual(json.loads((root / 'duoConfig.json').read_text()), dict(public, guestOnly=False, turnEnabled=True))
             for invalid in [dict(publishableKey='sb_secret_example'), dict(url='http://example.supabase.co'),
                             dict(table='other')]:
                 source.write_text(json.dumps(dict(sync, **invalid)))

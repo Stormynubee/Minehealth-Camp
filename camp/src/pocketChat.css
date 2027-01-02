@@ -89,3 +89,12 @@ dialog.moonBreathe::backdrop{background:#10182c}
 .moonQuick button.gift:active{filter:brightness(1.22)}
 canvas.giftSky{position:fixed;inset:0;z-index:2147483647;margin:0;padding:0;border:0;width:100%;height:100%;max-width:none;max-height:none;background:transparent;pointer-events:none}
 canvas.giftSky::backdrop{background:transparent;pointer-events:none}
+
+dialog.moonCall[open]{position:fixed;inset:0;width:100%;height:100%;height:100dvh;max-height:none;max-width:none;border:none;padding:0;margin:0;background:#15172a;border-radius:0}
+.moonCall>div{width:100%;height:100%}
+.moonCall::backdrop{background:#15172a}
+button.callReturn{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:99999;min-height:44px;background:#174e48;color:#c7ffea;box-shadow:0 4px 20px #0004;border-radius:24px;font-size:14px;white-space:nowrap;padding:8px 15px}
+@media(max-width:390px){.moonPhone header button{width:33px}.moonPhone header>div{min-width:0;overflow:hidden}.moonPhone header{padding-inline:5px}.moonPhone header strong{font-size:15px}}
+.moonPhone button.chatCallReturn{width:100%;background:#174e48;color:#c7ffea;border-radius:0;font-size:14px}
+body:has(dialog.moonPhone[open]) button.callReturn{display:none}
+@media(max-width:380px){.moonPhone header{gap:3px;padding-inline:4px}.moonPhone header div{min-width:0}.moonPhone header strong{font-size:16px}}

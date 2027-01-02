@@ -819,7 +819,48 @@ public partial class Cat {
   c.SetRoaming(true);Require(c.yard.game==Game.Stroll,"resume walking");
   c.bunnyWindow.Close();c.friendWindow.Close();c.toy.Close();c.mini.Close();
  }
+ static async System.Threading.Tasks.Task CheckCallWindow(){
+  var c=new Cat(true);
+  string ring=Store.Json().Serialize(new{id=new string('a',32),from=new string('b',32),to="",type="ring",video=true});
+  int reads=0,sends=0;string last="";
+  var active=c.call=new CallWindow(c,"fixture","incoming",(op,value)=>{
+   if(op=="call-send"){sends++;last=value;}else reads++;
+   return System.Threading.Tasks.Task.FromResult(new Mailbox{paired=true,room="fixture",accepted=true,
+    callRing=reads==2,calls=reads<=2?new[]{ring}:new string[0]});
+  });
+  try{
+   c.EnsureChat();c.chat.Opacity=0;c.chat.ShowActivated=false;c.chat.Show();
+   active.Open();
+   for(int n=0;n<250&&(reads<4||!active.window.Title.Contains("Incoming video call"))&&c.call!=null;n++)await System.Threading.Tasks.Task.Delay(50);
+   Require(reads>=4&&active.window.Title.Contains("Incoming video call")&&active.window.IsVisible&&!active.window.ShowActivated&&active.window.Owner==null,"incoming call waits for ring and mounts independently");
+   c.HideChat();active.window.WindowState=WindowState.Minimized;
+   int before=reads;
+   for(int n=0;n<30&&reads<=before;n++)await System.Threading.Tasks.Task.Delay(50);
+   Require(reads>before&&sends==0&&!active.DeviceRequested&&c.UpdateBlocked(),"minimized call still polls, never answers and blocks updates");
+   c.ApplyCall(new Mailbox{retrying=true});
+   Require(c.call==active,"room process handoff preserves call");
+   active.window.WindowState=WindowState.Normal;active.window.Width=520;
+   active.window.Close();
+   for(int n=0;n<40&&c.call!=null;n++)await System.Threading.Tasks.Task.Delay(50);
+   Require(c.call==null&&!c.UpdateBlocked()&&c.endedCalls.Contains(new string('a',32)),"native close releases call and remembers stale session");
+   Require(sends==1&&last.Contains("\"decline\"")&&last.Contains(new string('a',32)),"native close sends one decline for this invitation");
+   var stale=c.call=new CallWindow(c,"fixture","incoming",(op,value)=>System.Threading.Tasks.Task.FromResult(
+    new Mailbox{paired=true,room="fixture",callRing=true,calls=new[]{ring}}));
+   stale.Open();
+   Require(!stale.window.IsVisible,"replayed invitation stays hidden");
+   c.ApplyCall(new Mailbox{paired=true,room="new-room"});
+   Require(c.call==null,"room change invalidates pending invitation");
+   var denied=c.call=new CallWindow(c,"fixture","video",(op,value)=>{
+    if(op=="call-send"&&value.Contains("\"ring\""))sends++;
+    return System.Threading.Tasks.Task.FromResult(new Mailbox{paired=true,room="fixture",accepted=true});
+   });
+   denied.Open();
+   for(int n=0;n<300&&c.call!=null&&!denied.window.Title.Contains("Call ended");n++)await System.Threading.Tasks.Task.Delay(50);
+   Require(denied.DeviceRequested&&denied.window.Title.Contains("Call ended")&&sends==1,"denied devices end outgoing video before ringing");
+  }finally{if(c.call!=null)c.call.Close();c.exiting=true;if(c.chat!=null)c.chat.Close();}
+ }
  static async System.Threading.Tasks.Task CheckRoomRuntime(){
+  await CheckCallWindow();
   var win=Glass(120,120,false);win.Opacity=0;win.Show();
   try{
    var tester=new Cat(true){chatRoom="fixture"};

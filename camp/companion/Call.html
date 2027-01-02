@@ -1,0 +1,26 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body,#root{width:100%;height:100%;margin:0;overflow:hidden;background:#141324;color:white;font-family:"Segoe UI",sans-serif}</style>
+<div id="root"></div>
+<script type="module">
+import {mountCall} from './call.js'
+const bridge = window.chrome.webview
+let call
+bridge.addEventListener('message', ({data}) => {
+  if (data.cmd === 'start') {
+    call = mountCall(document.getElementById('root'), {
+      start: data.start,
+      send: packet => bridge.postMessage({cmd:'send',packet}),
+      label: (state, muted) => bridge.postMessage({cmd:'label',state,muted}),
+      close: () => bridge.postMessage({cmd:'close'})
+    })
+    bridge.postMessage({cmd:'ready'})
+  } else if (data.cmd === 'receive') {
+    call.receive(data.packet)
+  } else if (data.cmd === 'dispose') {
+    try { call.dispose() } finally { bridge.postMessage({cmd:'disposed'}) }
+  }
+})
+bridge.postMessage({cmd:'init'})
+</script>

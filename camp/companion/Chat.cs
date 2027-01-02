@@ -648,6 +648,8 @@ public partial class Cat {
   titleStack.Children.Add(partnerActivity);
   Grid.SetColumn(titleStack,1);headGrid.Children.Add(titleStack);
   var actions=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+  actions.Children.Add(HeaderButton("M2,1 H6 L8,5 L6,7 Q7,10 11,12 L13,10 L17,12 V16 Q16,18 11,16 Q2,12 1,3 Z","Voice call",delegate{StartCall("audio");}));
+  actions.Children.Add(HeaderButton("M1,4 H12 V14 H1 Z M12,8 L17,5 V13 L12,10","Video call",delegate{StartCall("video");}));
   actions.Children.Add(HeaderButton("M12,12 L17,17 M13,7.5 A5.5,5.5 0 1 1 2,7.5 A5.5,5.5 0 1 1 13,7.5","Search (Ctrl+F)",ToggleSearch));
   actions.Children.Add(HeaderButton("M8,10 A4.5,4.5 0 1 1 10,8 L17,1 M13,5 L16,8 M15,3 L18,6","Change opening shortcut",ToggleShortcut));
   actions.Children.Add(HeaderButton(a.night?"M13,9 A4,4 0 1 1 5,9 A4,4 0 1 1 13,9 M9,0 V2 M9,16 V18 M0,9 H2 M16,9 H18 M2,2 L4,4 M14,14 L16,16 M2,16 L4,14 M14,4 L16,2":"M15,12 A7,7 0 0 1 6,2 A7,7 0 1 0 15,12",a.night?"Light mode":"Dark mode",ToggleNight));
@@ -657,10 +659,13 @@ public partial class Cat {
   Grid.SetColumn(actions,2);headGrid.Children.Add(actions);
   shade.Child=headGrid;
   header.SizeChanged+=delegate{
-   bool small=header.ActualWidth<508;
+   bool small=header.ActualWidth<588;
    mark.Visibility=small?Visibility.Collapsed:Visibility.Visible;
    nameRow.FontSize=small?16:21;
-   foreach(Button icon in actions.Children)icon.Width=small?30:35;
+   foreach(Button icon in actions.Children){
+    icon.Width=small?30:35;icon.Padding=new Thickness(small?5:9,4,small?5:9,4);
+    icon.Margin=new Thickness(small?2:5,0,0,0);
+   }
   };
   header.MouseLeftButtonDown+=delegate(object sender,MouseButtonEventArgs ev){
    if(ev.ChangedButton==MouseButton.Left&&ev.ButtonState==MouseButtonState.Pressed&&!InsideControl(ev.OriginalSource)){
@@ -1201,7 +1206,7 @@ public partial class Cat {
    if(chatRoom=="")RebuildChat(false);else UpdateChatControls();
    return;
   }
-  ApplyBreathe(box);ApplyGift(box);
+  ApplyBreathe(box);ApplyGift(box);ApplyCall(box);
   reconnecting=false;archiveError=box.archiveError;historyStatus=box.historyStatus??"";
   if(box.unchanged&&threadTag=="")return; // A reveal request invalidated the read in flight.
   if(box.unchanged&&box.room==chatRoom&&box.tag==threadTag&&threadTag!=""&&String.IsNullOrEmpty(box.error)){

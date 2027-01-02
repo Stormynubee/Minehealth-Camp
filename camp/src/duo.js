@@ -10,6 +10,7 @@ import {deviceChannel} from './deviceReports'
 import {moonpeek} from './moonpeek'
 import {archiveFor,savedPage,recentMessage} from './chatArchive'
 import {restoreFor,validCursor} from './chatRestore'
+import {callInbox,turnServers} from './callSignal'
 import {roomLive} from './roomLive'
 
 // A separate local store and separate endpoint. Never read the personal snapshot.
@@ -243,6 +244,8 @@ function refresh(){
  emit()
 }
 refresh()
+let calls
+export const phoneCallInbox=()=>phone&&!blocked()?calls:null
 let moon,live,tag='',decoded=new Map(),lastThread=0
 let archive,restore,archiveError=false
 function resetLive(){
@@ -250,8 +253,11 @@ function resetLive(){
  archive=state.paired&&state.secret?archiveFor(state.secret,digest):null
  restore=archive?restoreFor(state,archive):null
  archiveError=false
+ calls?.close();calls=null
  live?.close()
  live=(win||phone)&&state.paired&&state.secret&&cloud.url?roomLive(cloud,state,digest,schedule):null
+ if(live)calls=callInbox(live,()=>{if(phone)window.dispatchEvent(new Event('moon-call-packet'))},()=>!!state.muted||paused(),cloud.turnEnabled?()=>turnServers(cloud,state):null)
+ if(phone)window.dispatchEvent(new Event('moon-call-packet'))
  moon=live&&win&&!phone?moonpeek(live,()=>info.online&&state.paired):null
  const reports=deviceChannel(live,state.side,()=>sharesUpdates()&&info.online)
  if(live){live.onDevices=reports;live.onBreathe=receivePause;live.onGift=receiveGift}
@@ -570,6 +576,7 @@ async function petMail(r){
  const paired=!!state.paired
  const quiet=!!(view.focus?.end>Date.now())
  const info={paired,online:view.online,quiet,room:paired?petHandle:'',pending:view.pending,meowAt:meowAt()}
+ if(paired&&(r.op==='thread'||r.op==='peek'))info.callRing=!!calls?.ringing
  if(paired&&!state.muted&&(r.op==='thread'||r.op==='peek')&&freshGift(shower?.time))info.shower=shower
  if(paired&&(r.op==='thread'||r.op==='peek')&&freshPause(breathe?.start))info.breathe=breathe
  // Compare the committed incoming ID only. A background peek must never
@@ -615,6 +622,14 @@ async function petMail(r){
  }
  if(r.op==='status')return info
  if(r.room!==petHandle)return {...info,error:'Room changed. Check your teammate before sending.'}
+ if(r.op==='call-poll')return {...info,accepted:!!calls,callRing:!!calls?.ringing,calls:calls?.poll().map(p=>JSON.stringify(p))||[]}
+ if(r.op==='call-send'){
+  try{
+   if(!calls||r.value?.length>48000||blocked())throw Error('Check the Room connection.')
+   await calls.send(JSON.parse(r.value))
+   return {...info,accepted:true}
+  }catch(e){return {...info,error:e.message}}
+ }
  if(r.op==='shower')return {...info,...sendGift(r.value)}
  if(r.op==='breathe')return {...info,accepted:true,breathe:startPause()}
  if(r.op==='daily-goals'){

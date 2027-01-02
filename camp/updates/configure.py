@@ -15,6 +15,8 @@ def configure(source, dest):
         raise ValueError('Expected the Boss Trail sync table')
     public = dict(url=url, publishableKey=key)
     (dest / 'cloud.json').write_text(json.dumps(dict(public, table='camp_boss_sync')))
+    if settings.get('turnEnabled') is True:
+        public['turnEnabled'] = True
     (dest / 'duoConfig.json').write_text(json.dumps(dict(public, guestOnly=False)))
 
 

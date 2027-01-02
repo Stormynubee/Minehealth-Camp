@@ -11,7 +11,7 @@ function Check-BuildStep {if($LASTEXITCODE){throw "Build step exited with $LASTE
 Check-BuildStep
 & "$tools\aapt2.exe" link -I $platform -A web --manifest android/AndroidManifest.xml -o "$work\app.zip" "$work\res.zip"
 Check-BuildStep
-& javac -encoding UTF-8 --release 8 -classpath $platform -d "$classes" android/Camp.java android/Bell.java android/Grove.java android/ShortsRules.java android/ShortsGuard.java
+& javac -encoding UTF-8 --release 8 -classpath $platform -d "$classes" android/Camp.java android/CallService.java android/Bell.java android/Grove.java android/ShortsRules.java android/ShortsGuard.java
 Check-BuildStep
 & jar cf "$work\code.jar" -C "$classes" .
 Check-BuildStep

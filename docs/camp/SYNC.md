@@ -201,3 +201,20 @@ Use Camp and Miso 3.7.45 with web build 34 or newer on both Windows PCs. Update 
 The selected surface is live locally throughout the session. Only requested stills enter chat. A covered indicator or Stop target blocks capture. Requests expire after five seconds. Loss of the live connection or missing heartbeats ends the session, with up to nine seconds for a peer timeout plus polling time. If a session ends unexpectedly, check that both PCs are online, keep the bar uncovered and rejoin on both sides.
 
 Closing chat hides earlier rows locally. Type 🍪🍪 into an empty composer to see retained history. Moonpeek photos follow the same [saved history rules](#saved-moonrise-history) as other attachments. Stop cannot retract a photo already queued, delivered or saved.
+
+## Moonrise calls
+
+Update both devices and open the paired Moonrise chat. Choose the handset for voice or the camera for video. The caller grants device access first. An incoming ring opens a separate call screen with Answer and Decline. Answering a video call requests camera and microphone access. Voice uses only the microphone. The first device to answer connects.
+
+Mute silences your microphone. Deafen silences both directions and restores your previous mute choice when turned off. Cam off stops the local camera track. End disconnects and releases the devices. The header shows the connection type, estimated round trip in milliseconds and elapsed time. The estimate excludes capture, playback and buffering delays.
+
+- Windows requires Miso and WebView2. Minimize the call window to keep talking after closing chat or Camp. Closing the call window or quitting Miso ends the call.
+- Android requires Camp in the foreground to receive a ring. Minimize the call and use Return to call, or press Home and use the ongoing call notification. Camera or audio may pause under Android background restrictions. Removing the task, force-stopping or killing Camp can end the call. No push wake-up is sent to an app that has exited.
+- Call setup uses encrypted, temporary Room broadcasts. WebRTC carries encrypted audio and video outside the message database. Direct connections can reveal network addresses to your partner. Google and Cloudflare STUN services see the connecting network address. No recording or call history is created by Camp.
+- Both endpoints need a working network. Direct calls can fail on restrictive Wi-Fi, VPNs or carrier networks. Try a different network if the call cannot connect.
+
+### Optional TURN relay
+
+The default build uses direct WebRTC. For deployment behind restrictive NATs, deploy [moonrise-turn](../../camp/server/functions/moonrise-turn/index.ts) to the Room Supabase project with JWT verification disabled for that function only. It verifies the existing Room credential through the read RPC before requesting four-hour Cloudflare TURN credentials. Set TURN_KEY_ID and TURN_API_TOKEN only in Edge Function secrets. Configure provider quotas and rate limits before enabling relay use. The in-memory burst guard applies to a single function instance. Add the boolean turnEnabled to the public build configuration and rebuild both clients. Keep provider credentials out of public configuration. A broker timeout falls back to direct ICE.
+
+See [WebRTC peer connections](https://webrtc.org/getting-started/peer-connections), [Cloudflare TURN credentials](https://developers.cloudflare.com/realtime/turn/generate-credentials/) and [Android foreground services](https://developer.android.com/develop/background-work/services/fgs/service-types). Run tests/calls.py from camp after building. Set CALL_TEST_TURN=1 for the forced relay test with an isolated loopback coturn fixture on port 34790 using the test credentials in the script.

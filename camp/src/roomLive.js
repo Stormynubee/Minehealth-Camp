@@ -1,4 +1,4 @@
-import {sealChat,readChat} from './roomChat'
+import {sealChat,readChat,sealEnvelope,openEnvelope} from './roomChat'
 import {uid} from './store'
 
 // Encrypted relay hints, shared pauses, typing and read-only device status requests.
@@ -6,6 +6,7 @@ import {uid} from './store'
 export function roomLive(cloud,session,digest,wake){
  const {secret,side}=session
  const other=side==='host'?'guest':'host',signalKey='room-live/v1:'+secret
+ const callKey='moonrise-call/v1:'+secret
  let socket,topic,beat,retry,closed=false,ready=false,delay=1000,ref=0,lastReply=0
  let until=0,lastSignal=0,lastSent=0
  function send(event,payload,channel=topic){
@@ -35,7 +36,7 @@ export function roomLive(cloud,session,digest,wake){
   }
   socket.onclose=reconnect
   socket.onmessage=async e=>{
-   if(closed||typeof e.data!=='string'||e.data.length>1800)return
+   if(closed||typeof e.data!=='string'||e.data.length>65536)return
    try{
     const msg=JSON.parse(e.data)
     if(msg.event==='phx_reply'&&msg.payload.status==='ok'){
@@ -45,9 +46,15 @@ export function roomLive(cloud,session,digest,wake){
     }
     if(msg.topic!==topic)return
     if(['phx_error','phx_close'].includes(msg.event)){socket.close();return}
-    if(!ready||msg.event!=='broadcast'||msg.payload.event!=='signal')return
+    if(!ready||msg.event!=='broadcast')return
     const m=msg.payload.payload
     if((m.by!==other&&m.by!==side)||!Number.isSafeInteger(m.time)||Math.abs(Date.now()-m.time)>30000||!m.body)return
+    if(msg.payload.event==='call'&&m.by===other){
+     const packet=await openEnvelope(m,callKey)
+     if(!closed)transport.onCall?.(packet)
+     return
+    }
+    if(msg.payload.event!=='signal'||e.data.length>1800)return
     const {text}=await readChat(m,signalKey)
     if(closed)return
     if(text.startsWith('devices:'))return await transport.onDevices?.(text,m.by)
@@ -76,6 +83,13 @@ export function roomLive(cloud,session,digest,wake){
  const transport={
   get ready(){return ready&&!closed},
   get typing(){return until>Date.now()},
+  async call(packet){
+   if(!ready||closed)return false
+   const payload=await sealEnvelope({id:uid(),by:side,time:Date.now()},callKey,packet)
+   if(!ready||closed||socket?.readyState!==1||payload.body.length>64000)return false
+   send('broadcast',{type:'broadcast',event:'call',payload})
+   return true
+  },
   async signal(text){
    if(!ready||closed)return
    try{

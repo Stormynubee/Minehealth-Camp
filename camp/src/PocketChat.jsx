@@ -1,11 +1,12 @@
 import React,{useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react'
-import {ArrowRight,ChevronLeft,ImagePlus,Smile,Send,Reply,X,Bell,BellOff,Ellipsis,ExternalLink} from 'lucide-react'
+import {Phone,Video,ArrowRight,ChevronLeft,ImagePlus,Smile,Send,Reply,X,Bell,BellOff,Ellipsis,ExternalLink} from 'lucide-react'
 import {phoneChat,useDuo,syncRoom,earlierProof} from './duo'
 import {onNative,send,status as deviceStatus,watchSync} from './bridge'
 import RoomActivity from './RoomActivity'
 import {requestDraft,requestKinds} from './roomChat'
 import {chatLinks} from './chatLinks'
 import {completedName,EmoteTray,encodePackNames,packCompletion,PackSuggestions,packsAvailable,pickerValue,withPacks} from './MoonPacks'
+import {startPhoneCall,useCallLabel} from './PhoneCall'
 import {GiftIcon} from './GiftSky'
 import './pocketChat.css'
 
@@ -136,6 +137,7 @@ function linkMarkup(text){
 
 function Conversation({mode,close}){
  const [partner,setPartner]=useState('')
+ const callLabel=useCallLabel()
  const dialog=useRef(),log=useRef(),input=useRef(),picker=useRef(),picking=useRef(false)
  const session=useRef({tag:'',room:'',ids:null,writing:0,closed:false,hidden:prior(),show:mode==='history',proof:mode.length===64?mode:'',pages:[],generation:0,edit:0})
  const [show,reveal]=useState(mode!=='new'),[page,display]=useState(null),[loading,load]=useState(false)
@@ -276,7 +278,7 @@ function Conversation({mode,close}){
   })
   resize.observe(pane)
   async function read(){
-   if(s.closed||reading||document.hidden||document.querySelector('.moonBreathe[open]'))return
+   if(s.closed||reading||document.hidden||document.querySelector('.moonBreathe[open],.moonCall[open]'))return
    reading=true
    try{
     const generation=s.generation,first=!s.room
@@ -309,12 +311,12 @@ function Conversation({mode,close}){
    finally{reading=false}
   }
   const off=onNative(e=>{
-   if(e.type!=='chat-close'||picking.current||document.querySelector('.moonBreathe[open]'))return
+   if(e.type!=='chat-close'||picking.current||document.querySelector('.moonBreathe[open],.moonCall[open]'))return
    if(dialog.current?.querySelector('.moonRequestForm')){if(!s.sending)closeRequest()}
    else close()
   })
   const hide=()=>{if(!document.hidden)picking.current=false;else if(!picking.current)close()}
-   const key=e=>{if(e.target.closest?.('.activityEditor,.moonRequestForm,.moonBreathe'))return
+   const key=e=>{if(e.target.closest?.('.activityEditor,.moonRequestForm,.moonBreathe,.moonCall'))return
   if(e.key==='Escape'&&e.target===input.current&&input.current.hasAttribute('aria-controls'))return
   if(e.key==="'"||e.key==='Escape'){e.preventDefault();close()}}
   document.addEventListener('visibilitychange',hide)
@@ -392,9 +394,12 @@ function Conversation({mode,close}){
   <header>
    <button onClick={close} aria-label="Close Moonrise"><ChevronLeft/></button>
    <div><strong>Moonrise</strong><small role="status">{status}</small>{partner&&<small className="partnerStatus" dir="auto">{partner}</small>}</div>
+   <button aria-label="Voice call" onClick={()=>startPhoneCall('audio')}><Phone size={19}/></button>
+   <button aria-label="Video call" onClick={()=>startPhoneCall('video')}><Video size={20}/></button>
    <RoomActivity compact/>
    {native&&<button onClick={setAlerts} aria-label="Star notifications" aria-pressed={alerts}>{alerts?<Bell/>:<BellOff/>}</button>}
   </header>
+   {callLabel&&<button className="chatCallReturn" aria-label="Return to call" onClick={()=>startPhoneCall('return')}>● {callLabel} · Return</button>}
    {request&&<form className="moonRequestForm" aria-label="New request" onSubmit={e=>{e.preventDefault();const trimmed=request.text.trim();if(!trimmed||trimmed.length>500)return tell('Use a description of 1–500 characters.');action('request',JSON.stringify({...request,text:trimmed}))}}>
     <h2>New request</h2>
     <small>This posts to Moonrise and the room host’s request inbox.</small>

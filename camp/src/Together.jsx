@@ -7,6 +7,7 @@ import {GuardPanel,Grove,ForestDriver,pulse} from './Grove'
 import {uid,get,put} from './store'
 import {send,onNative,win,phone} from './bridge'
 import {useDuo,startDuo,disconnect,change,preference,markSeen,syncRoom} from './duo'
+import {PhoneCall} from './PhoneCall'
 import {GiftSky} from './GiftSky'
 import Breathe from './Breathe'
 
@@ -66,7 +67,7 @@ export function DuoDriver(){
   send('duo-signal',{signal,until:'0'})
   document.documentElement.dataset.letter=signal?'yes':'no'
  },[signal])
- return <><ForestDriver/><EmoteDesk d={d} quiet={focus}/>{phone&&<GiftSky gift={d.shower} key={'sky'+d.roomVersion}/>}{phone&&<Breathe key={d.roomVersion} session={d.breathe}/>}</>
+ return <><ForestDriver/><EmoteDesk d={d} quiet={focus}/>{phone&&<PhoneCall key={'call'+d.roomVersion}/>}{phone&&<GiftSky gift={d.shower} key={'sky'+d.roomVersion}/>}{phone&&<Breathe key={d.roomVersion} session={d.breathe}/>}</>
 }
 function run(fn){return async()=>{try{await fn()}catch(e){toast.error(e.message)}}}
 function edit(kind,value){try{change(kind,value);return true}catch(e){toast.error(e.message);return false}}
