@@ -117,6 +117,10 @@ with sync_playwright() as playwright:
     pause = phone.get_by_role('dialog', name='Moonrise breathing pause')
     expect(pause).to_be_visible()
     assert phone.evaluate("localStorage.getItem('camp.breathe.seen')")==first['id']
+    pause.get_by_role('button', name='Nature sounds').click()
+    expect(phone.get_by_role('button', name='Rain', exact=True)).to_be_visible()
+    phone.evaluate("campEvent({type:'breathe-close'})")
+    expect(pause).to_be_visible()
     pause.get_by_role('button', name='Try grounding instead').click()
     expect(pause.get_by_text('Find a color')).to_be_visible()
     assert mail(host, 'peek')['breathe'] == expected

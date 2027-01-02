@@ -42,7 +42,11 @@ function PauseScreen({session,onDismiss}){
   send('breathe-view',{open:true})
   const dispose=mountBreathe(scene.current,{...session,close,quiet})
   const off=onNative(event=>{
-   if(event.type==='breathe-close'||event.type==='chat-close')close()
+   if(event.type==='breathe-close'||event.type==='chat-close'){
+    const menu=scene.current.shadowRoot?.querySelector('dialog[open]')
+    if(menu)menu.close()
+    else close()
+   }
   })
   const hide=()=>{if(document.hidden)close()}
   document.addEventListener('visibilitychange',hide)

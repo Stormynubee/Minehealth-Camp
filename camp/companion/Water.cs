@@ -5,8 +5,10 @@ using System.Windows.Media;
 
 namespace Miso {
 public partial class Cat {
+ const long WaterVisible=20000;
+ long waterDeferredUntil,waterDeferredMark;
  const long WaterPeriod=30*60000L;
- const string WaterTitle="A little pause";
+ const string WaterTitle="Water break";
  const string WaterText="Water is nearby if you’d like a sip.";
  string waterKey="";
  long waterNext=WaterPeriod,waterElapsed,waterSpan,waterEnd;
@@ -54,20 +56,26 @@ public partial class Cat {
    if(now>waterPendingUntil||!playing||PlayBlock()!=null||!WaterMotion())waterSipPending=false;
    else if(WaterCanAnimate())StartWaterSip();
   }
-  bool focus=e.a.mode=="focus";
+  var view=Following?camp:null;
+  bool focus=!Following&&a.mode=="focus";
   bool exam=e.ProtectedTime||e.slot!=null&&e.slot.kind=="exam";
-  bool campQuiet=camp!=null&&camp.quietStudy;
-  bool lecture=e.a.mode=="plan"&&e.slot!=null&&e.slot.kind=="study"&&e.slot.id!=null&&e.slot.id.StartsWith("custom-lecture-");
-  bool paused=focus&&a.paused>0;
-  CampForest.View view=null;
-  if(!focus&&!lecture&&e.a.mode=="plan"&&Linked)view=Current();
-  bool viewPaused=view!=null&&view.phase=="focus"&&view.end<=0;
-  if(paused||viewPaused)return;
+  bool campQuiet=Linked&&camp.quietStudy;
+  bool lecture=a.mode=="plan"&&(view==null||view.phase=="idle")&&e.slot!=null&&
+    e.slot.kind=="study"&&e.slot.id!=null&&e.slot.id.StartsWith("custom-")&&!a.done.Contains(e.slot.id);
+  bool paused=focus&&a.paused>0||view!=null&&view.phase=="focus"&&view.end<=0;
+  if(!a.petWater||exam||campQuiet||campPlace!="pc"||paused){
+   waterDeferredUntil=0;
+   HideWaterCue();
+  }else if(waterDeferredUntil>0){
+   if(now>waterDeferredUntil)waterDeferredUntil=0;
+   else if(!WaterBusy())WaterDue(waterDeferredMark);
+  }
+  if(paused)return;
   string key="";
   long elapsed=0,span=0,endAt=0;
   bool source=false,blocked=false;
   if(focus){
-   key="focus";span=e.Span;elapsed=Math.Max(0,e.Span-e.Left);
+   key="focus:"+a.origin;span=e.Span;elapsed=Math.Max(0,e.Span-e.Left);
    if(elapsed>span)elapsed=span;
    endAt=now+Math.Max(0,e.Left);
    source=true;blocked=exam||campQuiet;
@@ -94,7 +102,10 @@ public partial class Cat {
      waterNext+=WaterPeriod;
      WaterDue(waterSpan);
     }
-    waterKey=key;waterNext=WaterPeriod;waterElapsed=elapsed;waterOn=true;waterBlocked=false;
+    // Joining an existing block should not replay an old reminder.
+    waterKey=key;waterElapsed=elapsed;waterOn=true;waterBlocked=false;
+    waterNext=WaterPeriod*(1+Math.Max(0,elapsed-60000)/WaterPeriod);
+    if(span>=20*60000L&&span<WaterPeriod)waterNext=span;
    }
    waterSpan=span;waterEnd=endAt;waterBlocked=blocked;
    if(blocked){
@@ -118,10 +129,19 @@ public partial class Cat {
  }
  bool WaterFinalDue(long now){
   return waterOn&&waterEnd>0&&now>=waterEnd-1500&&now<=waterEnd+180000&&
-   waterSpan>=WaterPeriod&&waterNext==waterSpan&&(waterLastCue<0||now-waterLastCue>=300000L);
+   waterSpan>=20*60000L&&waterNext==waterSpan&&(waterLastCue<0||now-waterLastCue>=300000L);
+ }
+ bool WaterBusy(){
+  return breathing!=null||meditationWindow!=null||checkIn!=null||dailyEditor!=null;
  }
  void WaterDue(long due){
-  if(!a.petWater)return;
+  if(!a.petWater||campPlace!="pc")return;
+  if(WaterBusy()){
+   waterDeferredUntil=e.time+180000;waterDeferredMark=due;
+   return;
+  }
+  waterDeferredUntil=0;
+  if(waterLastCue>=0&&e.time>=waterLastCue&&e.time-waterLastCue<300000)return;
   waterLastCue=e.time;waterLastDue=due;
   ShowWaterCue();
   if(WaterCanAnimate())StartWaterSip();
@@ -132,7 +152,7 @@ public partial class Cat {
  }
  void ShowWaterCue(){
   if(exiting||campPlace!="pc")return;
-  waterCueAt=e.time+6500;
+  waterCueAt=e.time+WaterVisible;
   if(waterCueWindow==null){
    waterCueWindow=Glass(264,104,true);
    waterCueWindow.SizeToContent=SizeToContent.Height;
@@ -190,7 +210,7 @@ public partial class Cat {
    grid.Children.Add(waterBadge);
   }
   waterBadge.Visibility=Visibility.Visible;
-  waterBadgeAt=e.time+6500;
+  waterBadgeAt=e.time+WaterVisible;
  }
 }
 }

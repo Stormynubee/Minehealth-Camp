@@ -114,6 +114,27 @@ public final class Camp extends Activity{
   }).start();}
  }
  private boolean roomView,breatheView;
+ private int priorBars,priorBehavior;
+ private void immersivePause(boolean open){
+  if(breatheView==open)return;
+  breatheView=open;
+  View decor=getWindow().getDecorView();
+  if(Build.VERSION.SDK_INT>=30){
+   WindowInsetsController bars=getWindow().getInsetsController();
+   if(bars==null)return;
+   if(open){
+    priorBehavior=bars.getSystemBarsBehavior();
+    bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+    bars.hide(WindowInsets.Type.systemBars()|WindowInsets.Type.ime());
+   }else{
+    bars.setSystemBarsBehavior(priorBehavior);
+    bars.show(WindowInsets.Type.systemBars());
+   }
+  }else if(open){
+   priorBars=decor.getSystemUiVisibility();
+   decor.setSystemUiVisibility(priorBars|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+  }else decor.setSystemUiVisibility(priorBars);
+ }
  private static final int STAR=30729;
  public void onBackPressed(){
   if(breatheView){event("breathe-close","");return;}
@@ -251,7 +272,7 @@ public final class Camp extends Activity{
  case "room-meow":playMeow();break;
  case "breathe-view":
  case "room-view":
-  if("breathe-view".equals(cmd))breatheView=m.optBoolean("open");
+  if("breathe-view".equals(cmd))immersivePause(m.optBoolean("open"));
   else roomView=m.optBoolean("open");
   if(roomView||breatheView)getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
   else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);

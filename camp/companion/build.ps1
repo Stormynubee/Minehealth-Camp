@@ -12,6 +12,7 @@ $opts=@('/nologo','/t:winexe','/platform:x64',"/r:$Sdk\Microsoft.Web.WebView2.Co
 $opts+='/resource:..\src\moonPacks.json,packs'
 $opts+='/resource:Breathe.html,breathe'
 $opts+='/resource:..\src\breatheScene.js,breatheScene'
+foreach($sound in 'rain','waves','forest'){$opts+="/resource:..\web\$sound.ogg,$sound"}
 foreach($file in (Get-ChildItem res\packs -File)){$opts+="/resource:res\packs\$($file.Name),$($file.Name)"}
 foreach ($i in 0..9) {$opts+="/resource:res\loop$i.gif,loop$i"}
 foreach ($i in 0..4) {$opts+="/resource:..\web\cat$i.png,cat$i"}

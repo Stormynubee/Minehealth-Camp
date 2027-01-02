@@ -20,6 +20,10 @@ public final class NativePathsTest {
   public void close(){throw new AssertionError("Response socket closed");}
  }
  public static void main(String[] args)throws Exception{
+  check(Bell.validTimer(0,120*60000L)&&Bell.validTimer(0,180*60000L));
+  check(!Bell.validTimer(0,190*60000L)&&!Bell.validTimer(100,99));
+  check(Bell.waterReminder("water-8")&&Bell.waterReminder("water-count-12"));
+  check(!Bell.waterReminder("medical")&&!Bell.waterReminder("water-other"));
   for(int length:new int[]{5,16383,16384,16385,12582912}){
    StringBuilder body=new StringBuilder(length).append("MH2.");
    while(body.length()<length)body.append("Aa9+/=.".charAt(body.length()%7));

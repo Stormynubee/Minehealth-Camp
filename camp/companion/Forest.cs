@@ -48,7 +48,7 @@ public partial class Cat {
    if(Linked&&campPlace=="pc")Bus.Send(Bus.Ready,"here");else Bus.Clear(Bus.Ready);
   }
   string effect=Bus.Read(Bus.Effect,8,true);
-  if(effect=="local"&&Coaching)return;
+  if(effect=="local"&&!ForestNudgesAllowed())return;
   if(effect=="reaction"||effect=="drift"||effect=="leaf"||effect=="local")Petal(effect);
  }
  bool RequestCamp(string command){
@@ -89,6 +89,13 @@ public partial class Cat {
   if(island!=null&&island.IsVisible){island.still=!a.forestMotion;island.step=forestFrame;island.InvalidateVisual();}
   if(badge!=null&&badge.IsVisible){badge.still=!a.forestMotion;badge.step=forestFrame;badge.InvalidateVisual();}
  }
+ // Forest alerts are explicitly enabled per session. Camp already counts
+ // a successful handoff as delivered, even when the coach is enabled.
+ bool ForestNudgesAllowed(){
+  var v=Current();
+  return v.phase=="focus"&&v.watch&&v.end>e.time&&a.snooze<=e.time&&campPlace=="pc"&&
+   breathing==null&&meditationWindow==null&&!e.ProtectedTime&&(!Linked||!camp.quietStudy);
+ }
  void ForestBeat(){
    View v=Current();
    bool focus=v.phase=="focus"&&v.end>e.time;
@@ -96,7 +103,7 @@ public partial class Cat {
    oldPhase=v.phase;oldSession=v.session;
    if(lastScope!=e.Scope){lastScope=e.Scope;watch.Clear();}
    bool controlled=focus&&v.watch;
-   if(!Coaching&&!Following&&controlled&&a.snooze<=e.time&&campPlace=="pc"){
+   if(!Following&&ForestNudgesAllowed()){
     localGuard.Set(v.end,v.session,a.extra??"",a.allBrowsers);
     if(localGuard.Poll()!="")Petal("local");
    }else localGuard.Set(0,"","",false);

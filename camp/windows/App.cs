@@ -110,7 +110,7 @@ class Camp:Form {
  void Bloom(string header,string line){
  if(Boot.Test)return;
  if(bloom!=null&&!bloom.IsDisposed)bloom.Close();
- bloom=new LeafPopup(header,line,animate,()=>{Bring();if(header=="Your tree is waiting"&&!joint)Emit(new{type="route",text="#Focus"});else Emit(new{type="together"});});
+ bloom=new LeafPopup(header,line,animate,()=>{Bring();if(header=="Water break")Emit(new{type="route",text="#Health"});else if(header=="Your tree is waiting"&&!joint)Emit(new{type="route",text="#Focus"});else Emit(new{type="together"});});
  bloom.Show();
  }
  // WebView2 can consume a function key before the page sees it. Handle it
@@ -193,7 +193,8 @@ class Camp:Form {
  if(!Visible||WindowState==FormWindowState.Minimized)Emit(new{type="duo-poll"});
  if(ticks%15==0&&(signal!=""||until!="0"))Signal();
  }
- var t=DateTime.UtcNow.AddMinutes(330);string slot=t.ToString("yyyyMMddHHmm");if(last!=slot){last=slot;if(alarms.Any(a=>a.time==t.ToString("HH:mm")))Alert();}};
+ var t=DateTime.UtcNow.AddMinutes(330);string slot=t.ToString("yyyyMMddHHmm");if(last!=slot){last=slot;var due=alarms.Where(a=>a.time==t.ToString("HH:mm")).ToArray();
+ if(due.Length>0)Alert(due.All(a=>a.kind=="water"));}};
  Shown+=Start;
  }
  void Bring(){Show();if(WindowState==FormWindowState.Minimized)WindowState=FormWindowState.Normal;Activate();}
@@ -201,7 +202,13 @@ class Camp:Form {
   if(trayMenu==null||trayMenu.IsDisposed)trayMenu=new TrayPopup(Bring,delegate{exit=true;Close();});
   trayMenu.ShowNear(System.Windows.Forms.Cursor.Position);
  }
- void Alert(){Bring();System.Media.SystemSounds.Exclamation.Play();if(tray!=null)tray.ShowBalloonTip(5000,"Minehealth","A reminder is due. Open your alarms.",ToolTipIcon.Info);Emit(new{type="open"});Emit(new{type="feedback",text="Reminder due · open your daily list"});}
+ void Alert(bool water=false){
+ if(water){
+  Bloom("Water break","Pause for a sip if you like.");
+  Emit(new{type="feedback",text="Water break - A sip if you like."});
+  return;
+ }
+ Bring();System.Media.SystemSounds.Exclamation.Play();if(tray!=null)tray.ShowBalloonTip(5000,"Minehealth","A reminder is due. Open your alarms.",ToolTipIcon.Info);Emit(new{type="open"});Emit(new{type="feedback",text="Reminder due · open your daily list"});}
  async void Start(object s,EventArgs e){
  try{
 #if CAMP_UPDATES

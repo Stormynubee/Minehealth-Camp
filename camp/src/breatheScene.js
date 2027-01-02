@@ -455,18 +455,121 @@ const styles = `
   .wide .actions button { padding-inline:12px; }
   .wide .mode { padding-inline:16px; }
   .wide .again { gap:5px; }
-  .wide .note { max-width:335px; }
+
   .wide .label { gap:7px; }
-  .wide .guide { max-width:325px; margin:auto; }
+  .wide .guide { margin:auto; }
   .wide .quiet { padding-left:0; }
+  .sound { position:absolute; right:calc(var(--inset) + 52px); top:var(--inset); padding:8px 14px; background:#111b3bc9; }
+  .sound svg,.paths svg { color:#9ce4d5; }
+  .sound.on { border-color:#9ce4d5; color:#bcf5e6; }
+  .paths { width:44px; padding:0; }
+  .options { margin:auto; width:min(370px,94%); max-height:94%; overflow:auto; padding:20px;
+    background:linear-gradient(150deg,#252f55,#101932); color:#fff7e3; border:1px solid #838fad66;
+    border-radius:24px; box-shadow:0 15px 70px #05091aab; text-align:left; }
+  .options::backdrop { background:#070b21a6; }
+  .options header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .options h2 { font:normal 26px Georgia,serif; margin:0; }
+  .options p { color:#d8dff8; margin:6px 0 16px; font-size:14px; }
+  .options .back { padding:0; width:44px; }
+  .options .list { display:grid; gap:8px; }
+  .list button { justify-content:start; border-radius:15px; padding:10px 14px; text-align:left; }
+  .list button[aria-pressed=true] { border-color:#99ddcf; background:#254354; }
+  .list small { font-weight:400; font-size:13px; color:#d5e0f6; display:block; margin-top:3px; }
+  .options label { display:flex; gap:12px; align-items:center; margin-top:14px; font-size:14px; }
+  .options input { min-width:0; flex:1; height:40px; accent-color:#9ee3d3; }
+  .options output { min-width:38px; }
+  .options .feedback { margin:4px 0; }
+  .wide .note,.wide .guide { max-width:420px; }
+  .paths span { display:none; }
+  @media(min-width:940px) {
+    .wide .paths { width:auto; padding-inline:16px; }
+    .wide .paths span { display:inline; }
+  }
+  .wide .actions { gap:6px; }
+  @media(max-width:380px) { .sound { width:44px; padding:0; } .sound span { display:none; } }
+  @media(max-width:620px) { .wide .actions button { padding-inline:8px; } .wide .mode svg { display:none; } }
+  @media(min-width:940px) and (min-height:570px) {
+    .wide .cue { top:22%; } .wide .support { bottom:18%; }
+    .wide .actions button:not(.paths) { padding-inline:22px; }
+  }
+  @media(max-height:475px) { .options { padding:12px 16px; } .options p { margin:2px 0 8px; } }
+
 `
 
-const prompts = [
-  ['Find a color','Notice a shade you like nearby.'],
-  ['Listen softly','What’s one sound you can hear?'],
-  ['Feel a texture','Maybe your sleeve or your seat.'],
-  ['Settle here','Notice what’s supporting your weight.']
+// Private, untimed prompts. Each step is skippable, including any sense
+// that is hard to use. The shared clock keeps running independently.
+const exercises = [
+  ['Five senses','Explore what’s around you',[
+    ['Find a color','Look for five things you can see.','Try a patch of light or a familiar shape.'],
+    ['Feel a texture','Notice four things you can feel.','Your sleeves, your seat, the air, the floor.'],
+    ['Listen softly','Listen for three sounds.','Try one nearby and one farther away.'],
+    ['Notice a scent','Find two smells, if you can.','A familiar scent from memory works too.'],
+    ['One taste','Notice one taste.','A sip of water is enough.']
+  ]],
+  ['Ease tension','Let your body settle',[
+    ['Find support','Notice where you feel supported.','Let the chair or floor take your weight.'],
+    ['Soften a little','Let your jaw rest if that feels good.','Your shoulders can drop a little, too.'],
+    ['Uncurl','Let your hands rest comfortably.','Breathe however feels natural.']
+  ]],
+  ['Take space','Pause a difficult conversation',[
+    ['Pause here','You can wait before replying.','What you feel matters.'],
+    ['Name it','“I’m noticing…”','A feeling, an urge, or just a sensation.'],
+    ['Make room','You can care and still need space.','“I need a little time to settle.”'],
+    ['Reconnect','When you both feel ready…','“Can we pick a time to talk again?”']
+  ]],
+  ['Study reset','Find a manageable next step',[
+    ['Settle in','Let your eyes rest on something still.','One result can’t define your future.'],
+    ['Make it small','What’s one thing within reach?','A page, a single question, or a break.'],
+    ['Start gently','Try the first line when you’re ready.','It’s okay to mark a tricky part for later.']
+  ]]
 ]
+
+// Only a local button press can start audio. Decode the bundled CC0 recordings
+// in memory so looping also works in WebViews without HTTP range requests.
+function soundPlayer(report){
+  let ctx, gain, source, generation=0, level=.28
+  function stop(){
+    generation++
+    if(!source)return
+    const now=ctx.currentTime
+    gain.gain.cancelScheduledValues(now)
+    gain.gain.setTargetAtTime(0,now,.095)
+    source.stop(now+.52)
+    source=null
+  }
+  async function play(name){
+    stop()
+    if(!name){report('');return}
+    const id=generation
+    report(null,'Loading…')
+    try{
+      ctx ||= new AudioContext()
+      await ctx.resume()
+      const response=await fetch(name+'.ogg')
+      if(!response.ok)throw Error()
+      const buffer=await ctx.decodeAudioData(await response.arrayBuffer())
+      if(id!==generation)return
+      source=ctx.createBufferSource()
+      source.buffer=buffer
+      source.loop=true
+      gain=ctx.createGain()
+      gain.gain.value=0
+      gain.gain.setTargetAtTime(level,ctx.currentTime,.45)
+      source.connect(gain).connect(ctx.destination)
+      source.start()
+      report(name)
+    }catch{
+      if(id===generation){stop();report('','Sound unavailable. Try again or stay in quiet.')}
+    }
+  }
+  return {play,volume(value){
+    level=value
+    if(source)gain.gain.setTargetAtTime(level,ctx.currentTime,.045)
+  },dispose(){
+    stop()
+    if(ctx)setTimeout(()=>ctx.close().catch(()=>{}),550)
+  }}
+}
 const reminders = [
   '<strong>What you feel matters.</strong><br>There’s more ahead than this moment.',
   '<strong>It’s okay to take space.</strong><br>Talk when you’re both ready.',
@@ -475,7 +578,8 @@ const reminders = [
 ]
 const icon = d => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+d+'"/></svg>'
 const leaf = icon('M4 21C7 13 13 13 17 8 M6 17C-1 3 16 7 21 3C21 21 12 20 6 17Z')
-const wind = icon('M3 9H14a3 3 0 1 0-3-3 M2 13H19a2.5 2.5 0 1 0-2.5-2.5 M5 17H13a2.5 2.5 0 1 1-2.5 2.5')
+const sounds=[['waves','River'],['rain','Rain'],['forest','Forest'],['','Silence']]
+const xIcon=icon('M6 6L18 18 M18 6L6 18')
 
 export function mountBreathe(root,{start=Date.now(),remote,close,quiet,shared}) {
   const shadow = root.shadowRoot || root.attachShadow({mode:'open'})
@@ -488,7 +592,10 @@ export function mountBreathe(root,{start=Date.now(),remote,close,quiet,shared}) 
           ${icon('M2 2L22 22 M18 14V9a6 6 0 0 0-9-5 M6 6Q5 7 5 10Q5 15 3 17H17 M10 20Q12 23 14 20')}
           Mute invites for 1h
         </button>
-        <button class="close" aria-label="Close">${icon('M6 6L18 18 M18 6L6 18')}</button>
+        <button class="sound" aria-label="Nature sounds" aria-haspopup="dialog">
+          ${icon('M3 11V13 M7 7V17 M12 3V21 M17 6V18 M21 10V14')}<span>Sounds</span>
+        </button>
+        <button class="close" aria-label="Close">${xIcon}</button>
         <div class="copy cue">
           <div class="label"><span></span><time role="timer"></time></div>
           <div role="status" aria-atomic="true"><h1></h1><p class="guide"></p></div>
@@ -496,18 +603,73 @@ export function mountBreathe(root,{start=Date.now(),remote,close,quiet,shared}) 
         <div class="copy support">
           <p class="note"></p>
           <div class="actions">
+            <button class="previous" aria-label="Previous step">${icon('M15 6L9 12L15 18')}</button>
             <button class="mode"></button>
             <button class="again">${icon('M3 4V10H9 M3 10A9 9 0 1 1 5 18')} Replay solo</button>
             <button class="done">Done</button>
+            <button class="paths" title="More exercises" aria-label="More exercises" aria-haspopup="dialog">${icon('M12 2L15 9L22 12L15 15L12 22L9 15L2 12L9 9Z M3 2V6 M1 4H5')}<span>More exercises</span></button>
           </div>
         </div>
+        <dialog class="options" aria-labelledby="choices">
+          <header><h2 id="choices"></h2><button class="back" aria-label="Back to lake">${xIcon}</button></header>
+          <section class="audio">
+            <p>Only you hear this. Start low and adjust to comfort.</p>
+            <div class="list">${sounds.map(([key,name])=>`<button data-track="${key}" aria-pressed="${!key}">${name}</button>`).join('')}</div>
+            <label>Volume<input type="range" min="0" max="100" value="28"/><output>28%</output></label>
+            <p class="feedback" role="status"></p>
+          </section>
+          <section class="exercises">
+            <p>Go at your pace. Skip any step. Your choices stay on this device.</p>
+            <div class="list">${exercises.map(([title,detail],i)=>`<button data-path="${i}"><span>${title}<small>${detail}</small></span></button>`).join('')}
+              <button data-path="-1">Back to the lake</button>
+            </div>
+          </section>
+        </dialog>
       </main>
     </div>`
   const get = selector => shadow.querySelector(selector)
   const main=get('main'), mode=get('.mode'), timer=get('time'), again=get('.again')
   const motion=window.matchMedia('(prefers-reduced-motion: reduce)')
   let layout, details, light, frame, lastDraw=-Infinity, lastTime, previousCue
-  let grounding=false, ended, replay=false, disposed=false, lastReminder
+  let path=-1, step=0, replay=false, disposed=false, lastReminder
+  const options=get('.options'), previous=get('.previous'), sound=get('.sound')
+  const player=soundPlayer((track,message='')=>{
+    if(disposed)return
+    get('.feedback').textContent=message
+    if(track===null)return
+    sound.classList.toggle('on',!!track)
+    get('.sound span').textContent=track?sounds.find(([key])=>key===track)[1]:'Sounds'
+    for(const button of shadow.querySelectorAll('[data-track]'))
+      button.setAttribute('aria-pressed',String(button.dataset.track===track))
+  })
+  get('input').oninput=e=>{
+    player.volume(e.target.valueAsNumber/100)
+    get('output').value=e.target.value+'%'
+  }
+  for(const button of shadow.querySelectorAll('[data-track]'))
+    button.onclick=()=>player.play(button.dataset.track)
+  function menu(audio){
+    get('h2').textContent=audio?'Nature sounds':'Choose a pause'
+    get('.audio').hidden=!audio
+    get('.exercises').hidden=audio
+    options.showModal()
+    options.scrollTop=0
+  }
+  sound.onclick=()=>menu(true)
+  get('.paths').onclick=()=>menu(false)
+  get('.back').onclick=()=>options.close()
+  function choose(index){
+    path=index;step=0
+    options.close()
+    refresh()
+    const target=mode.hidden?again:mode
+    target.focus()
+  }
+  for(const button of shadow.querySelectorAll('[data-path]'))
+    button.onclick=()=>choose(Number(button.dataset.path))
+  let touched=false
+  main.addEventListener('pointerdown',()=>{touched=true})
+  main.addEventListener('keydown',()=>{touched=true})
   get('.quiet').hidden=!remote
   get('.quiet').addEventListener('click',()=>{
     try { quiet() } finally { close() }
@@ -515,7 +677,7 @@ export function mountBreathe(root,{start=Date.now(),remote,close,quiet,shared}) 
   get('.close').addEventListener('click',close)
   get('.done').addEventListener('click',close)
   function key(event) {
-    if(event.key==='Escape' && !event.defaultPrevented) { event.preventDefault(); close() }
+    if(event.key==='Escape' && !event.defaultPrevented) { event.preventDefault(); if(options.open)options.close();else close() }
   }
   window.addEventListener('keydown',key)
   function resize(){
@@ -558,31 +720,35 @@ export function mountBreathe(root,{start=Date.now(),remote,close,quiet,shared}) 
     // Use the shared clock even after backgrounding or joining mid-cycle.
     const elapsed=clamp((Date.now()-start)/1000,0,60)
     const done=elapsed>=60
+    // Never leave an unattended invitation covering someone’s desktop.
+    if(done&&remote&&!touched){close();return}
     const remaining=Math.ceil(60-elapsed)
     if(remaining!==lastTime){
       timer.textContent=remaining===60?'1:00':'0:'+String(remaining).padStart(2,'0')
       lastTime=remaining
     }
     const t=elapsed%10
-    const cue=done ? ['Take your time','You can stay here a little longer.']
-      :grounding?prompts[Math.floor(elapsed/15)]
+    const grounding=path>=0
+    const finished=done&&!grounding
+    const steps=grounding?exercises[path][2]:null
+    const cue=grounding?steps[step]:done?['Take your time','You can stay here a little longer.']
       :[t<4?'Breathe in':'Breathe out','Gently, at your own pace.']
-    if(ended!==done){
-      ended=done
-      const focusMode=shadow.activeElement===mode
-      timer.hidden=mode.hidden=done
-      again.hidden=get('.done').hidden=!done
-      get('.label span').textContent=done ? 'Minute complete'
-        : replay || !shared ? 'Quiet minute'
-        : remote ? 'Pause invitation' : 'Shared pause'
-      if(done && focusMode) again.focus()
-    }
-    const reminder=Math.floor(elapsed/20)
+    const reminder=grounding?cue[2]:reminders[Math.floor(elapsed/20)]
     if(lastReminder!==reminder){
       lastReminder=reminder
-      get('.note').innerHTML=reminders[reminder]
+      const focusMode=shadow.activeElement===mode
+      timer.hidden=grounding||done
+      mode.hidden=finished
+      previous.hidden=!grounding||step===0
+      again.hidden=get('.done').hidden=!finished
+      get('.label span').textContent=grounding?exercises[path][0]+' · '+(step+1)+' / '+steps.length
+        :done?'Minute complete':replay||!shared?'Quiet minute':remote?'Pause invitation':'Shared pause'
+      mode.innerHTML=grounding?(step+1===steps.length?'Back to lake':'Next step'):leaf+' Try grounding instead'
+      if(grounding)get('.note').textContent=reminder
+      else get('.note').innerHTML=reminder
+      if(finished&&focusMode)again.focus()
     }
-    if(previousCue!==cue[0]) {
+    if(previousCue!==cue[0]){
       previousCue=cue[0]
       get('h1').textContent=cue[0]
       get('.guide').textContent=cue[1]
@@ -598,10 +764,14 @@ export function mountBreathe(root,{start=Date.now(),remote,close,quiet,shared}) 
   function refresh(){
     cancelAnimationFrame(frame)
     lastDraw=-Infinity
-    mode.innerHTML=grounding?wind+' Follow the breath':leaf+' Try grounding instead'
     tick(performance.now())
   }
-  mode.addEventListener('click',()=>{ grounding=!grounding; refresh() })
+  previous.onclick=()=>{step--;refresh();if(!step)mode.focus()}
+  mode.onclick=()=>{
+    if(path<0)choose(0)
+    else if(step+1===exercises[path][2].length)choose(-1)
+    else{step++;refresh()}
+  }
   again.addEventListener('click',()=>{
     start=Date.now()
     replay=true
@@ -615,6 +785,8 @@ export function mountBreathe(root,{start=Date.now(),remote,close,quiet,shared}) 
   get('.frame').focus({preventScroll:true})
   return ()=>{
     disposed=true
+    player.dispose()
+    options.close()
     cancelAnimationFrame(frame)
     observer.disconnect()
     motion.removeEventListener('change',refresh)

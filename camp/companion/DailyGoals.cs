@@ -17,7 +17,7 @@ public partial class Cat {
  static string GoalDay(DateTime ist){return ist.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);}
  static bool MorningDue(State state,long now){
   var ist=Engine.India(now);
-  return state.morningGoals&&ist.Hour>=5&&ist.Hour<12&&state.morningAsked!=GoalDay(ist)&&
+  return state.morningGoals&&state.morningAsked!=GoalDay(ist)&&
    state.morningLater<=now&&state.snooze<=now;
  }
  void MorningBeat(){
@@ -25,27 +25,37 @@ public partial class Cat {
   if(a.privateGoalDay!=""&&a.privateGoalDay!=GoalDay(e.ist)){
    a.privateGoalDay="";a.privateGoals=new DailyGoal[0];Save();
   }
-  if(morningCard!=null&&(a.snooze>e.time||Current().phase!="idle"||!a.morningGoals||e.ist.Hour>=12||e.ist.Hour<5)){
+  bool busy=campPlace!="pc"||breathing!=null||dailyEditor!=null||e.ProtectedTime||
+   (e.slot!=null&&!e.slot.id.StartsWith("example-")&&(e.Kind=="break"||e.Kind=="away"||e.Kind=="exam"))||
+   Current().phase!="idle"||e.partnerUntil>e.time||a.paused>0||(Linked&&camp.quietStudy);
+  if(morningCard!=null&&(busy||!MorningDue(a,e.time)||morningDay!=GoalDay(e.ist))){
    if(checkIn==morningCard)EndCard();
-   morningCard=null;
   }
-  if(counts<10||!MorningDue(a,e.time)||campPlace!="pc"||CoachBusy||menuOpen||clicked||ChatVisible||
-    dailyEditor!=null||e.ProtectedTime||e.Kind=="break"||e.Kind=="away"||e.Kind=="exam"||
-    Current().phase!="idle"||e.partnerUntil>e.time||a.paused>0||
-    (Linked&&camp.quietStudy)||(bubble!=null&&bubble.IsVisible)||!Watch.RecentlyActive())return;
+  if(busy||!MorningDue(a,e.time)||CoachBusy||menuOpen||clicked||ChatActive||
+    (bubble!=null&&bubble.IsVisible)||!Watch.RecentlyActive())return;
   ShowMorningCard();
  }
- void ShowMorningCard(){
-  a.morningAsked=GoalDay(e.ist);
-  a.morningLater=0;
+ string morningDay="";
+ void AnswerMorning(bool later){
+  a.morningAsked=later?"":morningDay;
+  a.morningLater=later?e.time+900000:0;
   if(!forestTest)Save();
-  ShowCard("GOOD MORNING  ·  IST","What do you want to get done today?",
+  EndCard();
+ }
+ void ShowMorningCard(){
+  morningDay=GoalDay(e.ist);
+  string greeting=e.ist.Hour<5?"TODAY’S GOALS":e.ist.Hour<12?"GOOD MORNING":e.ist.Hour<17?"GOOD AFTERNOON":"GOOD EVENING";
+  ShowCard(greeting+"  ·  IST","What do you want to get done today?",
    "Start with one thing. You can add up to ten goals and tick them off as you go.",
-   Row(Choice("Plan today",()=>{EndCard();OpenDailyGoals();},Mint),
-       Choice("In 15 min",()=>{a.morningAsked="";a.morningLater=e.time+900000;if(!forestTest)Save();EndCard();},Light),
-       Choice("Skip today",EndCard,Light)),false);
+   Row(Choice("Plan today",()=>{AnswerMorning(false);OpenDailyGoals();},Mint),
+       Choice("In 15 min",()=>AnswerMorning(true),Light),
+       Choice("Skip today",()=>AnswerMorning(false),Light)),false,()=>AnswerMorning(false));
   morningCard=checkIn;
-  morningCard.Closed+=delegate{morningCard=null;};
+  morningCard.Closed+=delegate{
+   morningCard=null;
+   // A timeout, session change or screen lock is not an answer.
+   if(MorningDue(a,e.time)&&morningDay==GoalDay(e.ist))a.morningLater=e.time+900000;
+  };
  }
  async Task<Mailbox> ReadDailyGoals(){
   var status=await MailCall("status");
@@ -182,8 +192,8 @@ public partial class Cat {
   var cat=new Cat(true);
   var state=cat.a;
   long start=new DateTimeOffset(2027,1,2,5,0,0,TimeSpan.FromMinutes(330)).ToUnixTimeMilliseconds();
-  Require(state.shareMorningGoals&&MorningDue(state,start)&&!MorningDue(state,start-1),"05:00 IST prompt boundary");
-  Require(!MorningDue(state,start+7*3600000),"no afternoon prompt");
+  Require(state.shareMorningGoals&&MorningDue(state,start)&&MorningDue(state,start-1),"early launch");
+  Require(MorningDue(state,start+9*3600000)&&MorningDue(state,start+18*3600000),"afternoon or evening launch");
   state.morningAsked="2027-01-02";
   Require(!MorningDue(state,start+3600000)&&MorningDue(state,start+86400000),"once per IST day");
   state.morningAsked="";state.morningLater=start+900000;
@@ -203,14 +213,20 @@ public partial class Cat {
   fields[0].Clear();
   Require(controls.OfType<TextBlock>().Any(t=>t.Text=="0 of 1 done"),"goal count follows edits");
   Draw(form,470,680,"daily-goals");
-  state.morningGoals=true;
+  state.morningGoals=true;state.morningLater=0;
   Draw(cat.Page(10),432,708,"pet-features");
   cat.MakeMini(true);
   cat.e.Tick(start);cat.ShowMorningCard();
-  Require(!MorningDue(state,start)&&cat.checkIn!=null,"morning card marks day");
+  Require(MorningDue(state,start)&&cat.checkIn!=null,"showing is not acknowledgement");
   var snooze=CoachControls(cat.checkIn.Content as DependencyObject).OfType<Button>().Single(b=>Equals(b.Content,"In 15 min"));
   snooze.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
   Require(cat.checkIn==null&&!MorningDue(state,start)&&MorningDue(state,start+900000),"card snooze action");
+  cat.e.Tick(start+900000);cat.ShowMorningCard();cat.EndCard();
+  Require(!MorningDue(state,cat.e.time)&&MorningDue(state,cat.e.time+900000),"interrupted prompt retries");
+  cat.e.Tick(start+9*3600000);cat.ShowMorningCard();
+  Require(CoachControls(cat.checkIn.Content as DependencyObject).OfType<TextBlock>().Any(t=>t.Text.Contains("GOOD AFTERNOON")),"afternoon prompt");
+  CoachControls(cat.checkIn.Content as DependencyObject).OfType<Button>().Single(b=>Equals(b.Content,"Skip today")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+  Require(!MorningDue(state,cat.e.time)&&MorningDue(state,start+86400000),"explicit skip only today");
   cat.mini.Close();
   window.Close();
  }

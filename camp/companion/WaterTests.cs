@@ -47,7 +47,7 @@ public partial class Cat {
   Require(c.e.Span==7200000L,"120 minute timer");
   long last=c.waterLastCue;
   var marks=new List<long>();
-  for(int sec=1;sec<=7207;sec++){
+  for(int sec=1;sec<=7221;sec++){
    long now=start+sec*1000L;
    c.e.Tick(now);c.WaterBeat();
    if(c.waterLastCue!=last){last=c.waterLastCue;marks.Add(now-start);}
@@ -75,7 +75,7 @@ public partial class Cat {
   Require(c2.e.a.mode=="plan","lecture plan mode");
   last=c2.waterLastCue;
   var slotMarks=new List<long>();
-  for(int sec=1;sec<=7207;sec++){
+  for(int sec=1;sec<=7221;sec++){
    long now=baseTime+sec*1000L;
    c2.e.Tick(now);
    if(now<baseTime+720*60000L){c2.e.day=lectureDay;c2.e.slot=slot;}
@@ -173,7 +173,7 @@ public partial class Cat {
   Require(c8.waterCueBody!=null&&c8.waterCueBody.Text==WaterText,"optional water wording");
   Require(c8.waterBadge!=null&&c8.waterBadge.Visibility==Visibility.Visible,"unobtrusive static drop cue");
   Require(c8.yard.cat.sip<0,"reduced motion avoids cat animation");
-  c8.e.Tick(p0+30*60000L+7000L);c8.WaterBeat();
+  c8.e.Tick(p0+30*60000L+WaterVisible+1);c8.WaterBeat();
   Require(c8.waterCueWindow!=null&&!c8.waterCueWindow.IsVisible,"cue disappears after short pause");
   Require(c8.waterBadge==null||c8.waterBadge.Visibility!=Visibility.Visible,"badge disappears with cue");
   WaterTestClose(c8);
@@ -233,6 +233,25 @@ public partial class Cat {
   c11.e.Tick(resume+60000L);c11.WaterBeat();
   Require(c11.waterLastCue==resume+60000L,"linked timer resumes at active 30 minute mark");
   WaterTestClose(c11);
+
+  var c12=new Cat(true);
+  c12.e.Tick(r0);c12.e.Begin("focus",25);c12.WaterBeat();
+  c12.e.Tick(r0+25*60000L);c12.checkIn=new Window();c12.WaterBeat();
+  Require(c12.waterLastCue==-1&&c12.waterDeferredUntil>0,"short round queues behind coach");
+  c12.EndCard();c12.e.Tick(r0+26*60000L);c12.WaterBeat();
+  Require(c12.waterLastCue==c12.e.time&&c12.waterDeferredUntil==0,"delivered once after coach");
+  WaterTestClose(c12);
+
+  var c13=new Cat(true);
+  slot.id="custom-timetable-study";
+  c13.e.Tick(baseTime+45*60000L);c13.e.slot=slot;c13.WaterBeat();
+  Require(c13.waterLastCue==-1&&c13.waterNext==60*60000L,"custom study joined mid-block");
+  c13.e.Tick(baseTime+60*60000L);c13.e.slot=slot;c13.WaterBeat();
+  Require(c13.waterLastCue==c13.e.time,"edited timetable hydration");
+  c13.camp=new CampForest.View{phase="focus",session="linked",end=0,left=60000,minutes=25};
+  c13.e.Tick(baseTime+90*60000L);c13.e.slot=slot;c13.WaterBeat();
+  Require(c13.waterLastCue==baseTime+60*60000L,"linked pause overrides lecture");
+  WaterTestClose(c13);
  }
 }
 }

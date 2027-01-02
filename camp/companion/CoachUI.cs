@@ -32,6 +32,7 @@ public partial class Cat {
  int cardId;
  long cardUntil;
  bool previewCard,returnCard;
+ bool ChatActive {get{return ChatVisible&&chat.IsActive;}}
  bool CoachBusy {get{return meditationWindow!=null||checkIn!=null||coach.GoalEnd!=0;}}
  bool Coaching {get{return a.coaching&&a.monitor;}}
  string CoachSession(){
@@ -48,7 +49,9 @@ public partial class Cat {
   if(!Coaching)return "Off";
   if(a.snooze>e.time)return "Snoozed "+Engine.Stamp(a.snooze-e.time);
   if(coach.GoalEnd>e.time)return "Goal "+Engine.Stamp(coach.GoalEnd-e.time);
-  if(CoachSession()=="")return "Resting";
+  if(campPlace!="pc")return "Paused while Miso is away";
+  if(breathing!=null)return "Taking a breathing pause";
+  if(CoachSession()=="")return (Linked&&camp.quietStudy)||Current().phase!="idle"?"Paused for a break or quiet time":"Waiting for study · All day includes free time";
   return coach.Due<=e.time?"Check-in due":"Regular check in "+Engine.Stamp(coach.Due-e.time);
  }
  void EndCard(){
@@ -77,8 +80,9 @@ public partial class Cat {
    if(automaticMeditation&&(session==""||!a.meditation||!a.coachEarly))meditationWindow.Close();
    return;
   }
+  if(breathing!=null){coach.Pause();return;}
   if(session==""||forestTest||counts%3!=0)return;
-  bool free=checkIn==null&&!menuOpen&&!clicked&&!ChatVisible&&(bubble==null||!bubble.IsVisible);
+  bool free=checkIn==null&&!menuOpen&&!clicked&&!ChatActive&&dailyEditor==null&&(bubble==null||!bubble.IsVisible);
 #if CAMP_UPDATES
   free=free&&updateWindow==null;
 #endif
@@ -86,17 +90,16 @@ public partial class Cat {
   if(free&&visit!=null&&coach.GoalEnd>0&&e.time>=coach.GoalEnd){
    CheckGoal();
   }else{
-   bool block=session!="all";
    bool intensive=a.casual&&a.coachEarly;
    bool trusted=coach.Trusted(visit)||(visit!=null&&a.appLimits.ContainsKey(visit.Key)&&a.appLimits[visit.Key]==0);
    if(intensive&&visit!=null&&Linked&&camp.recovery&&!camp.working&&visit.Kind==Activity.Study&&
-     (visit.Key=="minehealth-boss-trail"||visit.Key.StartsWith("windows-"))&&!trusted)
+     (visit.Key=="minehealth-boss-trail"||visit.Key=="minehealth-3.7.1"||visit.Key.StartsWith("windows-"))&&!trusted)
     visit=new Visit(visit.Key,"Camp",Activity.App,a.otherLimit);
    if(a.coachEarly){
     var cue=recovery.Sample(e.time,coach.GoalEnd==0?visit:null,trusted,free,Linked?camp.attemptAt:0,intensive);
     if(cue!=""){coach.Due=e.time+FocusCoach.Interval;coach.Pause();if(!TryMeditation(visit,trusted))Recover(visit,cue);return;}
    }
-   var due=coach.Sample(session,e.time,visit,free,a.coachEarly&&block);
+   var due=coach.Sample(session,e.time,visit,free,a.coachEarly);
    if(due!=null){recovery.Notified(e.time);if(!coach.Early||!TryMeditation(due,trusted))AskCoach(due,false);}
   }
  }
@@ -174,14 +177,14 @@ public partial class Cat {
   button.Padding=new Thickness(5,4,5,4);
   return button;
  }
- TextBlock ShowCard(string label,string question,string detail,UIElement actions,bool preview){
+ TextBlock ShowCard(string label,string question,string detail,UIElement actions,bool preview,Action dismiss=null){
   EndCard();previewCard=preview;returnCard=false;
   // Hold the roaming scene in place while Mochi asks her question.
   var w=Glass(Math.Min(Bounds().Width,352),260,true);
   if(forestTest)w.Opacity=0;
   w.ShowActivated=false;w.Title="Mochi • Focus coach";
   var copy=T(question,16,Ink,true);copy.MinHeight=46;
-  var close=Choice("×",EndCard,Light);close.Width=32;
+  var close=Choice("×",dismiss??EndCard,Light);close.Width=32;
   var settings=Btn(MochiPortrait(52),OpenCoach,Mint,Ink,40);
   settings.Padding=new Thickness(0);settings.Width=54;settings.Margin=new Thickness(0,0,10,0);
   settings.ToolTip="Mochi’s focus settings";
@@ -194,7 +197,7 @@ public partial class Cat {
   card.Margin=new Thickness(9);card.BorderThickness=new Thickness(2);Shadow(card);
   card.Measure(new Size(w.Width,Double.PositiveInfinity));
   w.Height=Math.Min(Bounds().Height,card.DesiredSize.Height+6);
-  w.Content=Scroll(card);w.KeyDown+=delegate(object o,KeyEventArgs k){if(k.Key==Key.Escape)EndCard();};
+  w.Content=Scroll(card);w.KeyDown+=delegate(object o,KeyEventArgs k){if(k.Key==Key.Escape){if(dismiss!=null)dismiss();else EndCard();}};
   w.Closed+=delegate{if(checkIn==w){checkIn=null;++cardId;}};
   PlaceCoach(w);
   checkIn=w;cardUntil=e.time+60000;w.Show();

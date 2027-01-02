@@ -53,7 +53,7 @@ internal sealed class Recovery {
  internal static bool Method(string s){return s=="recall"||s=="example"||s=="paper";}
 }
 internal sealed class FocusCoach {
- static readonly string[] browsers={"msedge","chrome","brave","firefox","opera","vivaldi","arc","zen","thorium","librewolf","waterfox","opera_gx"};
+ static readonly string[] browsers={"msedge","chrome","brave","firefox","opera","vivaldi","arc","zen","thorium","librewolf","waterfox","opera_gx","arc-browser","duckduckgo","floorp","comet","chromium","brave-browser"};
  static readonly string[] tools={"onenote","onenotem","winword","powerpnt","excel","acrord32","acrobat","anki","obsidian","code","devenv","notion","sumatrapdf"};
  static readonly string[] social={"discord","discordptb","discordcanary","telegram","instagram","tiktok","reddit","whatsapp","snapchat","facebook","twitch"};
  static readonly Regex learning=new Regex(@"\b(lecture[s]?|revision|tutorial|classroom|chapter|syllabus|lesson[s]?|homework|study with me|khan academy|google (docs|sheets|slides|scholar)|ncert|neet|jee|calculus|algebra|physics|chemistry|biology|practice problems|flashcards|quizlet|coursera|edx)\b",RegexOptions.IgnoreCase);
@@ -74,7 +74,7 @@ internal sealed class FocusCoach {
   int page=title.GetHashCode();
   if(custom)return new Visit(proc,proc,minutes==0?Activity.Study:Activity.App,Store.Bound(minutes,0,30),page);
   bool yt=proc=="youtube"||video.IsMatch(title);
-  if((!yt||!shorts.IsMatch(title))&&(learning.IsMatch(title)||tools.Contains(proc)||proc=="minehealth-boss-trail"||Regex.IsMatch(proc,@"^windows-\d{5,}$")))
+  if((!yt||!shorts.IsMatch(title))&&(learning.IsMatch(title)||tools.Contains(proc)||proc=="minehealth-boss-trail"||proc=="minehealth-3.7.1"||Regex.IsMatch(proc,@"^windows-\d{5,}$")))
    return new Visit(proc,"Study tools",Activity.Study,0,page);
   if(yt)return new Visit("youtube","YouTube",Activity.Video,a.videoLimit,page);
   if((proc.StartsWith("discord",StringComparison.Ordinal)&&social.Contains(proc))||Regex.IsMatch(title,@"\bdiscord\b",RegexOptions.IgnoreCase))
@@ -170,7 +170,7 @@ internal sealed class FocusCoach {
   }
   previous=v.Key;last=now;studying=focus;
   if(!canPrompt||GoalEnd!=0)return null;
-  // During a real study block the first over-limit visit can bring the
+  // The first over-limit visit in an enabled session can bring the
   // ordinary check forward. Never stack prompts after a pause or restart.
   bool atLimit=early&&!focus&&v.Minutes>0&&used>=v.Minutes*60000L;
   if(now<Due&&(!atLimit||(lastCheck>0&&now-lastCheck<Interval)))return null;

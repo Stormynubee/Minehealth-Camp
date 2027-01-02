@@ -47,9 +47,10 @@ public class Bell extends BroadcastReceiver {
   JSONObject o=new JSONObject(prefs(c).getString("alarms","{}"));
   for(Iterator<String> it=o.keys();it.hasNext();){String id=it.next();schedule(c,intent(c,id,"daily"),next(o.getString(id),System.currentTimeMillis()));}
  }
+ static boolean validTimer(long now,long end){return end>now&&end<=now+181*60000L;}
  static void timer(Context c,long end,boolean rest){
   long now=System.currentTimeMillis();
-  if(end<=now||end>now+91*60000)end=0;
+  if(!validTimer(now,end))end=0;
   prefs(c).edit().putLong("focusDone",rest?0:end).putLong("restDone",end==0?0:rest?end:end+1200000).apply();
   for(String a:new String[]{"focusDone","restDone"}){
    PendingIntent p=intent(c,"timer",a);c.getSystemService(AlarmManager.class).cancel(p);
@@ -64,18 +65,21 @@ public class Bell extends BroadcastReceiver {
   nm.notify(id,new Notification.Builder(c,channel).setContentTitle("Minehealth").setContentText(text).setContentIntent(open).setAutoCancel(true)
    .setTimeoutAfter(120000).setVisibility(Notification.VISIBILITY_PRIVATE).setSmallIcon(android.R.drawable.ic_menu_recent_history).build());
  }
+ static boolean waterReminder(String id){return id!=null&&id.matches("water-(count-)?[0-9]{1,2}");}
  static void alert(Context c,String id){
+  boolean water=waterReminder(id);
   NotificationManager nm=c.getSystemService(NotificationManager.class);
   NotificationChannel ch=new NotificationChannel(CHANNEL,"Daily alarms",NotificationManager.IMPORTANCE_HIGH);
   ch.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build());
   ch.enableVibration(true);ch.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);nm.createNotificationChannel(ch);
   PendingIntent open=PendingIntent.getActivity(c,1,new Intent(c,Camp.class).setAction("alarm"),FLAGS);
   Notification n=new Notification.Builder(c,CHANNEL).setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-   .setContentTitle("Minehealth").setContentText("A reminder is due. Tap to see your list.").setContentIntent(open)
+   .setContentTitle("Minehealth").setContentText(water?"Water break. Pause for a sip if you like.":"A reminder is due. Tap to see your list.").setContentIntent(open)
    .setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).setCategory(Notification.CATEGORY_ALARM)
    .setTimeoutAfter(90000).addAction(new Notification.Action.Builder(null,"Snooze 5 min",intent(c,id,"snooze")).build())
    .addAction(new Notification.Action.Builder(null,"Dismiss",intent(c,id,"dismiss")).build()).build();
-  n.flags|=Notification.FLAG_INSISTENT;nm.notify(id,10,n);
+  if(!water)n.flags|=Notification.FLAG_INSISTENT;
+  nm.notify(id,10,n);
  }
  public void onReceive(Context c,Intent i){
   try{

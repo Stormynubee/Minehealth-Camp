@@ -20,9 +20,15 @@ public partial class Cat {
   a.monitor=a.coaching=a.coachAI=true;
   c.e.Begin("focus",45);
   Require(c.CoachSession().StartsWith("focus:"),"personal study");
-  c.e.Pause();Require(c.CoachSession()=="","pause");
+  c.a.forestWatch=c.e.Scope;
+  Require(c.ForestNudgesAllowed(),"coach preserves personal session guard");
+  c.e.Pause();Require(!c.ForestNudgesAllowed(),"pause suspends guard");Require(c.CoachSession()=="","pause");
   c.e.Reset();c.camp=new CampForest.View{phase="focus",session="linked",end=c.e.time+60000};
   Require(c.CoachSession()=="focus:linked","linked study");
+  c.camp.watch=true;
+  Require(c.ForestNudgesAllowed(),"coach preserves an opted-in linked forest alert");
+  c.camp.watch=false;
+  Require(!c.ForestNudgesAllowed(),"no forest alerts without session opt-in");
   c.camp.phase="rest";Require(c.CoachSession()=="","study-only break");
   a.casual=true;Require(c.CoachSession()=="","all-day coach respects breaks");
   c.camp.phase="focus";c.camp.end=0;Require(c.CoachSession()=="","all-day coach respects pause");
@@ -34,6 +40,8 @@ public partial class Cat {
   var notes=FocusCoach.Classify(a,"msedge","Physics lecture - YouTube — Microsoft Edge");
   Require(v.Kind==Activity.Video&&notes.Kind==Activity.Study&&v.Page!=other.Page,"learning or video");
   Require(FocusCoach.CountIdleVideo("chrome","Video - YouTube",true)&&!FocusCoach.CountIdleVideo("chrome","Video - YouTube",false)&&!FocusCoach.CountIdleVideo("notepad","YouTube",true),"full-screen video exception");
+  Require(FocusCoach.Classify(a,"minehealth-3.7.1","").Kind==Activity.Study,"extracted desktop launcher");
+  Require(FocusCoach.Classify(a,"chromium","Shorts - YouTube").Kind==Activity.Video,"Chromium video");
   Require(FocusCoach.Classify(a,"brave","Shorts - YouTube").Kind==Activity.Video,"shorts");
   Require(FocusCoach.Classify(a,"discordptb","").Minutes==2,"Discord allocation");
   Require(FocusCoach.Classify(a,"logonui","")==null,"lock screen");

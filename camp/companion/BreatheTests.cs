@@ -14,10 +14,17 @@ public partial class Cat {
   public async Task CheckScene(bool incoming){
    for(int i=0;i<200&&!ready&&frame==null&&!closed;i++)await Task.Delay(50);
    Require(ready&&!closed&&window.Owner==null&&!window.ShowActivated&&!window.IsActive,"independent offline breathing scene loaded");
+   var hwnd=new System.Windows.Interop.WindowInteropHelper(window).Handle;
+   var screen=System.Windows.Forms.Screen.FromHandle(hwnd).Bounds;
+   var scale=PresentationSource.FromVisual(window).CompositionTarget.TransformToDevice;
+   Require(Math.Abs(window.ActualWidth*scale.M11-screen.Width)<2&&Math.Abs(window.ActualHeight*scale.M22-screen.Height)<2,"full display covered");
    string script="(()=>{const root=document.querySelector('#root').shadowRoot;"+
     "return !!root.querySelector('canvas').width && !!root.querySelector('button.close').offsetWidth"+
     " && !!root.querySelector('button.quiet').offsetWidth==="+(incoming?"true":"false")+"})()";
    Require(await view.Script(script)=="true","visible breathing controls");
+   await view.Script("Promise.all(['rain','waves','forest'].map(async n=>(await (await fetch(n+'.ogg')).arrayBuffer()).byteLength>100000)).then(r=>window.loadedSounds=r.every(Boolean))");
+   for(int n=0;n<50&&await view.Script("window.loadedSounds")!="true";n++)await Task.Delay(40);
+   Require(await view.Script("window.loadedSounds")=="true","offline nature recordings");
    await view.Script(incoming?"document.querySelector('#root').shadowRoot.querySelector('button.quiet').click()":
     "window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))");
    for(int i=0;i<50&&!closed;i++)await Task.Delay(40);

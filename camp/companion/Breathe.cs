@@ -79,13 +79,14 @@ public partial class Cat {
   bool ready,closed;
   public BreatheWindow(Cat owner,string handle,BreatheSession session,bool activate){
    cat=owner;room=handle;pulse=session;
-   window=new Window{Title="A moment to breathe",Width=800,Height=600,Topmost=true,ShowInTaskbar=false,
+   window=new Window{Title="A moment to breathe",Topmost=true,ShowInTaskbar=false,
     ShowActivated=activate&&!cat.forestTest,WindowStyle=WindowStyle.None,ResizeMode=ResizeMode.NoResize,
     Background=C("#101C33"),WindowStartupLocation=WindowStartupLocation.Manual};
    if(cat.forestTest)window.Opacity=0;
    var loading=Stack(T("Take a moment",22,Paper,true,true),Gap(20),Btn("Close   ·   Esc",window.Close,Mint,Ink));
    loading.VerticalAlignment=VerticalAlignment.Center;loading.Width=200;window.Content=loading;
    window.SourceInitialized+=delegate{Position();};
+   window.SizeChanged+=delegate{if(view!=null)view.FitView();};
    window.PreviewKeyDown+=(s,e)=>{if(e.Key==Key.Escape){e.Handled=true;window.Close();}};
    window.Closed+=delegate{
     closed=true;timer.Stop();
@@ -102,21 +103,14 @@ public partial class Cat {
   void Position(){
    var active=GetForegroundWindow();
    var screen=active==IntPtr.Zero?Forms.Screen.FromPoint(Forms.Cursor.Position):Forms.Screen.FromHandle(active);
-   var area=screen.WorkingArea;
-   var scale=PresentationSource.FromVisual(window).CompositionTarget.TransformFromDevice;
-   var work=new Rect(scale.Transform(new Point(area.Left,area.Top)),scale.Transform(new Point(area.Right,area.Bottom)));
-   // Reserve the top strip for Moonpeek's Stop control, even if sharing starts later.
-   double top=work.Top+64,left=work.Left+12,right=work.Right-12,bottom=work.Bottom-12;
-   window.Width=Math.Max(1,Math.Min(window.Width,right-left));
-   window.Height=Math.Max(1,Math.Min(window.Height,bottom-top));
-   var pet=cat.MeowTarget();
-   double x=right-window.Width,y=bottom-window.Height;
-   if(pet!=null&&pet.IsVisible&&work.Contains(new Point(pet.Left+pet.Width/2,pet.Top+pet.Height/2))){
-    x=pet.Left+pet.Width/2>work.Left+work.Width/2?pet.Left-window.Width-10:pet.Left+pet.Width+10;
-    y=pet.Top+(pet.Height-window.Height)/2;
+   // Use physical monitor bounds, including the taskbar. Keep Moonpeek Stop reachable.
+   var area=screen.Bounds;
+   if(cat.moonBar!=null){
+    area=screen.WorkingArea;
+    int strip=(int)Math.Ceiling(64*PresentationSource.FromVisual(window).CompositionTarget.TransformToDevice.M22);
+    area.Y+=strip;area.Height=Math.Max(1,area.Height-strip);
    }
-   window.Left=Fit(x,left,right-window.Width);
-   window.Top=Fit(y,top,bottom-window.Height);
+   PlaceReset(new WindowInteropHelper(window).Handle,IntPtr.Zero,area.Left,area.Top,area.Width,area.Height,0x14);
   }
   public async void Show(){
    window.Show();
@@ -184,11 +178,12 @@ public partial class Cat {
     web.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
     web.WebResourceRequested+=(s,e)=>{
      bool module=e.Request.Uri==origin+"breatheScene.js";
-     bool ok=module||e.Request.Uri==page;
-     var data=ok?new MemoryStream(Store.Bytes(module?"breatheScene":"breathe")):null;
+     string sound=new[]{"rain","waves","forest"}.FirstOrDefault(name=>e.Request.Uri==origin+name+".ogg");
+     bool ok=module||sound!=null||e.Request.Uri==page;
+     var data=ok?new MemoryStream(Store.Bytes(sound??(module?"breatheScene":"breathe"))):null;
      e.Response=env.CreateWebResourceResponse(data,ok?200:404,ok?"OK":"Unavailable",
-      "Content-Type: "+(module?"application/javascript":"text/html")+"; charset=utf-8\r\nCache-Control: no-store\r\n"+
-      "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src data:; base-uri 'none'; frame-ancestors 'none'");
+      "Content-Type: "+(module?"application/javascript":sound!=null?"audio/ogg":"text/html")+"; charset=utf-8\r\nCache-Control: no-store\r\n"+
+      "Content-Security-Policy: default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src data:; base-uri 'none'; frame-ancestors 'none'");
     };
     web.WebMessageReceived+=(s,e)=>{
      if(closed||e.Source!=page)return;
@@ -211,7 +206,8 @@ public partial class Cat {
      try{parent.Handle(action);}catch{parent.Fallback();}
     }));
    }
-   void FitView(){
+   public void FitView(){
+    if(controller==null||closed)return;
     var window=parent.window;
     var scale=PresentationSource.FromVisual(window).CompositionTarget.TransformToDevice;
     controller.Bounds=new System.Drawing.Rectangle(0,0,(int)Math.Round(window.ActualWidth*scale.M11),(int)Math.Round(window.ActualHeight*scale.M22));

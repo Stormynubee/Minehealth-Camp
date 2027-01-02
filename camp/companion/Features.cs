@@ -7,16 +7,20 @@ public partial class Cat {
  void OpenFeatures(){Open(10);}
  UIElement FeaturesPage(){
   var goals=Box(Stack(T("Daily goals",17,Ink,true),
-   T("Once after you start using this PC, 5 am – noon IST. Miso needs to be running.",13,Muted),
-   Check("Ask about my goals each morning",a.morningGoals,on=>{a.morningGoals=on;Save();}),
+   T("At your first available moment each day (IST) while Miso runs.",13,Muted),
+   Check("Ask about my goals each day",a.morningGoals,on=>{a.morningGoals=on;Save();}),
    Check("Share today’s goals with my partner",a.shareMorningGoals,ChangeGoalSharing),
    Gap(5),Btn("Today’s goals",OpenDailyGoals,Mint)));
 
+  var outside=Check("All day outside breaks and pauses",a.casual,x=>{a.casual=x;ResetCoach();Save();RefreshCoachPage();});
+  outside.IsEnabled=Coaching;
   var focus=Box(Stack(T("Focus & breathing",17,Ink,true),CoachSwitch(),
+   (coachStatus=T(CoachState(),13,Teal,true)),
    T("Mochi checks app names and browser titles locally during study. Adjust timing and exceptions in coach settings.",13,Muted),
    Check("Include scheduled study",a.watchAuto,on=>{a.watchAuto=on;ResetCoach();Save();}),
    EarlySwitch(),BreathingSwitch(),
    T("Automatic resets need the coach and early limits. You can breathe with the pets anytime.",13,Muted),
+   outside,
    Gap(8),Row(Btn("Coach settings",OpenCoach,Mint),Btn("Breathe now",()=>StartMeditation(null)))));
 
   var roam=Check("Roam the desktop",a.roam,SetRoaming);
@@ -36,6 +40,7 @@ public partial class Cat {
     if(!on){HideWaterCue();waterSipPending=false;if(waterBadge!=null)waterBadge.Visibility=Visibility.Collapsed;}
     Save();
    }),
+   T("A 20–29 minute study round gets a water break at the end. For daytime alerts, open Camp → Alarms.",13,Muted),
    Check("Chime when a timer ends",!a.quiet,on=>{a.quiet=!on;Save();}),
    Check("Show a tree by the floating cat",a.showTree,on=>{a.showTree=on;Save();Refresh();}),
    Check("Animate tree and nudge effects",a.forestMotion,on=>{a.forestMotion=on;Save();Refresh();}),
