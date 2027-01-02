@@ -107,6 +107,16 @@ public partial class Cat {
   var parsedChat=Store.Json().Deserialize<Mailbox>("{\"paired\":true,\"online\":true,\"room\":\"fixture\",\"latest\":\"x\",\"chats\":[{\"id\":\"x\",\"mine\":false,\"text\":\"Hi 🌙\",\"image\":\"\",\"time\":1234,\"pending\":false}]}");
   Require(parsedChat.chats!=null&&parsedChat.chats.Length==1&&parsedChat.chats[0].text=="Hi 🌙"&&!parsedChat.chats[0].mine,"chat json");
   var pchat=new Cat(true);
+  const string linkText="Read (https://example.org/wiki/One_(two)), www.example.net! javascript:alert(1) https://me@example.org";
+  var links=ChatLinks(linkText).ToArray();
+  Require(links.Select(x=>x.label).SequenceEqual(new[]{"https://example.org/wiki/One_(two)","www.example.net"}),"clickable web links and punctuation");
+  Require(ExpandChatText("https://example.org/:sob:/:mh_PepeClap:?q=1 :sob:")=="https://example.org/:sob:/:mh_PepeClap:?q=1 😭","link addresses keep their literal characters");
+  var linkBubble=(StackPanel)((Border)pchat.BubbleContent(new ChatLine{text=linkText,linkPreview=new LinkPreview{title="Reading list"}},false)).Child;
+  var inline=((TextBlock)linkBubble.Children[0]).Inlines.OfType<System.Windows.Documents.Hyperlink>().ToArray();
+  Require(inline.Length==2&&(string)inline[0].ToolTip==links[0].uri.AbsoluteUri,"native link anchors");
+  var linkCard=(Button)linkBubble.Children[1];
+  Require(System.Windows.Automation.AutomationProperties.GetName(linkCard)=="Open website example.org"&&
+   ((TextBlock)((StackPanel)linkCard.Content).Children[1]).Text=="Reading list","native website preview card");
   pchat.chatPaired=true;pchat.chatOnline=true;pchat.chatRoom="fixture";
   pchat.chats.Add(new ChatLine{id="a",mine=true,text="One more chapter? 📚",time=Engine.Now()-60000});
   pchat.chats.Add(new ChatLine{id="b",replyTo="a",mine=false,text="Yep, then a break 🌙",time=Engine.Now()-50000});

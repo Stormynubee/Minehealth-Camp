@@ -124,7 +124,14 @@ with sync_playwright() as pl:
    }}"""%('' if guest else seed))
   if phone:
    p.set_viewport_size({'width':390,'height':844})
-   p.add_init_script("window.phoneEvents=[]; window.CampAndroid={roomFeatures:()=>true,packEmotes:()=>true,post:m=>phoneEvents.push(JSON.parse(m))}")
+   p.add_init_script("""
+    window.phoneEvents=[];
+    window.CampAndroid={roomFeatures:()=>true,packEmotes:()=>true,linkPreviews:()=>true,post:raw=>{
+     const m=JSON.parse(raw);phoneEvents.push(m);
+     if(m.cmd==='link-preview')queueMicrotask(()=>campEvent({type:'link-preview',id:m.id,body:btoa(
+      '<meta property="og:title" content="Example Reading List"><meta name="description" content="A linked resource &amp; notes"><img src="https://external.invalid/pixel">')}));
+    }}
+   """)
    p.add_init_script(path=Path(__file__).with_name('camera.js'))
   p.goto(url);p.get_by_text('Continue with current settings',exact=True).click()
   p.locator('.pageCamp').wait_for()
@@ -872,6 +879,37 @@ with sync_playwright() as pl:
  wait(a,"JSON.parse(localStorage.getItem('camp.together.1')).data.requests?.length===1")
  assert request_text not in db['body'] and request_text not in a.evaluate('JSON.stringify(localStorage)')
  assert any(m.get('request',{}).get('text')==request_text and m['text'].startswith('Request · Bug') for m in pet(a,'thread')['chats'])
+ first_link='https://example.org/wiki/One_(two)?emote=:mh_PepeClap:#notes'
+ second_link='www.example.net'
+ lookup_count=mobile.evaluate("phoneEvents.filter(m=>m.cmd==='link-preview').length")
+ composer.fill(f'See ({first_link}), {second_link}! javascript:alert(1)')
+ click(chat,'Send message')
+ link_row=chat.locator('article').filter(has=mobile.get_by_role('link',name=first_link,exact=True))
+ card=link_row.get_by_role('link',name='Open website example.org')
+ expect(card).to_contain_text('Example Reading List')
+ expect(card).to_contain_text('A linked resource & notes')
+ expect(chat.get_by_role('link',name=first_link,exact=True)).to_have_attribute('href',first_link)
+ expect(chat.get_by_role('link',name=second_link,exact=True)).to_have_attribute('href','https://www.example.net/')
+ assert not chat.get_by_role('link',name='javascript:alert(1)').count()
+ assert mobile.evaluate("n=>phoneEvents.filter(m=>m.cmd==='link-preview').slice(n).map(m=>m.url)",lookup_count)==[first_link.split('#')[0]]
+ card.click()
+ assert mobile.evaluate("phoneEvents.filter(m=>m.cmd==='link').at(-1).url")==first_link
+ expect(link_row.get_by_role('button',name='Message actions')).to_have_attribute('aria-expanded','false')
+ click(link_row,'Message actions')
+ expect(link_row.get_by_role('button',name='Reply',exact=True)).to_be_visible()
+ flush(mobile)
+ sync(a)
+ wait(a,"JSON.parse(localStorage.getItem('camp.together.1')).data.thread.length===14")
+ posted=next(m for m in pet(a,'thread')['chats'] if first_link in m['text'])
+ assert posted['linkPreview']==dict(title='Example Reading List',description='A linked resource & notes')
+ assert first_link not in mobile.evaluate('JSON.stringify(localStorage)') and 'Example Reading List' not in db['body']
+ assert pet(a,'thread-send',ra,'http://example.com/fallback')['accepted']
+ flush(a)
+ sync(mobile)
+ fallback=chat.get_by_role('link',name='Open website example.com')
+ expect(fallback).to_have_attribute('href','http://example.com/fallback')
+ expect(fallback).to_contain_text('http://example.com/fallback')
+ print('PASS clickable Moonrise links, encrypted preview cards, native browser handoff and fallback',flush=True)
  a.evaluate("campEvent({type:'route',text:'#Camp/requests'})")
  inbox=a.locator('.requestInbox')
  inbox.get_by_text(request_text,exact=True).wait_for()

@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react'
 import packs from './moonPacks.json'
+import {chatLinks} from './chatLinks'
 
 const names=Object.keys(packs),files=Object.values(packs).flat()
 const nameOf=file=>file.slice(0,-4)
@@ -19,9 +20,13 @@ function packParts(text,replace){
  const pattern=/:mh_([A-Za-z0-9_]+):|:([A-Za-z0-9_]+):|\/([A-Za-z0-9_]+)/g
  const parts=[]
  let last=0
+ const links=chatLinks(text)
+ let link=links.next().value
  let hit
  while((hit=pattern.exec(text))){
   const [raw,legacy,colon,slash]=hit,end=hit.index+raw.length
+  while(link&&hit.index>=link.start+link.label.length)link=links.next().value
+  if(link&&hit.index>=link.start)continue
   const file=lookup.get((legacy||colon||slash).toLowerCase())
   if(!file||(!legacy&&(!startsWord(text,hit.index)||!endsWord(text,end)))){
    // A literal such as ":note" can sit directly before a picker token.

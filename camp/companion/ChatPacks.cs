@@ -357,7 +357,7 @@ public partial class Cat {
    Require(MatchingPacks(query).SequenceEqual(expected),"rank all matches "+query);
   }
   var sample=T("");
-  AddEmojiRuns(sample,":mh_rooSips:",17.5);
+  c.AddEmojiRuns(sample,":mh_rooSips:",17.5);
   Require(sample.Inlines.FirstInline is System.Windows.Documents.InlineUIContainer,"pack in conversation");
   string token;
   Require(PackAt("a:mh_PepeClap:",1,out token)&&!PackAt(":mh_missing:",0,out token),"only known emotes");

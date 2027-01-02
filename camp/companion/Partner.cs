@@ -194,9 +194,9 @@ public partial class Cat {
   return panelBody;
  }
  readonly System.Threading.SemaphoreSlim channel=new System.Threading.SemaphoreSlim(1,1);
- async Task<Mailbox> MailCall(string op,string value="",string image="",string roomOverride=null,string replyTo="",string proof=""){
+ async Task<Mailbox> MailCall(string op,string value="",string image="",string roomOverride=null,string replyTo="",string proof="",object link=null){
   string room=roomOverride==null?roomHandle:roomOverride;
-  string request=Store.Json().Serialize(new{op=op,room=room,value=value,image=image,coat=a.coat,replyTo=replyTo,proof=proof});
+  string request=Store.Json().Serialize(new{op=op,room=room,value=value,image=image,coat=a.coat,replyTo=replyTo,proof=proof,link=link});
   await channel.WaitAsync();
   try{
    string reply=await RoomRequest(request);

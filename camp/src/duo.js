@@ -4,6 +4,7 @@ import {uid,day} from './store'
 import {encode,decode} from './morse'
 import {emoteFor,validCoat} from './emoteCatalog'
 import {isChat,isNote,validImage,sealChat,readChat,appendChat,validThread,thread,migrateChat,requestDetails} from './roomChat'
+import {chatLinks,previewDetails} from './chatLinks'
 import cloud from './roomConfig'
 import {deviceChannel} from './deviceReports'
 import {moonpeek} from './moonpeek'
@@ -622,8 +623,10 @@ async function petMail(r){
    if(!shot&&!sound&&typeof text==='string'&&await earlierProof(text.trim()))
     return {...info,error:'This shortcut stays on your device.'}
    if(shot&&(!moon||!r.image?.startsWith('data:image/jpeg;base64,')))throw Error('Screenshot unavailable.')
+   const linkPreview=r.op==='thread-send'&&typeof r.link?.label==='string'&&typeof text==='string'&&
+    chatLinks(text).next().value?.label===r.link.label?previewDetails(r.link.body):undefined
    const meta={id:uid(),by:state.side,time:Date.now()}
-   const value=sound?{...meta,coat:r.coat}:await sealChat({...meta,request,text:shot?'Moonpeek · Shared screen':text,image:r.image,replyTo:shot?'':r.replyTo},state.secret)
+   const value=sound?{...meta,coat:r.coat}:await sealChat({...meta,request,linkPreview,text:shot?'Moonpeek · Shared screen':text,image:r.image,replyTo:shot?'':r.replyTo},state.secret)
    if(request&&value.body.length>requestBodyLimit)throw Error('Shorten the request description.')
    if(r.room!==petHandle||!state.paired)throw Error('Room changed.')
    if(state.queue.length>=80)throw Error('Reconnect before sending more.')

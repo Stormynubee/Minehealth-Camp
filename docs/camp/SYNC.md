@@ -124,6 +124,12 @@ After linking in Room, open **Settings → Quick access**, type `cookie` and tap
 
 Press Back, the close arrow, Escape or the apostrophe to clear the view and the unsent draft. To view retained messages again, enter 🍪🍪 in Quick access or in the empty composer. The pair of cookies is consumed locally. An ordinary reopening shows messages received since the last dismissal. These controls do not delete the encrypted room history. Both opening methods share an opening notice with the other side.
 
+### Sharing websites in Moonrise
+
+Paste an `https://`, `http://` or `www.` address into a chat message. Every recognized link opens in your regular browser. The first link also gets a clickable preview card. You can still reply to the message or react from its message actions.
+
+When you send a public HTTPS link, your app tries to read the website’s title and description. If the site requires a login, redirects, or doesn’t provide metadata, the card shows the address. The preview travels with the encrypted message. Receiving the message or opening saved history doesn’t contact the website.
+
 ### Saved Moonrise history
 
 Update Camp and Miso on each PC and Camp on Android. In the conversation, enter 🍪🍪 by itself. Spaces and emoji presentation marks are fine. The history controls appear above the conversation. Starting in 3.7.48, the ordinary conversation and cookie shortcut only show messages sent from the fixed cutoff onward. The earlier archive has a separate shortcut. It opens only earlier messages. Closing, returning to Latest, sending a message, or minimizing that archive on Windows hides it again. The division uses the sender’s timestamp, including for delayed messages. Updating later does not move the cutoff. **Older** loads a page of messages, **Newer** moves back toward the present and **Latest** returns to live chat. Windows search covers the current page. You can reply from a saved page. New reactions apply to live messages.

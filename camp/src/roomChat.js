@@ -1,3 +1,5 @@
+import {linkDetails} from './chatLinks'
+
 // Chat never has a Morse fallback. Older Room clients preserve the extra field
 // but only display messages[]. Protect queued and cached bodies as well as the
 // outer room envelope. This uses the paired device's key, not the UI shortcut.
@@ -40,6 +42,7 @@ export async function sealChat(m,secret){
  const request=m.request&&requestDetails(m.request)
  const body=chatBody(request?`Request · ${requestKinds[request.kind]}\n${request.text}`:m.text,m.image,m.replyTo)
  if(request)body.requestKind=request.kind
+ else if(m.linkPreview)body.linkPreview=linkDetails(m.linkPreview)
  // Older clients can still read the caption and the rest of the conversation.
  if(body.image.startsWith('data:image/gif;')){
   body.gif=body.image;body.image=''
@@ -56,11 +59,15 @@ export async function readChat(m,secret){
  if(!m.body)return chatBody(m.text,m.image,m.replyTo)
  const bytes=Uint8Array.from(atob(m.body),c=>c.charCodeAt(0))
  const plain=await crypto.subtle.decrypt(params(m,bytes.subarray(0,12)),await key(secret),bytes.subarray(12))
- const {text,image,replyTo,gif,noCaption,requestKind}=JSON.parse(new TextDecoder().decode(plain))
+ const {text,image,replyTo,gif,noCaption,requestKind,linkPreview}=JSON.parse(new TextDecoder().decode(plain))
  const body=chatBody(gif&&noCaption?'':text,gif||image,replyTo)
  const prefix=`Request · ${requestKinds[requestKind]}\n`
  if(Object.hasOwn(requestKinds,requestKind)&&!body.image&&!body.replyTo&&body.text.startsWith(prefix))
   body.request=requestDetails({kind:requestKind,text:body.text.slice(prefix.length)})
+ else if(linkPreview){
+  const preview=linkDetails(linkPreview)
+  if(preview)body.linkPreview=preview
+ }
  return body
 }
 export function appendChat(list=[],m){

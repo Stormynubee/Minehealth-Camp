@@ -23,6 +23,7 @@ namespace Miso {
 public class ChatLine {
  public class RequestBody { public string kind="",text=""; }
  public RequestBody request;
+ public Cat.LinkPreview linkPreview;
  public string id="",text="",image="",replyTo="";
  public long time;
  public bool mine,pending,system;
@@ -218,21 +219,25 @@ public partial class Cat {
   }
   return false;
  }
- static void AddEmojiRuns(TextBlock tb,string text,double size){
+ void AddEmojiRuns(TextBlock tb,string text,double size,IList<ChatLink> links=null,bool literal=false){
   tb.Inlines.Clear();
   var plain=new StringBuilder();
   Action flush=delegate{if(plain.Length==0)return;tb.Inlines.Add(new Run(plain.ToString()));plain.Length=0;};
-  int i=0,packs=0;
+  int i=0,packs=0,nextLink=0;
   while(i<text.Length){
+   if(links!=null&&nextLink<links.Count&&links[nextLink].start==i){
+    var link=links[nextLink++];
+    flush();tb.Inlines.Add(InlineChatLink(link));i+=link.label.Length;continue;
+   }
    string found;
-   if(text[i]==':'&&packs<6&&PackAt(text,i,out found)){
+   if(!literal&&text[i]==':'&&packs<6&&PackAt(text,i,out found)){
     flush();
     double edge=size<17?size:text.Length==found.Length?92:37;
     var art=PackImage(found,edge,size>=17,false);
     tb.Inlines.Add(new InlineUIContainer(art){BaselineAlignment=BaselineAlignment.Center});
     i+=found.Length;packs++;continue;
    }
-   if(TryEmojiAt(text,i,out found)){
+   if(!literal&&TryEmojiAt(text,i,out found)){
     flush();
     var img=EmojiSprite(found);
     var el=new Image{Source=img,Width=size,Height=size,Stretch=Stretch.Uniform,SnapsToDevicePixels=true,Margin=new Thickness(1,0,1,0)};
@@ -906,10 +911,12 @@ public partial class Cat {
    return big;
   }
   if(caption){
+   var links=ChatLinks(m.text).ToList();
    var text=T(m.text,14.5,ChatInk);text.TextWrapping=TextWrapping.Wrap;text.LineHeight=21;text.MaxWidth=500;
    text.Margin=new Thickness(0,stack.Children.Count>0?7:0,0,0);
-   if(m.request==null)AddEmojiRuns(text,m.text,17.5);
+   if(m.request==null||links.Count>0)AddEmojiRuns(text,m.text,17.5,links,m.request!=null);
    stack.Children.Add(text);
+   if(links.Count>0)stack.Children.Add(ChatLinkCard(links[0],m.linkPreview));
   }
   if(stack.Children.Count==0)stack.Children.Add(T(m.text,14,ChatInk));
   string bg=mine?ChatMine:ChatSurface;
@@ -1240,10 +1247,13 @@ public partial class Cat {
   if(text==""&&image=="")return false;
   if(!request&&text.Length>2000){ChatTell("Keep messages under 2000 characters.");return false;}
   int session=chatSession;
+  string room=chatRoom;
   chatSending=true;UpdateChatControls();
   try{
    string reply=request?"":replyId;
-   var result=await MailCall(op,text,request?"":image,chatRoom,reply);
+   var firstLink=request?null:ChatLinks(text).FirstOrDefault();
+   string body=firstLink==null?"":await ChatLinkMarkup(firstLink);
+   var result=await MailCall(op,text,request?"":image,room,reply,link:body==""?null:new{label=firstLink.label,body=body});
    if(result.accepted&&!String.IsNullOrEmpty(result.sentId)){
     if(session==chatSession&&ChatVisible)loadedIds=(loadedIds??new string[0]).Union(new[]{result.sentId}).ToArray();
     else {a.hiddenChat=(a.hiddenChat??new string[0]).Union(new[]{result.sentId}).ToArray();if(!forestTest)Save();}
@@ -1268,7 +1278,7 @@ public partial class Cat {
   SetTyping(false);
   string prefill=RequestPrefill(raw);
   if(prefill!=null){ShowRequest(raw,prefill);return;}
-  if(await SendChatValue(ExpandAliases(ExpandPackNames(raw)),img)){
+  if(await SendChatValue(ExpandChatText(raw),img)){
    if(question.Text==raw)question.Clear();
    if(pendingImage==img)pendingImage="";
    UpdatePreview();UpdateChatControls();

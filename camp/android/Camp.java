@@ -152,12 +152,66 @@ public final class Camp extends Activity{
  class Bridge{
   @JavascriptInterface public boolean packEmotes(){try(InputStream s=getAssets().open("pack-pepeclap.gif")){return true;}catch(IOException e){return false;}}
   @JavascriptInterface public boolean roomFeatures(){return true;}
+  @JavascriptInterface public boolean linkPreviews(){return true;}
   @JavascriptInterface public void post(String raw){
    try{JSONObject m=new JSONObject(raw);String cmd=m.getString("cmd");
     if("sync".equals(cmd)){new Thread(()->pair(m)).start();return;}
     runOnUiThread(()->handle(cmd,m));
    }catch(Exception ignored){}
   }}
+ // Only the sender's explicit Send action requests HTML. Never follow redirects,
+ // attach session data, or read more than a small prefix of the public page.
+ static boolean publicAddress(InetAddress address){
+  byte[] bytes=address.getAddress();int first=bytes[0]&255,second=bytes[1]&255;
+  if(bytes.length==16)return (first&224)==32&&!(first==32&&second==2);
+  return first>0&&first<224&&first!=10&&first!=127&&!(first==100&&second>=64&&second<=127)
+   &&!(first==169&&second==254)&&!(first==172&&second>=16&&second<=31)
+   &&!(first==192&&(second==0||second==168))&&!(first==198&&(second==18||second==19));
+ }
+ static String linkMarkup(String address){
+  javax.net.ssl.HttpsURLConnection request=null;
+  long deadline=SystemClock.elapsedRealtime()+2300;
+  try{
+   if(address.length()>2100)return "";
+   URI uri=new URI(address);
+   String host=uri.getHost();
+   if(!"https".equals(uri.getScheme())||uri.getRawUserInfo()!=null||host==null||!host.contains(".")
+     ||host.matches("[0-9.]+")||host.endsWith(".local")||uri.getPort()!=-1)return "";
+   for(InetAddress ip:InetAddress.getAllByName(host))if(!publicAddress(ip))return "";
+   if(SystemClock.elapsedRealtime()>=deadline)return "";
+   request=(javax.net.ssl.HttpsURLConnection)uri.toURL().openConnection(Proxy.NO_PROXY);
+   request.setInstanceFollowRedirects(false);request.setUseCaches(false);
+   request.setConnectTimeout(1400);request.setReadTimeout(900);
+   request.setRequestProperty("Accept","text/html");
+   String type=request.getContentType();
+   if(request.getResponseCode()!=200||type==null||!type.split(";",2)[0].trim().equalsIgnoreCase("text/html"))return "";
+   try(InputStream stream=request.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
+    byte[] buffer=new byte[2048];
+    while(out.size()<32768&&SystemClock.elapsedRealtime()<deadline){
+     int count=stream.read(buffer,0,Math.min(buffer.length,32768-out.size()));
+     if(count<0)break;
+     out.write(buffer,0,count);
+    }
+    return android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP);
+   }
+  }catch(Exception ignored){return "";}
+  finally{if(request!=null)request.disconnect();}
+ }
+ boolean previewRunning;
+ void previewLink(String id,String address){
+  if(!roomView||previewRunning||!id.matches("[0-9]{1,12}"))return;
+  previewRunning=true;
+  new Thread(()->{
+   String body=linkMarkup(address);
+   runOnUiThread(()->{
+    previewRunning=false;
+    try{
+     JSONObject msg=new JSONObject().put("type","link-preview").put("id",id).put("body",body);
+     if(web!=null)web.evaluateJavascript("window.campEvent && window.campEvent("+msg.toString()+")",null);
+    }catch(JSONException ignored){}
+   });
+  }).start();
+ }
  void reviewGuard(){
   AlertDialog.Builder dialog=new AlertDialog.Builder(this)
    .setTitle("Allow the optional Shorts guard?")
@@ -216,6 +270,7 @@ public final class Camp extends Activity{
  case "test":if(!getSystemService(NotificationManager.class).areNotificationsEnabled()){event("feedback","Enable notifications first");break;}Bell.alert(this,"_test");break;
  case "chime":android.media.RingtoneManager.getRingtone(this,Settings.System.DEFAULT_NOTIFICATION_URI).play();break;
  case "link":Uri u=Uri.parse(m.getString("url"));if("https".equals(u.getScheme())||"http".equals(u.getScheme()))startActivity(new Intent(Intent.ACTION_VIEW,u));break;
+ case "link-preview":previewLink(m.getString("id"),m.getString("url"));break;
  case "backup":export=m.getString("body");startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,"Minehealth.camp"),20);break;
  }}catch(Exception e){event("feedback","Action unavailable. Check phone settings.");}
  }

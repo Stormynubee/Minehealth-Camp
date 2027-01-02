@@ -23,7 +23,7 @@ def serve(route):
         name=req.url[len(origin):] or 'index.html'
         if name=='fixture':
             return route.fulfill(content_type='text/html',body='<title>Fixture</title>')
-        if name in ['chatRestore','chatArchive','roomChat']:
+        if name in ['chatRestore','chatArchive','roomChat','chatLinks']:
             return route.fulfill(content_type='application/javascript',path=Path('src',name+'.js'))
         if name=='app.js':
             js=Path('web',name).read_text().replace('{"url":"","publishableKey":"","guestOnly":false}',

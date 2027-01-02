@@ -22,6 +22,14 @@ dialog.moonPhone[open]{color-scheme:dark;position:fixed;inset:0;display:flex;fle
 .moonLog article.out{align-self:flex-end;align-items:end}
 .moonLog .moonBubble{display:block;width:auto;height:auto;padding:10px 14px;max-width:100%;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;background:#303449;border:1px solid #444860;border-radius:16px 16px 16px 4px}
 .moonLog .out .moonBubble{border-color:#37625f;background:#24534f;border-radius:16px 16px 4px 16px}
+.moonBubble a{color:#b2efd7;text-decoration:underline;text-underline-offset:2px}
+.moonLinkCard{box-sizing:border-box;display:flex;gap:8px;align-items:flex-start;max-width:min(100%,330px);padding:8px 11px;border:1px solid #4f566e;border-radius:9px;background:#262a3a;color:#fff5eb;text-align:left;text-decoration:none}
+.moonLinkCard>svg{flex:none;margin-top:3px;color:#b2efd7}
+.moonLinkCard>span{min-width:0;display:grid;gap:2px;overflow-wrap:anywhere}
+.moonLinkCard strong,.moonLinkCard>span>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.moonLinkCard>span>span{font-size:13px;color:#d1cce1}
+.moonLinkCard:hover,.moonLinkCard:focus-visible{border-color:#b2efd7}
+.moonPhone .moonLinkActions{height:27px;color:#c5bfd7}
 .moonPhone .moonSystem{text-align:center;color:#b6accd}
 .moonBubble img{display:block;max-width:100%;max-height:40vh;border-radius:10px;object-fit:contain}
 .moonBubble small{border-left:2px solid #b4eddb;padding-left:8px;margin-bottom:6px}

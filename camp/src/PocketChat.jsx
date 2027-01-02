@@ -1,9 +1,10 @@
 import React,{useEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react'
-import {ArrowRight,ChevronLeft,ImagePlus,Smile,Send,Reply,X,Bell,BellOff} from 'lucide-react'
+import {ArrowRight,ChevronLeft,ImagePlus,Smile,Send,Reply,X,Bell,BellOff,Ellipsis,ExternalLink} from 'lucide-react'
 import {phoneChat,useDuo,syncRoom,earlierProof} from './duo'
 import {onNative,send,status as deviceStatus,watchSync} from './bridge'
 import RoomActivity from './RoomActivity'
 import {requestDraft,requestKinds} from './roomChat'
+import {chatLinks} from './chatLinks'
 import {completedName,EmoteTray,encodePackNames,packCompletion,PackSuggestions,packsAvailable,pickerValue,withPacks} from './MoonPacks'
 import './pocketChat.css'
 
@@ -95,8 +96,42 @@ export default function PocketChat(){
 
 // Keep grapheme segmentation and pack parsing off the typing path.
 const MessageText=React.memo(function MessageText({text,faces}){
- return withPacks(text,t=>rich(t,faces))
+ return withPacks(text,t=>linkedText(t,value=>rich(value,faces)))
 })
+
+const openLink={target:'_blank',rel:'noopener noreferrer'}
+function linkedText(text,plain=value=>value){
+ const parts=[]
+ let start=0
+ for(const link of chatLinks(text)){
+  parts.push(<React.Fragment key={start}>{plain(text.slice(start,link.start))}</React.Fragment>,
+   <a key={'link'+link.start} href={link.url.href} {...openLink}>{link.label}</a>)
+  start=link.start+link.label.length
+ }
+ return parts.length?[...parts,<React.Fragment key={start}>{plain(text.slice(start))}</React.Fragment>]:plain(text)
+}
+
+function LinkCard({link,preview}){
+ const {host,href}=link.url
+ return <a className="moonLinkCard" href={href} {...openLink} aria-label={`Open website ${host}`}>
+  <ExternalLink size={16} aria-hidden="true"/>
+  <span><small>{host}</small><strong>{preview?.title||link.label}</strong>{preview?.description&&<span>{preview.description}</span>}</span>
+ </a>
+}
+
+let lookupId=0
+function linkMarkup(text){
+ const link=chatLinks(text).next().value
+ if(!link||link.url.protocol!=='https:'||link.url.port||!window.CampAndroid?.linkPreviews?.())return
+ return new Promise(resolve=>{
+  const id=String(++lookupId)
+  const finish=body=>{clearTimeout(timer);unsubscribe();resolve({label:link.label,body})}
+  const unsubscribe=onNative(message=>{if(message.type==='link-preview'&&message.id===id)finish(message.body)})
+  const timer=setTimeout(()=>finish(''),2800)
+  link.url.hash=''
+  send('link-preview',{id,url:link.url.href})
+ })
+}
 
 function Conversation({mode,close}){
  const [partner,setPartner]=useState('')
@@ -288,7 +323,8 @@ function Conversation({mode,close}){
   if(busy||s.sending||!s.room||s.closed)return
   s.sending=true;setBusy(true);tell('')
   try{
-   const result=await phoneChat(op,{room:s.room,value,replyTo,image:media,coat:0})
+   const room=s.room,link=op==='thread-send'?await linkMarkup(value):undefined
+   const result=await phoneChat(op,{room,value,replyTo,image:media,coat:0,link})
    if(!result.accepted)throw Error('Check the Room link.')
     if(op==='thread-send'||op==='request'){
     if(result.sentId){
@@ -365,12 +401,19 @@ function Conversation({mode,close}){
    {items.map(m=>{
     if(m.system)return <small key={m.id} className="moonSystem">{m.text} · {time(m.time)}</small>
     const original=items.find(x=>x.id===m.replyTo)
-    return <article key={m.id} className={m.mine?'out':''}>
-     <button className="moonBubble" onClick={()=>select(selected===m.id?'':m.id)} aria-expanded={selected===m.id}>
+    const link=chatLinks(m.request?.text??m.text).next().value
+    const actions=()=>select(selected===m.id?'':m.id)
+    const bubble=<>
       {original&&<small>↳ {rich(original.text.slice(0,65),faces)||'Image'}</small>}
       {m.image&&<img src={m.image} alt="Attachment" onLoad={()=>{if(log.current&&m===items.at(-1))log.current.scrollTop=log.current.scrollHeight}}/>}
-       {m.request?<><strong>{requestKinds[m.request.kind]} request</strong>{'\n'}{m.request.text}</>:<MessageText text={m.text} faces={faces}/>}
-     </button>
+       {m.request?<><strong>{requestKinds[m.request.kind]} request</strong>{'\n'}{linkedText(m.request.text)}</>:<MessageText text={m.text} faces={faces}/>}
+    </>
+    return <article key={m.id} className={m.mine?'out':''}>
+     {link?<>
+      <div className="moonBubble">{bubble}</div>
+      <LinkCard link={link} preview={m.linkPreview}/>
+      <button className="moonLinkActions" onClick={actions} aria-label="Message actions" aria-expanded={selected===m.id}><Ellipsis size={17}/></button>
+     </>:<button className="moonBubble" onClick={actions} aria-expanded={selected===m.id}>{bubble}</button>}
      <small>{rich(m.mineReaction,faces)}{rich(m.otherReaction,faces)} {page&&new Date(m.time).toLocaleDateString()} {time(m.time)}{m.mine?(m.pending?' · Queued':'  ✓'):''}</small>
      {selected===m.id&&<div className="moonReact">
       {!page&&reactions.map(g=><button key={g} disabled={busy} onClick={()=>action('reaction',g,m.id)}>{rich(g,faces)}</button>)}
