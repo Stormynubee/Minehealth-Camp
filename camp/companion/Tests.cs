@@ -155,7 +155,18 @@ public partial class Cat {
   Require(pchat.pendingImage.StartsWith("data:image/jpeg")&&pchat.pendingImage.Length>4096,"photo encoding");
   Draw(view,440,580,"chat-compact");
   Require(pchat.moonButton.Content.ToString()=="Moonpeek"&&pchat.moonBar==null,"no automatic sharing");
-  Require(pchat.moonButton.ActualWidth>70&&pchat.quickButtons.Last().ActualWidth>=32,"compact sharing and reaction buttons");
+  Require(pchat.moonButton.ActualWidth>70&&pchat.quickButtons.Count==2&&pchat.quickButtons.All(x=>x.ActualWidth>=78),"compact gift buttons");
+  foreach(var kind in new[]{"hearts","flowers"}){
+   var delivery=new Mailbox{paired=true,room="sample",shower=new ScreenGift{id=kind,time=Engine.Now(),kind=kind}};
+   pchat.ApplyGift(delivery);
+   var sky=pchat.giftWindow;
+   Require(sky!=null&&!sky.IsActive&&!sky.IsHitTestVisible,"passive gift");
+   int flags=WS_EX_TRANSPARENT|WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW;
+   Require((GetWindowLong(new System.Windows.Interop.WindowInteropHelper(sky).Handle,GWL_EXSTYLE)&flags)==flags,"click through gift");
+   Draw(new GiftSurface(kind=="flowers",false){time=2.35},1280,720,"gift-"+kind);
+   sky.Close();pchat.ApplyGift(delivery);
+   Require(pchat.giftWindow==null&&pchat.question.Text=="draft","no duplicate or draft change");
+  }
   Require(Store.Read("moonpeek").Contains("Stop screen sharing"),"visible sharing control bundled");
   pchat.ShowLightbox(Art("room"));
   Require(((UIElement)pchat.lightbox.Child).Visibility==Visibility.Visible,"photo viewer");

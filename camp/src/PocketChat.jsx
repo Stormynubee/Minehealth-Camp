@@ -6,6 +6,7 @@ import RoomActivity from './RoomActivity'
 import {requestDraft,requestKinds} from './roomChat'
 import {chatLinks} from './chatLinks'
 import {completedName,EmoteTray,encodePackNames,packCompletion,PackSuggestions,packsAvailable,pickerValue,withPacks} from './MoonPacks'
+import {GiftIcon} from './GiftSky'
 import './pocketChat.css'
 
 // Earlier Android shells receive the web update before native assets arrive.
@@ -142,6 +143,12 @@ function Conversation({mode,close}){
  const [recent,list]=useState([]),[text,edit]=useState(''),[image,attach]=useState(''),[status,setStatus]=useState('Connecting…')
  const [busy,setBusy]=useState(false),[board,toggle]=useState(false),[selected,select]=useState(''),[reply,quote]=useState(null)
  const [error,tell]=useState(''),[alerts,notify]=useState(()=>localStorage.getItem(alertsKey)==='1')
+ const [sentGift,setSentGift]=useState('')
+ useEffect(()=>{
+  if(!sentGift)return
+  const timer=setTimeout(()=>setSentGift(''),6000)
+  return ()=>clearTimeout(timer)
+ },[sentGift])
  const [cool,setCool]=useState(0),[faces,setFaces]=useState(null)
  const [caret,setCaret]=useState(null),[active,setActive]=useState(-1)
  const [request,setRequest]=useState(null)
@@ -346,6 +353,7 @@ function Conversation({mode,close}){
     if(op==='request')closeRequest()
     else{attach('');quote(null)}
    }
+   if(op==='shower'){setSentGift(value);return}
    if(op==='chime')setCool(600)
    select('');toggle(false)
    if(log.current)log.current.scrollTop=log.current.scrollHeight
@@ -445,7 +453,9 @@ function Conversation({mode,close}){
    {completion&&<PackSuggestions completion={completion} active={active} choose={choose}/>}
    <div className="moonQuick">
     <button disabled={busy||!!cool} onClick={()=>action('chime')}>{cool?Math.floor(cool/60)+':'+String(cool%60).padStart(2,'0'):'Meow'}</button>
-    {['❤️','🌙','🐾','😹','✨'].map(g=><button key={g} disabled={busy} onClick={()=>insertFromPicker(g)}>{rich(g,faces)}</button>)}
+    {['hearts','flowers'].map(kind=><button className={'gift '+kind} aria-label={'Send '+kind} key={kind} disabled={busy||!!sentGift} onClick={()=>action('shower',kind)}>
+      <GiftIcon kind={kind}/><span aria-live="polite">{sentGift===kind?'Sent':kind==='hearts'?'Hearts':'Flowers'}</span>
+    </button>)}
    </div>
    <form onSubmit={submit}>
     <input type="file" hidden ref={picker} accept="image/*" onCancel={()=>{picking.current=false}} onChange={fileChosen}/>

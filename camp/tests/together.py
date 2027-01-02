@@ -491,7 +491,8 @@ with sync_playwright() as pl:
  for w in [320,390]:
   mobile.set_viewport_size({'width':w,'height':740})
   assert dialog.evaluate("p=>[p,p.querySelector('form'),p.querySelector('section')].every(el=>el.scrollWidth<=el.clientWidth+1)")
- dialog.locator('.moonQuick .moonGlyph').first.wait_for()
+ for kind in ['hearts','flowers']:
+  dialog.get_by_role('button',name='Send '+kind,exact=True).wait_for()
  click(mobile,'Emoji')
  assert dialog.locator('.moonFaces button').count()>=420
  click(mobile,'Emoji')

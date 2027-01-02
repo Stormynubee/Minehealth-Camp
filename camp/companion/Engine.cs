@@ -55,6 +55,7 @@ public class State: Pocket {
  public bool night=true;
  public string shortcut="";
  public string[] breatheSeen=new string[0];
+ public string lastGift="";
  public long breatheQuietUntil;
  public long meowAt=0;
  public string meowSeen="",starId="";

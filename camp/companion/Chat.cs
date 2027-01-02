@@ -700,11 +700,9 @@ public partial class Cat {
   moonButton=Btn("Moonpeek",MoonClick,ChatMine,ChatInk,34,13);
   moonButton.Margin=new Thickness(4,0,4,0);
   strip.Children.Add(moonButton);MoonControls();
-  foreach(var glyph in new[]{"❤️","🌙","🐾","😹","✨"}){
-   var sendGlyph=Btn(EmojiGlyph(glyph,19),()=>SendReaction(glyph),ChatPaper,ChatInk,34);
-   sendGlyph.Width=38;sendGlyph.ToolTip="Send "+glyph;
-   System.Windows.Automation.AutomationProperties.SetName(sendGlyph,"Send "+glyph);
-   quickButtons.Add(sendGlyph);strip.Children.Add(sendGlyph);
+  foreach(var kind in new[]{"hearts","flowers"}){
+   var gift=GiftButton(kind);
+   quickButtons.Add(gift);strip.Children.Add(gift);
   }
   var keys=T("Shift + Enter   ·   New line",11,ChatDim);
   keys.HorizontalAlignment=HorizontalAlignment.Right;keys.Margin=new Thickness(0,0,5,0);
@@ -1203,7 +1201,7 @@ public partial class Cat {
    if(chatRoom=="")RebuildChat(false);else UpdateChatControls();
    return;
   }
-  ApplyBreathe(box);
+  ApplyBreathe(box);ApplyGift(box);
   reconnecting=false;archiveError=box.archiveError;historyStatus=box.historyStatus??"";
   if(box.unchanged&&threadTag=="")return; // A reveal request invalidated the read in flight.
   if(box.unchanged&&box.room==chatRoom&&box.tag==threadTag&&threadTag!=""&&String.IsNullOrEmpty(box.error)){
@@ -1287,7 +1285,6 @@ public partial class Cat {
    if(ChatVisible)question.Focus();
   }
  }
- async void SendReaction(string emoji){await SendChatValue(emoji,"");}
  async void ChatSendMeow(){
   if(reconnecting||chatSending||MeowLeft()>0||chatRoom==""||!ChatVisible)return;
   int session=chatSession;

@@ -94,6 +94,7 @@ def refresh(page):
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.environ.get('CHROME'))
     paused = device('guest', guestPaused=True)
+    assert mail(paused,'shower',value='flowers').get('error')
     assert not mail(paused,'breathe')['breathe']['shared']
     assert not paused.evaluate('packets.length || room().queue.length')
     paused.close()
@@ -103,6 +104,30 @@ with sync_playwright() as playwright:
     assert mail(guest, 'breathe', room='expired').get('error')
     host.goto(origin+'worker.html')
     host.wait_for_function('()=>window.workerReady')
+    assert mail(guest,'shower',value='other').get('error')
+    assert mail(guest,'shower',value='hearts')['accepted']
+    assert mail(guest,'shower',value='flowers').get('error')
+    packets = transfer(guest,host)
+    assert 'hearts' not in json.dumps(packets)
+    gift=mail(host,'peek')['shower']
+    assert gift['kind']=='hearts' and mail(host,'thread')['shower']==gift
+    assert not mail(guest,'peek').get('shower')
+    guest.wait_for_function('()=>!room().queue.length')
+    refresh(phone)
+    sky=phone.locator('canvas.giftSky')
+    expect(sky).to_have_attribute('data-kind','hearts')
+    phone.wait_for_function('''()=>{
+        const c=document.querySelector('.giftSky')
+        return c && c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(x=>x>0)
+    }''')
+    assert sky.evaluate('c=>c.clientWidth===innerWidth && c.clientHeight===innerHeight && getComputedStyle(c).pointerEvents==="none"')
+    phone.evaluate('async packets=>{for(const p of packets)await socket.onmessage({data:JSON.stringify(p)})}',packets)
+    expect(sky).to_have_count(1)
+    expect(sky).to_have_count(0,timeout=9000)
+    assert not mail(host,'thread')['chats']
+    for peer in [phone,guest,host]:
+        peer.evaluate('packets.length=0')
+    print('PASS encrypted hearts, fallback with chat closed, drawing, duplicate suppression, cleanup and cooldown')
     first = mail(guest, 'breathe')['breathe']
     assert first['shared'] and not first['remote']
     packets = transfer(guest, host)
@@ -142,6 +167,24 @@ with sync_playwright() as playwright:
     phone.wait_for_function('()=>!room().queue.length')
     for peer in [phone,guest,host]:
         peer.evaluate('()=>{const now=Date.now;Date.now=()=>now()+65000;packets.length=0}')
+    assert not mail(host,'peek').get('shower')
+    entry.fill('Keep this draft')
+    chat.get_by_role('button',name='Send flowers').click()
+    phone.wait_for_function('()=>room().data.showers?.host?.kind==="flowers"')
+    transfer(phone,guest)
+    assert mail(guest,'peek')['shower']['kind']=='flowers'
+    expect(entry).to_have_value('Keep this draft')
+    assert mail(guest,'shower',value='flowers')['accepted']
+    guest.wait_for_function('()=>!room().queue.length')
+    refresh(phone)
+    expect(sky).to_have_attribute('data-kind','flowers')
+    assert sky.evaluate('c=>!c.showPopover||c.matches(":popover-open")')
+    entry.click()
+    expect(entry).to_be_focused()
+    expect(sky).to_have_count(0,timeout=9000)
+    for peer in [phone,guest,host]:
+        peer.evaluate('packets.length=0')
+    print('PASS flowers both ways, no stale replay, preserved phone draft and click-through over Moonrise')
     entry.fill('  /BREATHE  ')
     entry.press('Enter')
     expect(pause).to_be_visible()

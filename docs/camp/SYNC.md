@@ -124,6 +124,14 @@ After linking in Room, open **Settings → Quick access**, type `cookie` and tap
 
 Press Back, the close arrow, Escape or the apostrophe to clear the view and the unsent draft. To view retained messages again, enter 🍪🍪 in Quick access or in the empty composer. The pair of cookies is consumed locally. An ordinary reopening shows messages received since the last dismissal. These controls do not delete the encrypted room history. Both opening methods share an opening notice with the other side.
 
+### Send hearts or flowers
+
+In Moonrise, select **Hearts** or **Flowers** next to **Moonpeek** on Windows or **Meow** on Android. Hearts rise with golden sparks. Flowers open in a wave and scatter petals. These buttons send immediately and leave the draft and attachment intact. The emoji picker and message reactions remain available.
+
+Update both devices to 3.7.59 with web build 47 or later. Keep Miso running on Windows or Camp in the foreground on Android. The effect can appear with chat closed. It covers the active Windows display or the Camp screen, allows clicks through and clears within six seconds. Reduced motion uses a short still arrangement. Leave six seconds between sends.
+
+Room carries the effect privately and keeps no chat entry. A send confirmation means the app accepted the effect. It cannot confirm that someone saw it. Invitations expire after 14 seconds. Mute Miso alerts to skip effects. Active shared focus and the breathing screen also suppress them. Blocking guest typing prevents new guest effects.
+
 ### Take a minute together
 
 In Moonrise, type or paste `/breathe` on its own and press **Enter** or **Send**. Leave Miso running on Windows or keep Camp in the foreground on a linked Android phone. Both people need the update (3.7.58 with web build 46 or newer) and a connected Room. The invitation fills the active Windows display or the foreground Android app, even with chat closed. During Moonpeek, Windows reserves room for the sharing controls. An untouched incoming invitation closes after a minute. The two screens use the same start time, so a device that takes a few seconds to connect joins partway through. Keep device clocks set automatically.

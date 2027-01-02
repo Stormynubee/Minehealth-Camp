@@ -54,6 +54,11 @@ export function roomLive(cloud,session,digest,wake){
     // A linked phone and its own PC share a side. Both need refresh hints.
     if(text==='refresh')return wake()
     if(m.by!==other)return
+    if(text.startsWith('gift:')){
+     const match=/^gift:(hearts|flowers):([a-f0-9]{32}):(\d{13})$/.exec(text)
+     if(match)transport.onGift?.({by:m.by,kind:match[1],id:match[2],time:Number(match[3])})
+     return
+    }
     if(text.startsWith('breathe:')){
      const match=/^breathe:([a-f0-9]{32}):(\d{13})$/.exec(text)
      if(match)transport.onBreathe?.({by:m.by,id:match[1],time:Number(match[2])})

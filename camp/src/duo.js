@@ -21,7 +21,7 @@ export function meowAt(){
 }
 export function meowLeft(){return Math.max(0,meowAt()+600000-Date.now())}
 const reactionSet=['❤️','😹','😭','🙀','🐾','✨']
-const privateOp=op=>isChat(op)||['chime','reaction','opened','breathe'].includes(op.kind)
+const privateOp=op=>isChat(op)||['chime','reaction','opened','breathe','shower'].includes(op.kind)
 const empty=()=>({messages:[],tasks:[],focus:null})
 const blank=()=>({rev:-1,data:empty(),queue:[],seen:[],muted:false,watch:false})
 const listeners=new Set()
@@ -42,6 +42,9 @@ function apply(base,op){
  const d={...base}
  const x=op.value
  switch(op.kind){
+ case 'shower':
+  if(!d.showers?.[x.by]||d.showers[x.by].time<x.time)d.showers={...d.showers,[x.by]:x}
+  break
  case 'breathe':
   if(!d.breathe||d.breathe.time<x.time)d.breathe=x
   break
@@ -179,6 +182,27 @@ export async function readRequests(version,rows){
 // repeating a minute are local, and a late reconnect must never interrupt someone.
 let breathe,lastInvite
 const recentPause=(time,limit)=>Number.isSafeInteger(time)&&time<=Date.now()+3000&&Date.now()-time<limit
+// One short-lived marker per side keeps simultaneous gifts independent.
+let shower,lastShower
+const giftKind=k=>k==='hearts'||k==='flowers'
+const freshGift=time=>recentPause(time,14000)
+function receiveGift(g){
+ if(!g||!state.paired||g.by===state.side||!freshGift(g.time)||!giftKind(g.kind))return
+ if(state.muted||state.data.focus?.end>Date.now()||g.by==='guest'&&paused()||shower&&g.time-shower.time<6000)return
+ shower=g
+ refresh()
+}
+function sendGift(kind){
+ if(!giftKind(kind)||blocked())return {error:'Screen effects are unavailable.'}
+ if(navigator.onLine===false||!(info.online||live?.ready))return {error:'Reconnect to send a screen effect.'}
+ if(recentPause(lastShower,6000)||recentPause(state.data.showers?.[state.side]?.time,6000))
+  return {error:'Give the last shower a few seconds to settle.'}
+ const g={id:uid(),time:Date.now(),by:state.side,kind}
+ try{change('shower',g)}catch(e){return {error:e.message}}
+ lastShower=g.time
+ live?.signal('gift:'+kind+':'+g.id+':'+g.time)
+ return {accepted:true}
+}
 const freshPause=time=>recentPause(time,18000)
 const inMinute=time=>recentPause(time,60000)
 function receivePause(event){
@@ -210,7 +234,7 @@ function refresh(){
  const messages=data.messages.filter(isNote)
  const incoming=phone&&state.paired?incomingChat():''
  const unread=messages.filter(m=>m.emote&&m.by!==state.side&&!state.seen.includes(m.id))
- view={roomVersion,breathe,goals:data.goals,messages,star:incoming&&incoming!==localStorage.getItem(key+'.read')?incoming:'',tasks:data.tasks,focus:data.focus,side:state.side,paired:state.paired,expires:state.expires,code:state.paired?'':state.secret,
+ view={roomVersion,breathe,shower,goals:data.goals,messages,star:incoming&&incoming!==localStorage.getItem(key+'.read')?incoming:'',tasks:data.tasks,focus:data.focus,side:state.side,paired:state.paired,expires:state.expires,code:state.paired?'':state.secret,
   unread:unread.length,latest:unread.at(-1)?.id,pending:state.queue.filter(op=>!privateOp(op)).length,muted:state.muted,watch:state.watch,
   pendingEmotes:state.queue.filter(op=>op.kind==='message'&&op.value.emote).map(op=>op.value.id),
   mine:data.presence?.[state.side],partner:data.presence?.[state.side==='host'?'guest':'host'],
@@ -222,7 +246,7 @@ refresh()
 let moon,live,tag='',decoded=new Map(),lastThread=0
 let archive,restore,archiveError=false
 function resetLive(){
- breathe=lastInvite=undefined
+ shower=lastShower=breathe=lastInvite=undefined
  archive=state.paired&&state.secret?archiveFor(state.secret,digest):null
  restore=archive?restoreFor(state,archive):null
  archiveError=false
@@ -230,7 +254,7 @@ function resetLive(){
  live=(win||phone)&&state.paired&&state.secret&&cloud.url?roomLive(cloud,state,digest,schedule):null
  moon=live&&win&&!phone?moonpeek(live,()=>info.online&&state.paired):null
  const reports=deviceChannel(live,state.side,()=>sharesUpdates()&&info.online)
- if(live){live.onDevices=reports;live.onBreathe=receivePause}
+ if(live){live.onDevices=reports;live.onBreathe=receivePause;live.onGift=receiveGift}
  decoded.clear()
  tag=uid()
 }
@@ -343,6 +367,8 @@ async function readData(body,secret){
  if(value.presence!==undefined&&(!value.presence||typeof value.presence!=='object'||Array.isArray(value.presence)||
    !Object.entries(value.presence).every(([side,x])=>validActivity(x,side))))throw Error('invalid')
  if(value.guestPaused!==undefined&&typeof value.guestPaused!=='boolean')throw Error('invalid')
+ if(value.showers!==undefined&&(!value.showers||typeof value.showers!=='object'||Array.isArray(value.showers)||
+  !Object.entries(value.showers).every(([side,g])=>valid(g)&&g.by===side&&giftKind(g.kind)&&Number.isSafeInteger(g.time))))throw Error('invalid')
  if(value.breathe!==undefined&&(!valid(value.breathe)||!Number.isSafeInteger(value.breathe.time)))throw Error('invalid')
  if(value.thread!==undefined&&!validThread(value.thread,valid))throw Error('invalid')
  for(const m of value.thread||[])for(const k of ['hostReaction','guestReaction'])
@@ -468,9 +494,11 @@ async function exchangeRoom(){
   // Also rewrite the previous release's mixed inbox on the next successful
   // exchange, even when this device has no new messages to send.
   if(state.paired){
+   receiveGift(state.data.showers?.[state.side==='host'?'guest':'host'])
    receivePause(state.data.breathe)
    const today=day()
    const queue=state.queue.filter(op=>{
+    if(op.kind==='shower')return !blocked()&&freshGift(op.value.time)
     if(op.kind==='breathe')return !blocked()&&freshPause(op.value.time)
     return op.kind!=='daily-goals'||op.value.day===today
    })
@@ -490,6 +518,7 @@ async function exchangeRoom(){
    }
    if(changed||repair!==undefined){
     let data=await migrateChat([...batch].reduce(apply,state.data),state.secret)
+    if(data.showers)data={...data,showers:Object.fromEntries(Object.entries(data.showers).filter(([,g])=>freshGift(g.time)))}
     if(data.breathe&&!inMinute(data.breathe.time)){data={...data};delete data.breathe}
     // Retire yesterday's lists on the next room write, even if neither
     // partner creates a new list. Keep today's clears to outrank offline edits.
@@ -502,6 +531,10 @@ async function exchangeRoom(){
     let payload=await seal(data,state.secret)
     // A repair is optional. It must never crowd out a real send or force
     // compaction of the live thread, even in a room full of large photos.
+    if(payload.length>1048576&&data.showers){
+     data={...data};delete data.showers
+     payload=await seal(data,state.secret)
+    }
     if(payload.length>1048576&&data.breathe){
      data={...data};delete data.breathe
      payload=await seal(data,state.secret)
@@ -537,6 +570,7 @@ async function petMail(r){
  const paired=!!state.paired
  const quiet=!!(view.focus?.end>Date.now())
  const info={paired,online:view.online,quiet,room:paired?petHandle:'',pending:view.pending,meowAt:meowAt()}
+ if(paired&&!state.muted&&(r.op==='thread'||r.op==='peek')&&freshGift(shower?.time))info.shower=shower
  if(paired&&(r.op==='thread'||r.op==='peek')&&freshPause(breathe?.start))info.breathe=breathe
  // Compare the committed incoming ID only. A background peek must never
  // open message bodies, or count a local send, note or meow as new mail.
@@ -581,6 +615,7 @@ async function petMail(r){
  }
  if(r.op==='status')return info
  if(r.room!==petHandle)return {...info,error:'Room changed. Check your teammate before sending.'}
+ if(r.op==='shower')return {...info,...sendGift(r.value)}
  if(r.op==='breathe')return {...info,accepted:true,breathe:startPause()}
  if(r.op==='daily-goals'){
   try{
