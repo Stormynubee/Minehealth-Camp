@@ -48,13 +48,15 @@ public partial class Cat {
  }
  static double Fit(double d,double min,double max){return Math.Max(min,Math.Min(d,max));}
  void Place(Window w,double l,double t){
-  Rect ar=Bounds();w.Left=Fit(l,ar.Left,ar.Right-w.Width);w.Top=Fit(t,ar.Top,ar.Bottom-w.Height);
+  Rect ar=w==mini||w==friendWindow||w==bunnyWindow||w==toy?ground:Bounds();w.Left=Fit(l,ar.Left,ar.Right-w.Width);w.Top=Fit(t,ar.Top,ar.Bottom-w.Height);
  }
  void ResizeCat(){
   if(mini==null)return;
-  double unit=PetScale(a.size);mini.Width=76*unit;mini.Height=60*unit+26;
+  double unit=PetScale(a.size);mini.Width=76*unit;mini.Height=PetHeight(mini.Width);
+  FitSprite(lead,unit,57);
+  ReadFloor();
   if(badge!=null)badge.Width=badge.Height=unit*22;
-  var b=Bounds();Place(mini,a.left<0?b.Right-mini.Width-24:a.left,a.top<0?b.Bottom-mini.Height-15:a.top);
+  var b=ground;Place(mini,a.left<0?b.Right-mini.Width-24:a.left,a.roam||a.top<0?b.Bottom-mini.Height:a.top);
   Animate();
  }
  Border misoUpdate,pipUpdate;
@@ -70,7 +72,7 @@ public partial class Cat {
   var mark=Box(button,"#82F5D1",0,8,Ink);
   mark.BorderThickness=new Thickness(2);mark.ToolTip="Review Miso update";
   mark.HorizontalAlignment=HorizontalAlignment.Right;mark.VerticalAlignment=VerticalAlignment.Top;
-  mark.Margin=new Thickness(0,5,5,0);mark.Visibility=Visibility.Collapsed;
+  mark.Margin=new Thickness(0,ThoughtHeight,3,0);mark.Visibility=Visibility.Collapsed;
   System.Windows.Automation.AutomationProperties.SetName(mark,"Miso update available");
   return mark;
  }
@@ -82,17 +84,14 @@ public partial class Cat {
  }
  void MakeMini(bool test=false){
   mini=Glass(150,144,a.onTop);mini.ShowActivated=false;mini.Cursor=Cursors.Hand;
-  miniPet=Pic(Frame(a.coat,0,0));var d=new DockPanel();
-  miniLabel=T(a.name,13,White,true,true);miniLabel.TextWrapping=TextWrapping.NoWrap;
-  var pill=Box(new Viewbox{Child=miniLabel,StretchDirection=StretchDirection.DownOnly},Ink,0,11,Ink);
-  pill.Height=26;pill.Padding=new Thickness(7,3,7,4);pill.HorizontalAlignment=HorizontalAlignment.Center;
-  DockPanel.SetDock(pill,Dock.Bottom);d.Children.Add(pill);var space=new Grid();space.Children.Add(miniPet);
-  lead=new Player{Visibility=Visibility.Collapsed};space.Children.Add(lead);d.Children.Add(space);
-  var scenery=new Grid();scenery.Children.Add(d);
+  miniPet=Pic(Frame(a.coat,0,0));
+  var scenery=new Grid{ClipToBounds=true};scenery.Children.Add(miniPet);
+  lead=new Player{Visibility=Visibility.Collapsed};scenery.Children.Add(lead);
+  var pill=Thought();scenery.Children.Add(pill);
   badge=new Garden(true){Width=47,Height=47,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Top,Cursor=Cursors.Hand,Visibility=Visibility.Collapsed};
   badge.MouseLeftButtonDown+=delegate(object o,MouseButtonEventArgs ev){ev.Handled=true;Open(5);};
-  scenery.Children.Add(badge);scenery.Children.Add(misoUpdate=UpdateMark());mini.Content=scenery;ResizeCat();
-  mini.ToolTip="Click the name for your room • pat, double-tap for a huff or triple-tap for a paw swipe • drag to drop • right-click to play";
+  badge.Margin=new Thickness(0,ThoughtHeight,0,0);scenery.Children.Add(badge);scenery.Children.Add(misoUpdate=UpdateMark());mini.Content=scenery;ResizeCat();
+  mini.ToolTip="Click the thought cloud for your room • pat, double-tap for a huff or triple-tap for a paw swipe • drag to drop • right-click to play";
   BindDrag(mini,Pet.Miso,pill);
   mini.MouseRightButtonUp+=delegate{Menu();};
   mini.MouseEnter+=delegate{if(actionTo<e.time&&Pose()==1){action=7;actionTo=Engine.Now()+1200;}};
@@ -297,9 +296,9 @@ public partial class Cat {
    Save();MakeMini();MakeTray();CampCheck();ReadForest();Refresh();
    if(!forestTest){secretHook=new SecretHook(System.Windows.Threading.Dispatcher.CurrentDispatcher,ShowChat,()=>shortcutVisible,HideChat,SecretMatcher.Load(a.shortcut));secretHook.Minimized=()=>minimized;secretHook.Start();}
    anim=new DispatcherTimer(DispatcherPriority.Background){Interval=TimeSpan.FromMilliseconds(210)};
-   anim.Tick+=delegate{frame=(frame+1)%12;Animate();if(ChatVisible&&frame%2==0)PollChat();};anim.Start();
+   anim.Tick+=delegate{frame=(frame+1)%12;if(!playing)ReadFloor();Animate();if(ChatVisible&&frame%2==0)PollChat();};anim.Start();
    tick=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};tick.Tick+=delegate{Beat();};tick.Start();
-   if(!signin){Open(0);if(first)Tell(Startup.Pet.Enabled?"Click the name tag to tuck the room away.":"Sign-in launch is optional in Settings.");}
+   if(!signin){Open(0);if(first)Tell(Startup.Pet.Enabled?"Click the thought cloud to tuck the room away.":"Sign-in launch is optional in Settings.");}
 #if CAMP_UPDATES
    else if(NativeUpdate.Resuming)CheckPlay();
 #endif

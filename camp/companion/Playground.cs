@@ -224,7 +224,7 @@ public partial class Cat {
   }
   public double FlyY(double size){
    double t=Flight;
-   return 26+size*.78+30*(1-Ease(t/2.4))+8*Math.Sin(t*2)+76*Ease((t-Watch+.35)/.95)+45*Ease((t-Watch-1.6)/1.4);
+   return size*.78+30*(1-Ease(t/2.4))+8*Math.Sin(t*2)+76*Ease((t-Watch+.35)/.95)+45*Ease((t-Watch-1.6)/1.4);
   }
   public static double StillTime(double t,int index){return (t+(index==1?18:index==2?33:0))%55;}
   public static double Butterfly(double clock){return PoseWeight(clock,10,11.5,17.4,19);}
@@ -298,7 +298,7 @@ public partial class Cat {
   // The ball's centre can travel beyond the centre of the outermost pet.
   // Its window is 34 DIPs square, independent of the current pet size.
   public static double ToyEdge(double size){return size/2-17;}
-  public static double ToyTop(double size,double height){return height+size*60/76+26-BallFloor(size)-17;}
+  public static double ToyTop(double size,double height){return height+PetHeight(size)-BallFloor(size)*2;}
   public void Toss(double x,double y,double vx,double vy,double width,double height,double size){
    Start(Game.Chase,width);
    heading=vx==0?(x>width/2?1:-1):Math.Sign(vx);
@@ -320,7 +320,7 @@ public partial class Cat {
    }
   }
   public static double BallSize(double size){return Fit(size*.206,13,31);}
-  public static double BallFloor(double size){return 26+size*4/76+BallSize(size)*.43;}
+  public static double BallFloor(double size){return BallSize(size)/2;}
   // Pick a reachable receiving position once the bounce is over. On a
   // narrow desktop the middle pet may be the only one that fits. In that
   // case the first neighbour returns the pass before it travels to the end.
@@ -535,8 +535,8 @@ public partial class Cat {
  Stopwatch playback=new Stopwatch();
  bool playing,menuOpen;
  double hoverTime;
- double Range {get{return Math.Max(0,Bounds().Width-mini.Width);}}
- double Floor {get{return Math.Max(0,Bounds().Height-mini.Height);}}
+ double Range {get{return Math.Max(0,ground.Width-mini.Width);}}
+ double Floor {get{return Math.Max(0,ground.Height-mini.Height);}}
  string PlayBlock(){
   if(!forestTest&&!SystemParameters.ClientAreaAnimation)return "Turn on Windows animation effects to enable play.";
   if(campPlace!="pc")return "Bring Miso back to this PC to play.";
@@ -567,9 +567,9 @@ public partial class Cat {
   if(!CanPlay())return;
   if(!playing){
    yard=new Yard();
-   yard.cat.x=mini.Left-Bounds().Left;
+   yard.cat.x=mini.Left-ground.Left;
    yard.cat.facing=yard.cat.face=yard.cat.x>Range/2?-1:1;
-   yard.cat.y=Math.Max(0,Bounds().Bottom-mini.Height-mini.Top);
+   yard.cat.y=Math.Max(0,ground.Bottom-mini.Height-mini.Top);
    playing=true;
   }
   if(a.showPip&&!yard.friend){
@@ -610,10 +610,10 @@ public partial class Cat {
   if(petChoicesChanged!=null)petChoicesChanged();
  }
  void Anchor(Kitten k,double left,double top){
-  k.x=Fit(left-Bounds().Left,0,Range);k.y=Fit(Bounds().Bottom-mini.Height-top,0,Floor);
+  k.x=Fit(left-ground.Left,0,Range);k.y=Fit(ground.Bottom-mini.Height-top,0,Floor);
  }
  void RememberSpots(){
-  var area=Bounds();
+  var area=ground;
   a.left=area.Left+yard.cat.x;a.top=area.Bottom-mini.Height-yard.cat.y;
   if(yard.friend){a.pipLeft=area.Left+yard.pal.x;a.pipTop=area.Bottom-mini.Height-yard.pal.y;}
   if(yard.bunny!=null){a.mochiLeft=area.Left+yard.bunny.x;a.mochiTop=area.Bottom-mini.Height-yard.bunny.y;}
@@ -668,7 +668,7 @@ public partial class Cat {
  void PaintPet(Player art,Kitten k,Window w,int coat){
   art.coat=coat;art.pet=k;art.t=yard.elapsed;art.game=yard.game;art.InvalidateVisual();
   double hop=art.rabbit&&yard.game!=Game.Perch&&k.grip==0?k.Hop*mini.Width*.064:0;
-  Place(w,Bounds().Left+k.x,Bounds().Bottom-w.Height-k.y-hop);
+  Place(w,ground.Left+k.x,ground.Bottom-w.Height-k.y-hop);
  }
  void Companion(Pet who,ref Window w,ref Player art,ref Border update){
   Kitten pet=yard.Animal(who);
@@ -682,7 +682,7 @@ public partial class Cat {
    w.ShowActivated=false;if(forestTest)w.Opacity=0;
    art=new Player{second=!rabbit,rabbit=rabbit,Cursor=Cursors.Hand,
      ToolTip=rabbit?"Mochi · double-tap for focus settings or right-click for quick actions":"Pip · pat, double-tap for a huff or triple-tap for a paw swipe"};
-   var scene=new Grid();scene.Children.Add(art);scene.Children.Add(update=UpdateMark());
+   var scene=new Grid{ClipToBounds=true};scene.Children.Add(art);scene.Children.Add(update=UpdateMark());
    update.Visibility=misoUpdate.Visibility;
    w.Content=scene;
    if(!rabbit)TrackStar(w);
@@ -690,7 +690,7 @@ public partial class Cat {
    w.MouseRightButtonUp+=delegate{Menu(who);};
   }
   w.Width=mini.Width;w.Height=mini.Height;w.Topmost=a.onTop;
-  art.Height=lead.ActualHeight>0?lead.ActualHeight:mini.Height-26;art.VerticalAlignment=VerticalAlignment.Top;
+  FitSprite(art,mini.Width/76,57);
   PaintPet(art,pet,w,(a.coat+2)%5);
   if(!w.IsVisible)w.Show();
  }
@@ -699,11 +699,12 @@ public partial class Cat {
    (yard.game==Game.Perch||yard.game==Game.Stroll&&k.y==0);
   var p=over?Mouse.GetPosition(window):new Point();
   double unit=mini.Width/76;
-  k.Pointer(dt,k.facing<0?76-p.X/unit:p.X/unit,p.Y/unit,over);
+  k.Pointer(dt,k.facing<0?76-p.X/unit:p.X/unit,(p.Y-ThoughtHeight)/unit,over&&p.Y>=ThoughtHeight);
  }
  void Advance(){
   if(!CanPlay()){StopPlay();return;}
   double dt=Math.Min(playClock.Interval.TotalMilliseconds>80?.12:.055,playback.Elapsed.TotalSeconds);playback.Restart();
+  ReadFloor();
   if(menuOpen||clicked||throwing||checkIn!=null)return;
   // Resting cats only need the sprite cadence. Wake immediately on a tap.
   playClock.Interval=TimeSpan.FromMilliseconds(yard.Quiet?88:16);
@@ -747,7 +748,8 @@ public partial class Cat {
    }
    toyArt.Width=toyArt.Height=yard.Watching?Fit(mini.Width*.23,18,32):Yard.BallSize(mini.Width);
    toy.Opacity=forestTest?0:opacity;
-   Place(toy,Bounds().Left+x-17,Bounds().Bottom-y-17);
+   toy.Height=yard.Watching?34:Yard.BallSize(mini.Width);
+   Place(toy,ground.Left+x-17,ground.Bottom-y-toy.Height/2);
    if(!toy.IsVisible)toy.Show();
   }else if(toy!=null&&toy.IsVisible)toy.Hide();
  }
@@ -814,7 +816,7 @@ public partial class Cat {
    toy.ReleaseMouseCapture();
    if(!moved){BeginPlay(yard.Watching?Game.Stalk:Game.Chase);return;}
    double scale=speed.Release(Seconds());
-   yard.Toss(toy.Left+17-Bounds().Left-mini.Width/2,Bounds().Bottom-toy.Top-17-Yard.BallFloor(mini.Width),
+   yard.Toss(toy.Left+17-ground.Left-mini.Width/2,ground.Bottom-toy.Top-toy.Height/2-Yard.BallFloor(mini.Width),
     speed.vx*scale,speed.vy*scale,Range,Floor,mini.Width);
   };
   toy.LostMouseCapture+=delegate{throwing=false;};
@@ -857,7 +859,7 @@ public partial class Cat {
  void Drop(Window w,Pet who,double vx=0,double vy=0){
   if(playing){
    var k=yard.Animal(who);
-   k.x=w.Left-Bounds().Left;k.y=Bounds().Bottom-w.Height-w.Top;
+   k.x=w.Left-ground.Left;k.y=ground.Bottom-w.Height-w.Top;
    k.Plant();
    if(!a.roam){RememberSpots();SavePetChoices();}
    else{

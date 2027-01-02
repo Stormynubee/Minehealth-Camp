@@ -110,6 +110,7 @@ public partial class Cat {
   if(miniPet!=null){
    if(p==0&&mini!=null&&mini.IsMouseOver){var x=Mouse.GetPosition(miniPet).X; p=x<miniPet.ActualWidth*.45?7:8;}
    miniPet.Source=Frame(a.coat,p,frame);
+   FitSprite(miniPet,PetScale(a.size),p==1?59:p==3&&frame==0?56:55);
   }
   if(roomPet!=null)roomPet.Source=Frame(a.coat,p,frame);
  }
@@ -202,7 +203,7 @@ public partial class Cat {
    }
    var mode=page==7?"Focus coach":Coaching?"Mochi · "+CoachState():!a.monitor?"Watch off":a.snooze>e.time?"Snoozed until "+Engine.India(a.snooze).ToString("HH:mm"):e.OnDuty?"Watching app names":"Watch resting";
    if(subtitle!=null)subtitle.Text=mode+"  ·  "+e.ist.ToString("HH:mm")+" IST";
-   if(miniLabel!=null)miniLabel.Text=((Coaching?CoachSession()!="":e.OnDuty)?"●  ":"")+ (e.Kind=="free"?a.name:a.paused>0?"Paused":Engine.Stamp(e.Left));
+   if(miniLabel!=null)miniLabel.Text=((Coaching?CoachSession()!="":e.OnDuty)?"●  ":"")+ (e.Kind=="free"?a.name:a.paused>0?"Paused":(e.Kind=="rest"||e.Kind=="break"?"Rest ":"Work ")+Engine.Stamp(e.Left));
    ForestRefresh();
    if(e.time>noticeTo&&notice!=null)notice.Visibility=Visibility.Collapsed;
    if(e.time>balloonTo&&bubble!=null)bubble.Hide();

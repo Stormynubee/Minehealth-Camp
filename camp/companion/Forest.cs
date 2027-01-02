@@ -82,7 +82,7 @@ public partial class Cat {
     badge.ToolTip=Seeds[seed]+"  \u00b7  Open forest";
   }
   if(miniLabel!=null&&v.phase!="idle")
-   miniLabel.Text=(v.joint?"Duo ":v.phase=="rest"?"Rest ":v.end==0?"Paused ":"")+Engine.Stamp(TimeLeft(v,e.time));
+   miniLabel.Text=(v.end==0?"Paused ":v.phase=="rest"?"Rest ":v.joint?"Duo ":"Work ")+Engine.Stamp(TimeLeft(v,e.time));
  }
  void DrawForest(){
   forestFrame=(forestFrame+1)%30000;

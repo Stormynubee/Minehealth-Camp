@@ -234,7 +234,7 @@ The color emoji artwork uses Twemoji (CC BY 4.0). The two meows adapt [Dan Crosb
 
 In Miso 3.7.36, walking, toys and reactions share a clock that runs about 18% slower than in 3.7.35. The pets hold poses longer and take longer breaks between games. Each cat turns, blinks and swishes its tail independently. Hover to pause a walking group briefly and give a pet a pat.
 
-Open **Miso-3.7.0.exe** from the latest Boss Trail Windows ZIP. Hide the study panel with the dash button. Miso walks along the bottom of your Windows work area, stalks butterflies and naps. Click the name tag to reopen the panel.
+Open **Miso-3.7.0.exe** from the latest Boss Trail Windows ZIP. Hide the study panel with the dash button. Miso, Pip and Mochi walk along the bottom of the primary display. They move up with the Windows taskbar when it appears and back down when it hides. A fixed taskbar stays below their paws. Click the cream thought cloud above Miso to reopen the panel. The cloud shows the name or current timer.
 
 - Choose **Stay here** or check **Stay here · animate in place** under **Pet & phone**. Drag each pet to its own spot. Stopping a jump, slide or climb plants the pets immediately, even if you place them above the taskbar. They breathe, blink, groom, follow little butterflies and nap. The cats also knead and yawn. Hover near a front paw for a brief reach. Moving the pointer away lets the paw settle.
 - Choose **Butterfly** while staying in place for a visitor at each pet’s spot. When roaming, the pets watch a shared butterfly and spring up a beat apart. **Head pats**, **Tricks** and **Nap** respect fixed positions.

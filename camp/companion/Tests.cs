@@ -266,7 +266,7 @@ public partial class Cat {
   c.pipUpdate=c.UpdateMark();c.bunnyUpdate=c.UpdateMark();
   c.MarkUpdate(true);
   Require(new[]{c.misoUpdate,c.pipUpdate,c.bunnyUpdate}.All(mark=>mark.Visibility==Visibility.Visible&&mark.Child is Button),"pet update controls");
-  Draw((UIElement)c.mini.Content,152,146,"update-mark");
+  Draw((UIElement)c.mini.Content,(int)c.mini.Width,(int)c.mini.Height,"update-mark");
 #if CAMP_UPDATES
   NativeUpdate.Available=NativeUpdate.Current+1;
   ((Button)c.pipUpdate.Child).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -612,8 +612,48 @@ public partial class Cat {
    Require(art.VisiblePixels()>800,"empty cat frame "+frame);
   }
  }
+ static void CheckFloor(){
+  var screen=new Int32Rect(0,0,1920,1080);
+  foreach(double scale in new[]{1,1.25,1.5,2}){
+   var work=new Rect(0,0,1920/scale,1080/scale);
+   foreach(int visible in new[]{2,12,38,60,38,12,2}){
+    var tray=new TrayRect{top=1080-visible,right=1920,bottom=1140-visible};
+    var area=WalkingArea(work,work.Height,screen,tray);
+    Require(Math.Abs(area.Bottom*scale-tray.top)<.01,"auto-hide taskbar follows reveal and retract");
+   }
+   var fixedArea=new Rect(0,0,1920/scale,1020/scale);
+   Require(WalkingArea(fixedArea,work.Height,screen,new TrayRect{top=1020,bottom=1080,right=1920})==fixedArea,"fixed taskbar counted once");
+   Require(WalkingArea(fixedArea,work.Height,screen,new TrayRect())==fixedArea,"shell restart fallback");
+   Require(WalkingArea(work,work.Height,screen,new TrayRect{right=64,bottom=1080})==work,"side taskbar");
+  }
+  var pet=new Cat(true);pet.MakeMini(true);
+  foreach(int size in new[]{4,3,0,1,2}){
+   pet.a.size=size;pet.ResizeCat();
+   int w=(int)Math.Round(pet.mini.Width),h=(int)Math.Round(pet.mini.Height);
+   pet.e.Begin("focus",25);pet.Refresh();
+   Require(pet.miniLabel.Text.StartsWith("Work "),"work thought");
+   pet.e.Begin("break",5);pet.Refresh();
+   Require(pet.miniLabel.Text.StartsWith("Rest "),"rest thought");
+   foreach(int who in new[]{0,1,2}){
+    var art=new Player{pet=new Kitten(),rabbit=who==2,second=who==1,game=Game.Stroll,coat=who*2};
+    FitSprite(art,PetScale(size),57);
+    Grid frame=new Grid{ClipToBounds=true};
+    frame.Children.Add(art);
+    if(who==0){frame.Children.Add(pet.Thought());pet.miniLabel.Text="Rest 19:21";}
+    Draw(frame,w,h,"floor-"+size+"-"+who);
+    for(int phase=0;phase<(who==2?1:32);phase++){
+     art.pet.step=phase/32.0;art.pet.pace=who==2?0:1;
+     art.InvalidateVisual();frame.UpdateLayout();
+     var bmp=new RenderTargetBitmap(w,h,96,96,PixelFormats.Pbgra32);bmp.Render(frame);
+     var bottom=new byte[w*2*4];bmp.CopyPixels(new Int32Rect(0,h-2,w,2),bottom,w*4,0);
+     Require(bottom.Any(v=>v!=0),"planted toes at floor "+size+" "+who+" "+phase);
+    }
+   }
+  }
+  pet.mini.Close();
+ }
  static void CheckPlayground(){
-  CheckThrows();CheckClimb();
+  CheckFloor();CheckThrows();CheckClimb();
   CheckPetChoices();
   CheckPetReactions();
   CheckTiming();
@@ -666,7 +706,15 @@ public partial class Cat {
   choose("Invite Pip");c.Advance();
   Require(c.playing&&c.friendWindow.IsVisible&&c.lead.Visibility==Visibility.Visible,"spawn Pip");
   Require(c.bunnyWindow.IsVisible&&c.bunnyArt.rabbit,"spawn Mochi");
-  c.MarkUpdate(true);Require(c.bunnyUpdate.IsVisible&&c.pipUpdate.IsVisible,"update all pets");c.MarkUpdate(false);
+  c.MarkUpdate(true);Require(c.bunnyUpdate.IsVisible&&c.pipUpdate.IsVisible,"update all pets");
+  foreach(int rise in new[]{0,12,48,12,0}){
+   c.ground=c.Bounds();c.ground.Height-=rise;c.nextFloorRead=Double.MaxValue;
+   foreach(var k in new[]{c.yard.cat,c.yard.pal,c.yard.bunny}){k.Plant();k.y=0;}
+   c.yard.Start(Game.Perch,c.Range);c.Advance();
+   foreach(var w in new[]{c.mini,c.friendWindow,c.bunnyWindow})
+    Require(Math.Abs(w.Top+w.Height-c.ground.Bottom)<1,"group follows taskbar with update badges");
+  }
+  c.nextFloorRead=0;c.MarkUpdate(false);
   c.bunnyWindow.Top=c.Bounds().Top;c.Drop(c.bunnyWindow,Pet.Mochi);
   Require(c.yard.bunny.y==c.Floor,"drop bunny");
   choose("Hide Mochi");c.Advance();Require(!c.bunnyWindow.IsVisible&&c.friendWindow.IsVisible,"hide only bunny");
@@ -909,7 +957,7 @@ public partial class Cat {
     var duo=forest.Page(5);forest.Refresh();Draw(duo,432,708,"together");
     forest.MakeMini(true);forest.Refresh();
     Require(forest.badge.Visibility==Visibility.Visible,"floating tree");
-    Draw((UIElement)forest.mini.Content,152,146,"mini-tree");
+    Draw((UIElement)forest.mini.Content,(int)forest.mini.Width,(int)forest.mini.Height,"mini-tree");
     forest.Petal("leaf");Require(forest.action==4&&forest.previewEnd>Engine.Now(),"leaf received");
     forest.Petal("local");Require(forest.action==2,"local nudge");
     forest.Petal("reaction");Require(forest.action==4,"foreground reaction");
@@ -919,7 +967,7 @@ public partial class Cat {
     full.Width=432;full.Height=708;full.HorizontalAlignment=HorizontalAlignment.Left;full.Margin=new Thickness(16,0,0,0);
     shot.Children.Add(full);
     var small=(FrameworkElement)forest.mini.Content;forest.mini.Content=null;
-    small.Width=152;small.Height=146;small.HorizontalAlignment=HorizontalAlignment.Center;
+    small.Width=forest.mini.Width;small.Height=forest.mini.Height;small.HorizontalAlignment=HorizontalAlignment.Center;
     var pop=forest.PetalCard("drift","fixture");
     var right=Stack(T("Miso",38,White,true,true),Gap(6),T("FOCUS FOREST",14,Mint,true,true),Gap(43),pop,small);
     right.Width=277;right.VerticalAlignment=VerticalAlignment.Center;right.HorizontalAlignment=HorizontalAlignment.Right;right.Margin=new Thickness(0,0,32,0);

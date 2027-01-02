@@ -192,7 +192,15 @@ public partial class Cat {
    double walk=pet.pace*(1-air)*(1-rest);
    double dir=front?1:-1;
    int x=hip+(near?0:5)+R(Plant(phase)*Kitten.Stride*walk+dir*(rest*2+air*(near?6:1))+swat*22);
-   int foot=R(53-(near?0:2)-lift*5*walk-air*(near?5:8)-swat*(game==Game.Catch||game==Game.Chase?5:11));
+   // As the near paw lifts, carry the weight on its opposite paw.
+   // Otherwise both visible feet clear the floor during part of a stride.
+   double depth=near?0:2;
+   if(!near&&walk>0){
+    double opposite=(phase+.5)%1;
+    double rise=5*walk*Math.Sin(Math.PI*Fit((opposite-.56)/.44,0,1));
+    depth*=1-Fit(rise*2,0,1);
+   }
+   int foot=R(53-depth-lift*5*walk-air*(near?5:8)-swat*(game==Game.Catch||game==Game.Chase?5:11));
    if(front){
     x+=R((px-x)*pose);foot+=R((py-foot)*pose);
     hip+=R(((near?46:29)-hip)*pose);
