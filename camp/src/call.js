@@ -1,6 +1,7 @@
 // Self contained for the isolated WebView2 window and Android's web bundle.
 const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')
 const icons={
+ devices:'M3 7h4m4 0h10M3 17h10m4 0h4 M7 5h4v4H7z M13 15h4v4h-4z',
  mic:'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0Z M5 11v1a7 7 0 0 0 14 0v-1 M12 19v3',
  audio:'M3 15v-3a9 9 0 0 1 18 0v3 M3 14h4v7H5a2 2 0 0 1-2-2Z M21 14h-4v7h2a2 2 0 0 0 2-2Z',
  camera:'M3 5h11a1 1 0 0 1 1 1v12H3Z M15 10l6-4v12l-6-4Z',
@@ -37,13 +38,30 @@ button[aria-pressed=true] svg{background:#ffe6e7;color:#942747}
 .showing section{visibility:hidden}.showing .hint{background:#141426d9;padding:5px 12px;border-radius:15px;width:fit-content}
 .play{background:#353750;border-radius:20px;padding:10px 18px;margin:0 auto 10px}
 @media(max-height:460px){header{padding:6px 14px}footer{padding:7px}h1{margin:12px 0 4px}.moon{width:52px}.self{bottom:91px}svg{width:43px;height:43px;padding:10px}.hint{margin-bottom:4px}}
+.devices{flex-direction:row;align-items:center;min-width:40px;padding:0 12px 0 0;background:#393b54;border-radius:22px;gap:0}
+.devices svg{width:40px;height:40px;padding:9px}
+.devices[aria-expanded=true],.devices[aria-expanded=true] svg{background:#a9f3df;color:#153038}
+.inputs{position:absolute;z-index:3;right:14px;top:76px;max-height:calc(100% - 196px);overflow:auto;width:min(342px,100% - 28px);padding:16px;background:#26253c;border:1px solid #ffffff26;border-radius:22px;box-shadow:0 14px 46px #09081985}
+.inputs div{display:flex;align-items:center;justify-content:space-between;font-size:16px}
+.inputs button{color:#a9f3df;padding:9px;background:#334049;border-radius:18px}
+.inputs label{display:block;margin-top:12px;color:#dad4ed;font-size:13px}
+.inputs select{display:block;width:100%;height:44px;border-radius:12px;background:#16172a;color:white;border:1px solid #ffffff36;padding:0 10px;margin-top:5px;text-overflow:ellipsis;font:14px system-ui}
+.inputs small:not(:empty){display:block;color:#ffe4b7;margin-top:10px}
+@media(max-width:460px){header{padding:10px;gap:6px}.devices{padding:0}.devices span{display:none}.stats{max-width:84px;text-align:right}.inputs{top:66px}}
+@media(max-height:460px){.inputs{top:8px;max-height:calc(100% - 100px)}}
 @media(max-height:335px){.moon{display:none}h1{margin:0}}
 `
 export function mountCall(root,{start,send,close,minimize,active=()=>{},label=()=>{}}){
  const shadow=root.shadowRoot||root.attachShadow({mode:'open'})
  shadow.innerHTML=`<style>${css}</style><main>
  <header><i class="dot"></i><div><b>Moonrise</b><small class="state" role="status"></small></div>
- <small class="stats"></small><button class="min" aria-label="Minimize call">${icon('small')}</button></header>
+ <small class="stats"></small>
+ <button class="devices" aria-label="Devices" title="Devices" aria-controls="inputs" aria-expanded="false" hidden>${icon('devices')}<span>Devices</span></button><button class="min" aria-label="Minimize call">${icon('small')}</button></header>
+ <aside class="inputs" id="inputs" aria-label="Call devices" hidden>
+ <div><b>Call devices</b><button class="done">Done</button></div>
+ <label>Microphone<select class="microphones"></select></label>
+ <label>Camera<select class="cameras"></select></label>
+ <small role="status"></small></aside>
  <video class="remote" autoplay playsinline hidden></video><audio autoplay></audio>
  <section><div class="moon"></div><h1></h1><p></p></section>
  <video class="self" autoplay playsinline muted hidden></video>
@@ -55,7 +73,7 @@ export function mountCall(root,{start,send,close,minimize,active=()=>{},label=()
  local.muted=remote.muted=true
  const caller=start!=='incoming',me=token(),created=Date.now()
  let id=caller?token():'',peer='',video=start==='video',phase=caller?'starting':'waiting'
- let pc,stream,channel,cameraSender,readyAt=0,downAt=0,lastRing=0,lastRetry=0,stats='',remoteMuted=false,remoteDeaf=false,remoteCamera=false
+ let pc,stream,channel,micSender,cameraSender,readyAt=0,downAt=0,lastRing=0,lastRetry=0,stats='',remoteMuted=false,remoteDeaf=false,remoteCamera=false
  let muted=false,deaf=false,busy=false,finished=false,disposed=false,timer,closeTimer,ringTone,ringTimer
  let serial=Promise.resolve(),sequence=0,revision=0,remoteRevision=0
  const pending=new Map(),seen=new Set(),candidates=[]
@@ -95,6 +113,7 @@ export function mountCall(root,{start,send,close,minimize,active=()=>{},label=()
   const detail=remoteDeaf?'Partner deafened':remoteMuted?'Partner muted':video&&!remoteCamera?'Partner’s camera is off':'Connected with your partner'
   get('p').textContent=incoming?(video?'Answer with microphone and camera':'Answer with microphone only'):live?detail:phase==='ringing'?'Waiting for your partner to answer':phase==='ended'?'':mode
   get('header b').textContent=showRemote&&(remoteMuted||remoteDeaf)?detail:'Moonrise'
+  get('.devices').hidden=!stream||finished
   get('.min').hidden=!minimize||incoming||finished
   control('answer',incoming&&'Answer','Answer')
   control('decline',incoming&&'Decline','Decline')
@@ -124,6 +143,9 @@ export function mountCall(root,{start,send,close,minimize,active=()=>{},label=()
   if(finished)return
   const decline=phase==='incoming'
   finished=true
+  navigator.mediaDevices?.removeEventListener('devicechange',refreshDevices)
+  panel.hidden=true
+  pendingTrack?.stop()
   if(notify&&id){
    try{if(channel?.readyState==='open')channel.send('bye')}catch{}
    message(decline?'decline':'bye')
@@ -139,6 +161,7 @@ export function mountCall(root,{start,send,close,minimize,active=()=>{},label=()
  function setMedia(){
   if(!stream||finished)return
   for(const track of stream.getAudioTracks())track.enabled=!muted&&!deaf
+  if(pendingTrack?.kind==='audio')pendingTrack.enabled=!muted&&!deaf
   audio.muted=deaf
   const status={muted:muted||deaf,deaf,camera:!!camera()}
   if(channel?.readyState==='open')channel.send(JSON.stringify(status))
@@ -148,15 +171,19 @@ export function mountCall(root,{start,send,close,minimize,active=()=>{},label=()
  function partner(status){
   remoteMuted=status.muted===true;remoteDeaf=status.deaf===true;remoteCamera=status.camera===true;show()
  }
+ const micOptions={echoCancellation:true,noiseSuppression:true,autoGainControl:true}
  const constraints={width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24,max:30},facingMode:'user'}
  async function capture(){
   phase='starting';silence();show()
   active(true,video)
   try{
-   const media=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:video?constraints:false})
+   const media=await navigator.mediaDevices.getUserMedia({audio:micOptions,video:video?constraints:false})
    if(finished){media.getTracks().forEach(t=>t.stop());return}
    stream=media
-   stream.getAudioTracks()[0].onended=()=>finish('Microphone disconnected.')
+   watchMic(stream.getAudioTracks()[0])
+   cameraId=camera()?.getSettings().deviceId||''
+   cameras.parentElement.hidden=!video
+   navigator.mediaDevices.addEventListener('devicechange',refreshDevices)
    local.srcObject=stream
    if(camera())camera().onended=setMedia
    phase=caller?'ringing':'joining'
@@ -200,6 +227,7 @@ export function mountCall(root,{start,send,close,minimize,active=()=>{},label=()
   for(const t of stream.getTracks()){
    const sender=pc.addTrack(t,stream)
    if(t.kind==='video')cameraSender=sender
+    else micSender=sender
   }
   if(video&&!cameraSender)cameraSender=pc.addTransceiver('video',{direction:'sendrecv'}).sender
   phase='joining';show()
@@ -320,24 +348,113 @@ export function mountCall(root,{start,send,close,minimize,active=()=>{},label=()
  get('.end').onclick=()=>finished?close():finish()
  get('.mic').onclick=()=>{muted=!muted;setMedia()}
  get('.audio').onclick=()=>{deaf=!deaf;setMedia()}
- get('.camera').onclick=async()=>{
-  if(busy||finished)return
-  busy=true
+ const panel=get('.inputs'),devices=get('.devices'),microphones=get('.microphones'),cameras=get('.cameras')
+ const note=get('.inputs small'),mediaDevices=navigator.mediaDevices
+ let cameraId='',pendingTrack,listing=0
+ function watchMic(track){
+  track.onended=()=>{
+   if(finished||track!==stream.getAudioTracks()[0])return
+   muted=true
+   hint('Microphone disconnected. Choose another in Devices, then unmute.')
+   setMedia();refreshDevices()
+  }
+ }
+ async function refreshDevices(){
+  if(panel.hidden||finished||busy)return
+  const request=++listing
   try{
-   const old=camera()
-   if(old){
-    old.stop();stream.removeTrack(old)
+   const list=await mediaDevices.enumerateDevices()
+   if(request!==listing||finished||busy||panel.hidden)return
+   function fill(select,kind,current,name){
+    const inputs=list.filter(d=>d.kind===kind&&d.deviceId)
+    select.replaceChildren(...inputs.map((d,i)=>new Option(d.label||name+' '+(i+1),d.deviceId)))
+    if(!inputs.some(d=>d.deviceId===current)){
+     const placeholder=new Option(inputs.length?'Choose '+name.toLowerCase():'None available','')
+     placeholder.disabled=true
+     select.prepend(placeholder)
+     current=''
+    }
+    select.value=current
+    select.disabled=!inputs.length
+   }
+   const mic=stream.getAudioTracks()[0]
+   fill(microphones,'audioinput',mic?.readyState==='live'?mic.getSettings().deviceId:'','Microphone')
+   if(video)fill(cameras,'videoinput',cameraId,'Camera')
+  }catch{if(!finished)note.textContent='Could not list devices. Check device permissions.'}
+ }
+ function toggleDevices(open){
+  panel.hidden=!open
+  devices.setAttribute('aria-expanded',String(open))
+  if(open){
+   note.textContent=video&&!camera()?'Your selection applies when you turn the camera on.':''
+   refreshDevices();get('.done').focus()
+  }else devices.focus()
+ }
+ devices.onclick=()=>toggleDevices(panel.hidden)
+ get('.done').onclick=()=>toggleDevices(false)
+ shadow.onkeydown=e=>{
+  if(e.key==='Escape'&&!panel.hidden){e.preventDefault();toggleDevices(false)}
+ }
+ async function switchInput(kind,deviceId){
+  if(busy||finished)return
+  const visual=kind==='video'
+  const old=visual?camera():stream.getAudioTracks()[0]
+  busy=true;listing++
+  microphones.disabled=cameras.disabled=get('.camera').disabled=true
+  note.textContent='Switching…'
+  let next
+  try{
+   if(visual&&deviceId===null){
+    old?.stop()
+    if(old)stream.removeTrack(old)
     if(cameraSender)await cameraSender.replaceTrack(null)
    }else{
-    const next=(await navigator.mediaDevices.getUserMedia({video:constraints})).getVideoTracks()[0]
+    const options={...(visual?constraints:micOptions)}
+    if(deviceId)options.deviceId={exact:deviceId}
+    const acquire=()=>mediaDevices.getUserMedia({[kind]:options})
+    let media
+    try{media=await acquire()}catch(error){
+     // Some phone cameras cannot be opened while a different lens is active.
+     if(finished||!visual||!old||error.name!=='NotReadableError')throw error
+     old.stop()
+     media=await acquire()
+    }
+    next=media.getTracks()[0]
     if(finished){next.stop();return}
-    try{if(cameraSender)await cameraSender.replaceTrack(next)}catch(e){next.stop();throw e}
-    next.onended=setMedia;stream.addTrack(next)
+    pendingTrack=next
+    if(!visual)next.enabled=!muted&&!deaf
+    const sender=visual?cameraSender:micSender
+    if(sender)await sender.replaceTrack(next)
+    if(finished){next.stop();return}
+    if(old){old.onended=null;old.stop();stream.removeTrack(old)}
+    stream.addTrack(next)
+    if(visual){
+     cameraId=next.getSettings().deviceId||deviceId
+     next.onended=setMedia
+    }else watchMic(next)
    }
-   local.srcObject=stream;hint()
-  }catch{hint('Camera unavailable. You can keep talking.')}
-  finally{busy=false;setMedia()}
+   if(visual)local.srcObject=stream
+   note.textContent='';hint()
+  }catch{
+   next?.stop()
+   if(!finished){
+    const error=visual?'Camera unavailable. Try another camera.':'Microphone unavailable. Try another microphone.'
+    note.textContent=error;hint(error)
+   }
+  }finally{
+   pendingTrack=null;busy=false
+   if(!finished){get('.camera').disabled=false;setMedia();refreshDevices()}
+  }
  }
+ microphones.onchange=()=>switchInput('audio',microphones.value)
+ cameras.onchange=()=>{
+  if(camera())switchInput('video',cameras.value)
+  else{
+   cameraId=cameras.value
+   note.textContent='Camera stays off until you turn it on.'
+  }
+ }
+ get('.camera').onclick=()=>switchInput('video',camera()?null:cameraId)
  show()
  timer=setInterval(tick,400)
  if(caller)capture()

@@ -89,6 +89,10 @@ def device(side):
         const capture=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
         navigator.mediaDevices.getUserMedia=async constraints=>{
           requests.push(constraints)
+          if(window.denyNext){
+            window.denyNext=false
+            throw new DOMException('Unavailable','NotAllowedError')
+          }
           const stream=await capture(constraints)
           tracks.push(...stream.getTracks())
           return stream
@@ -138,6 +142,28 @@ def media(page, video):
     assert page.evaluate("activeTracks('video').some(t=>t.enabled)") == video
 
 
+def switch(page, call, kind, off=False):
+    select = call.get_by_role('combobox', name='Microphone' if kind=='audio' else 'Camera')
+    expect(select).to_be_enabled()
+    select.locator('option').first.wait_for(state='attached')
+    selected = select.input_value()
+    options = select.evaluate('(el)=>Array.from(el.options,o=>o.value).filter(Boolean)')
+    assert len(options)>=2, (kind, options)
+    device = next(value for value in options if value!=selected)
+    count = page.evaluate('requests.length')
+    select.select_option(device)
+    if off:
+        assert page.evaluate('requests.length')==count
+        assert page.evaluate("activeTracks('video').length===0")
+    else:
+        page.wait_for_function("""([kind,id])=>{
+            const live=activeTracks(kind)
+            return live.length===1 && live[0].getSettings().deviceId===id &&
+              peers.at(-1).getSenders().some(s=>s.track===live[0])
+        }""",arg=[kind,device])
+    return device
+
+
 def finished():
     for page in (host, guest):
         expect(page.locator('dialog.moonCall')).to_be_hidden()
@@ -149,7 +175,7 @@ def finished():
 
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.environ.get('CHROME'), args=[
-        '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream',
+        '--use-fake-device-for-media-stream=device-count=2', '--use-fake-ui-for-media-stream',
         '--autoplay-policy=no-user-gesture-required'])
     host = device('host')
     guest = device('guest')
@@ -163,6 +189,18 @@ with sync_playwright() as playwright:
     button(call, 'Mute microphone').click()
     host.wait_for_function("()=>activeTracks('audio').every(t=>!t.enabled)")
     expect(incoming.get_by_text('Partner muted',exact=True)).to_be_visible()
+    button(call, 'Devices').click()
+    expect(call.get_by_role('combobox',name='Camera')).to_be_hidden()
+    chosen_mic = switch(host, call, 'audio')
+    mic = call.get_by_role('combobox',name='Microphone')
+    host.evaluate('window.denyNext=true')
+    mic.select_option(mic.evaluate('el=>Array.from(el.options).find(o=>o.value && !o.selected).value'))
+    expect(call.locator('.inputs small')).to_contain_text('Microphone unavailable')
+    expect(mic).to_have_value(chosen_mic)
+    assert host.evaluate("activeTracks('audio')[0].getSettings().deviceId")==chosen_mic
+    host.evaluate("navigator.mediaDevices.dispatchEvent(new Event('devicechange'))")
+    assert host.evaluate("activeTracks('audio').every(t=>!t.enabled)")
+    button(call, 'Done').click()
     button(call, 'Unmute microphone').click()
     host.wait_for_function("()=>activeTracks('audio').some(t=>t.enabled)")
     button(call, 'Deafen').click()
@@ -177,7 +215,7 @@ with sync_playwright() as playwright:
     button(host, 'Return to call').click()
     button(call, 'End call').click()
     finished()
-    print('PASS voice, incoming privacy, mute, deafen, minimize, return and cleanup')
+    print('PASS voice, muted mic switch, denied switch rollback, incoming privacy, mute, deafen, minimize, return and cleanup')
 
     incoming = invite(guest, host, 'Video')
     button(incoming, 'Answer').click()
@@ -185,15 +223,23 @@ with sync_playwright() as playwright:
         media(page, True)
     remote = guest.locator('dialog.moonCall video.remote')
     expect(remote).to_be_visible()
+    button(incoming, 'Devices').click()
+    switch(host, incoming, 'video')
+    button(incoming, 'Done').click()
     button(incoming, 'Turn camera off').click()
     expect(remote).to_be_hidden()
     host.wait_for_function("()=>activeTracks('video').every(t=>!t.enabled)")
+    button(incoming, 'Devices').click()
+    chosen = switch(host, incoming, 'video', off=True)
+    button(incoming, 'Done').click()
     button(incoming, 'Turn camera on').click()
     host.wait_for_function("()=>activeTracks('video').some(t=>t.enabled)")
     expect(remote).to_be_visible()
+    assert host.evaluate("activeTracks('video')[0].getSettings().deviceId")==chosen
+    assert host.evaluate("peers.length")==2
     button(incoming, 'End call').click()
     finished()
-    print('PASS reverse call, two-way audio and video, camera controls and recipient hangup')
+    print('PASS reverse call, two-way audio and video, live and camera-off input changes and recipient hangup')
 
     before = guest.evaluate('requests.length')
     button(invite(host, guest, 'Video'), 'Decline').click()
