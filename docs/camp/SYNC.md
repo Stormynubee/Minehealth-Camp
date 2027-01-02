@@ -132,6 +132,8 @@ Update both devices to 3.7.59 with web build 47 or later. Keep Miso running on W
 
 Room carries the effect privately and keeps no chat entry. A send confirmation means the app accepted the effect. It cannot confirm that someone saw it. Invitations expire after 14 seconds. Mute Miso alerts to skip effects. Active shared focus and the breathing screen also suppress them. Blocking guest typing prevents new guest effects.
 
+Miso 3.7.61 on Windows reuses the same artwork throughout a shower and updates positions with the display. The count, timing and reduced motion option are unchanged. To compare Windows builds, run `camp/tests/gift_render.ps1 -Exe <path-to-Miso>` in a fresh Windows PowerShell process for each executable. This times software rendering at 1920 by 1080, including 168 pieces during the busiest part of a shower.
+
 ### Take a minute together
 
 In Moonrise, type or paste `/breathe` on its own and press **Enter** or **Send**. Leave Miso running on Windows or keep Camp in the foreground on a linked Android phone. Both people need the update (3.7.58 with web build 46 or newer) and a connected Room. The invitation fills the active Windows display or the foreground Android app, even with chat closed. During Moonpeek, Windows reserves room for the sharing controls. An untouched incoming invitation closes after a minute. The two screens use the same start time, so a device that takes a few seconds to connect joins partway through. Keep device clocks set automatically.

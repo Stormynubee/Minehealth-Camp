@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Forms=System.Windows.Forms;
 
@@ -82,30 +83,82 @@ public partial class Cat {
    SetWindowLong(h,GWL_EXSTYLE,GetWindowLong(h,GWL_EXSTYLE)|WS_EX_TRANSPARENT|WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE);
    PlaceReset(h,IntPtr.Zero,screen.Left,screen.Top,screen.Width,screen.Height,0x14);
   };
-  var clock=Stopwatch.StartNew();
-  var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(surface.still?2200:25)};
-  timer.Tick+=delegate{
-   double t=clock.Elapsed.TotalSeconds;
-   if(surface.still||t>=6||exiting||breathing!=null){sky.Close();return;}
-   surface.time=t;surface.InvalidateVisual();
+  // Rendering can pause while a desktop is covered. Keep a separate
+  // deadline so an invisible overlay cannot survive the six-second effect.
+  var timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(surface.still?2200:6000)};
+  timer.Tick+=delegate{sky.Close();};
+  var clock=new Stopwatch();
+  TimeSpan previous=TimeSpan.MinValue;
+  EventHandler render=delegate(object sender,EventArgs args){
+   var stamp=((RenderingEventArgs)args).RenderingTime;
+   if(stamp==previous)return;
+   previous=stamp;
+   double elapsed=clock.Elapsed.TotalSeconds;
+   if(elapsed>=6||exiting||breathing!=null){sky.Close();return;}
+   surface.SetTime(elapsed);
   };
-  sky.Closed+=delegate{timer.Stop();if(giftWindow==sky)giftWindow=null;};
-  sky.Show();timer.Start();
+  sky.Closed+=delegate{
+   CompositionTarget.Rendering-=render;
+   timer.Stop();
+   if(giftWindow==sky)giftWindow=null;
+  };
+  sky.Show();
+  clock.Start();
+  if(!surface.still)CompositionTarget.Rendering+=render;
+  timer.Start();
  }
  sealed class GiftSurface:FrameworkElement {
+  // Cache only the four shared sprites at two resolutions. Buttons retain
+  // the original vector paths, including their translucent highlights.
+  static readonly Dictionary<string,BitmapSource> tiles=new Dictionary<string,BitmapSource>();
+  static BitmapSource Sprite(string shape,bool dense){
+   string key=shape+(dense?"@2":"");
+   BitmapSource cached;
+   if(tiles.TryGetValue(key,out cached))return cached;
+   int side=(shape=="star"||shape=="petal"?64:160)*(dense?2:1);
+   var visual=new DrawingVisual();
+   using(var context=visual.RenderOpen()){
+    // Bake the constant translucency once. Only fades need a live opacity.
+    context.PushOpacity(shape=="star"?.84:.96);
+    context.DrawImage(GiftArt(shape),new Rect(0,0,side,side));
+    context.Pop();
+   }
+   var tile=new RenderTargetBitmap(side,side,96,96,PixelFormats.Pbgra32);
+   tile.Render(visual);
+   var pixels=new byte[side*side*4];
+   tile.CopyPixels(pixels,side*4,0);
+   var sprite=BitmapSource.Create(side,side,96,96,PixelFormats.Pbgra32,null,pixels,side*4);
+   sprite.Freeze();
+   return tiles[key]=sprite;
+  }
   sealed class Piece {
    public double x,y,delay,duration,phase,width,spin;
    public string shape;
-   public DrawingImage image;
+   public readonly MatrixTransform transform=new MatrixTransform();
+   public readonly DrawingVisual visual=new DrawingVisual();
+   public Piece(BitmapSource sprite){
+    visual.Transform=transform;
+    visual.Opacity=0;
+    RenderOptions.SetBitmapScalingMode(visual,BitmapScalingMode.Linear);
+    using(var dc=visual.RenderOpen())dc.DrawImage(sprite,new Rect(-.5,-.5,1,1));
+   }
   }
   readonly bool flowers;
   public readonly bool still;
-  public double time;
+  double time;
   Piece[] pieces;
-  public GiftSurface(bool blooms,bool reduced){flowers=blooms;still=reduced;}
+  readonly VisualCollection children;
+  protected override int VisualChildrenCount {get{return children.Count;}}
+  protected override Visual GetVisualChild(int index){return children[index];}
+  public GiftSurface(bool blooms,bool reduced){
+   flowers=blooms;still=reduced;
+   children=new VisualCollection(this);
+  }
   void Populate(int count,double aspect){
    int cols=Math.Max(1,(int)Math.Round(Math.Sqrt(count*aspect))),rows=(count+cols-1)/cols;
    pieces=new Piece[count*2];
+   var source=PresentationSource.FromVisual(this);
+   bool dense=source!=null&&source.CompositionTarget.TransformToDevice.M11>1.15;
    var random=new Random();
    Func<double> r=random.NextDouble;
    for(int i=0;i<pieces.Length;i++){
@@ -117,19 +170,33 @@ public partial class Cat {
      y=(row+.2+r()*.38)/rows;
     }
     string shape=small?(flowers&&i%3!=0?"petal":"star"):flowers?"bloom":"heart";
-    pieces[i]=new Piece{x=x,y=y,shape=shape,image=GiftArt(shape),
+    pieces[i]=new Piece(Sprite(shape,dense)){x=x,y=y,shape=shape,
      delay=flowers?.95*x+.68*(1-y)+r()*.55:r()*1.9,duration=2.7+r()*1.1,
      phase=r()*6.28,width=(.45+r()*.77)*(small?.36:1),spin=r()>.5?1:-1};
+    children.Add(pieces[i].visual);
    }
   }
-  protected override void OnRender(DrawingContext dc){
+  protected override Size ArrangeOverride(Size size){
+   if(size.Width>0&&size.Height>0){
+    double unit=Unit(size.Width,size.Height);
+    if(pieces==null)Populate(still?9:Math.Min(84,Math.Max(38,(int)Math.Round(size.Width*size.Height/(unit*unit)*.45))),size.Width/size.Height);
+    Position(size.Width,size.Height,unit);
+   }
+   return size;
+  }
+  static double Unit(double w,double h){return Math.Min(105,Math.Max(51,Math.Min(w,h)*.117));}
+  public void SetTime(double seconds){
+   time=seconds;
    double w=ActualWidth,h=ActualHeight;
-   if(w<=0||h<=0)return;
-   double size=Math.Min(105,Math.Max(51,Math.Min(w,h)*.117));
-   if(pieces==null)Populate(still?9:Math.Min(84,Math.Max(38,(int)Math.Round(w*h/(size*size)*.45))),w/h);
+   if(pieces!=null&&w>0&&h>0)Position(w,h,Unit(w,h));
+  }
+  void Position(double w,double h,double size){
    foreach(var p in pieces){
     double u=still?.4:(time-p.delay)/p.duration;
-    if(u<=0||u>=1)continue;
+    if(u<=0||u>=1){
+     if(p.visual.Opacity!=0)p.visual.Opacity=0;
+     continue;
+    }
     double wave=Math.Sin(u*6.28+p.phase),drift=Math.Sin(u*Math.PI);
     bool star=p.shape=="star",bloom=p.shape=="bloom";
     double alpha=Math.Min(1,Math.Min(u*7,(1-u)*4));
@@ -150,12 +217,9 @@ public partial class Cat {
      if(star)scale*=.68+.32*Math.Sin(u*19+p.phase);
     }
     double s=p.width*size*scale;
-    var transform=Matrix.Identity;
-    transform.Rotate(angle*180/Math.PI);transform.Translate(x,y);
-    dc.PushTransform(new MatrixTransform(transform));
-    dc.PushOpacity(alpha*(star?.84:.96));
-    dc.DrawImage(p.image,new Rect(-s*tilt/2,-s/2,s*tilt,s));
-    dc.Pop();dc.Pop();
+    double cos=s*Math.Cos(angle),sin=s*Math.Sin(angle);
+    p.transform.Matrix=new Matrix(cos*tilt,sin*tilt,-sin,cos,x,y);
+    if(p.visual.Opacity!=alpha)p.visual.Opacity=alpha;
    }
   }
  }

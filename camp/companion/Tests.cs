@@ -163,7 +163,21 @@ public partial class Cat {
    Require(sky!=null&&!sky.IsActive&&!sky.IsHitTestVisible,"passive gift");
    int flags=WS_EX_TRANSPARENT|WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW;
    Require((GetWindowLong(new System.Windows.Interop.WindowInteropHelper(sky).Handle,GWL_EXSTYLE)&flags)==flags,"click through gift");
-   Draw(new GiftSurface(kind=="flowers",false){time=2.35},1280,720,"gift-"+kind);
+   var effect=new GiftSurface(kind=="flowers",false);
+   effect.SetTime(2.35);
+   Draw(effect,1280,720,"gift-"+kind);
+   int count=VisualTreeHelper.GetChildrenCount(effect);
+   Require(count==2*(int)Math.Round(1280*720/Math.Pow(720*.117,2)*.45),"preserve gift density");
+   var first=(DrawingVisual)VisualTreeHelper.GetChild(effect,0);
+   var transform=(MatrixTransform)first.Transform;
+   Matrix start=transform.Matrix;
+   effect.SetTime(2.45);
+   Require(first.Opacity>0&&first.Transform==transform&&transform.Matrix!=start,"reused gift moves");
+   effect.SetTime(6);
+   for(int i=0;i<count;i++)Require(((DrawingVisual)VisualTreeHelper.GetChild(effect,i)).Opacity==0,"gift fades out");
+   var still=new GiftSurface(kind=="flowers",true);
+   still.Measure(new Size(1920,1080));still.Arrange(new Rect(0,0,1920,1080));
+   Require(VisualTreeHelper.GetChildrenCount(still)==18,"reduced motion gift");
    sky.Close();pchat.ApplyGift(delivery);
    Require(pchat.giftWindow==null&&pchat.question.Text=="draft","no duplicate or draft change");
   }
