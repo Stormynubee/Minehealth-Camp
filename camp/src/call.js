@@ -24,8 +24,24 @@ section{min-height:0;align-self:center;text-align:center;padding:0 16px}
 .moon:after{content:"✦";position:absolute;right:2%;top:19%;font-size:clamp(35px,10vh,75px);color:#ffe5ae}
 @media(prefers-reduced-motion:no-preference){.moon{animation:float 4s ease-in-out infinite alternate}@keyframes float{to{transform:translateY(-6px)}}}
 h1{font:400 clamp(25px,5.2vh,44px)/1.1 Georgia,serif;margin:32px 0 9px}p{margin:0;color:#e1daef}
-video{background:#111326;object-fit:contain}.remote{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
-.self{position:absolute;right:4%;bottom:125px;width:min(24%,185px);max-height:31%;object-fit:cover;border-radius:18px;transform:scaleX(-1);border:2px solid #fff5;box-shadow:0 8px 30px #0005}
+main{grid-template-columns:3% minmax(0,1fr) 3%}
+header,section,footer{grid-column:1/-1}
+.bounds{position:absolute;grid-area:2/2/3/3;inset:0;pointer-events:none}
+button.tile{position:absolute;display:block;overflow:hidden;padding:0;background:#111326;user-select:none;-webkit-tap-highlight-color:transparent}
+.tile video{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.self{transform:scaleX(-1)}
+.tile.hero{inset:0;width:100%;height:100%;z-index:-1;cursor:zoom-in}
+.tile.hero.focused{cursor:zoom-out}
+.partner.focused video,.preview video{object-fit:cover}
+.tile.preview{grid-area:2/2/3/3;z-index:1;top:var(--py,100%);left:var(--px,100%);transform:translate(calc(-1 * var(--px,100%)),calc(-1 * var(--py,100%)));width:clamp(100px,25%,200px);height:auto;aspect-ratio:var(--ratio,16/9);max-height:min(32vh,100%);border-radius:17px;border:2px solid #ffffff70;box-shadow:0 6px 24px #0006;touch-action:none;cursor:grab}
+.preview:active{cursor:grabbing}
+.tile:focus-visible{outline:3px solid #99ffe1;outline-offset:-4px}
+.tile span{display:none}
+.preview span{position:absolute;bottom:6px;left:6px;display:flex;align-items:center;gap:5px;padding:3px 7px;border-radius:20px;background:#101120bd;font-size:11px;pointer-events:none}
+.preview span:after{content:'↗';font-size:12px}
+button.restore{display:block;margin:0 auto 8px;font-size:12px;padding:8px 14px;border-radius:22px;background:#18172dd9;border:1px solid #ffffff42}
+@media(prefers-reduced-motion:no-preference){.hero video{animation:openView .2s ease-out}.preview video{animation:smallView .2s ease-out}
+@keyframes openView{from{scale:.96;opacity:.7}}@keyframes smallView{from{scale:1.08;opacity:.75}}}
 footer{padding:18px 8px 22px;background:linear-gradient(transparent,#0d0e1ad9);text-align:center}
 nav{display:flex;gap:clamp(6px,2vw,18px);justify-content:center}
 button{display:inline-flex;flex-direction:column;align-items:center;gap:5px;min-width:61px;border:none;background:none;color:#fff;font:600 12px/1.3 "Segoe UI",system-ui;cursor:pointer;padding:2px;touch-action:manipulation}
@@ -37,7 +53,7 @@ button[aria-pressed=true] svg{background:#ffe6e7;color:#942747}
 .hint{display:block;margin:0 auto 12px;max-width:92%;color:#ffe3bd}
 .showing section{visibility:hidden}.showing .hint{background:#141426d9;padding:5px 12px;border-radius:15px;width:fit-content}
 .play{background:#353750;border-radius:20px;padding:10px 18px;margin:0 auto 10px}
-@media(max-height:460px){header{padding:6px 14px}footer{padding:7px}h1{margin:12px 0 4px}.moon{width:52px}.self{bottom:91px}svg{width:43px;height:43px;padding:10px}.hint{margin-bottom:4px}}
+@media(max-height:460px){header{padding:6px 14px}footer{padding:7px}h1{margin:12px 0 4px}.moon{width:52px}svg{width:43px;height:43px;padding:10px}.hint{margin-bottom:4px}}
 .devices{flex-direction:row;align-items:center;min-width:40px;padding:0 12px 0 0;background:#393b54;border-radius:22px;gap:0}
 .devices svg{width:40px;height:40px;padding:9px}
 .devices[aria-expanded=true],.devices[aria-expanded=true] svg{background:#a9f3df;color:#153038}
@@ -62,10 +78,12 @@ export function mountCall(root,{start,send,close,minimize,active=()=>{},label=()
  <label>Microphone<select class="microphones"></select></label>
  <label>Camera<select class="cameras"></select></label>
  <small role="status"></small></aside>
- <video class="remote" autoplay playsinline hidden></video><audio autoplay></audio>
+ <div class="bounds"></div>
+ <button class="tile partner" hidden><video class="remote" autoplay playsinline></video><span>Partner</span></button><audio autoplay></audio>
  <section><div class="moon"></div><h1></h1><p></p></section>
- <video class="self" autoplay playsinline muted hidden></video>
+ <button class="tile mine" hidden><video class="self" autoplay playsinline muted></video><span>You</span></button>
  <footer><small class="hint" role="status" hidden></small><button class="play" hidden>Play audio</button>
+ <button class="restore" hidden>Restore layout</button>
  <nav>${['mic','audio','camera','answer','decline','end'].map(k=>'<button class="'+k+'" hidden></button>').join('')}</nav></footer>
  </main>`
  const get=s=>shadow.querySelector(s)
@@ -99,14 +117,75 @@ export function mountCall(root,{start,send,close,minimize,active=()=>{},label=()
  }
  function hint(text=''){get('.hint').textContent=text;get('.hint').hidden=!text}
  function camera(){return stream?.getVideoTracks().find(t=>t.readyState==='live')}
+ // Layout is local to this call. Keep both video elements attached to their
+ // original tracks so a swap never renegotiates or interrupts playback.
+ const stage=get('main'),mine=get('.mine'),theirs=get('.partner'),restore=get('.restore')
+ let focus='',x=1,y=1
+ function position(left,top){
+  x=Math.max(0,Math.min(1,left));y=Math.max(0,Math.min(1,top))
+  stage.style.setProperty('--px',x*100+'%')
+  stage.style.setProperty('--py',y*100+'%')
+ }
+ function resetLayout(){
+  focus='';position(1,1);show()
+ }
+ restore.onclick=resetLayout
+ function layout(on,showRemote,live){
+  if(!live||(!on&&focus==='mine')||(!showRemote&&focus==='partner'))focus=''
+  const enlarged=focus==='mine'
+  stage.classList.toggle('showing',showRemote||enlarged)
+  function tile(el,visible,preview,action){
+   el.hidden=!visible
+   el.classList.toggle('preview',preview)
+   el.classList.toggle('hero',!preview)
+   el.classList.toggle('focused',!preview&&!!focus)
+   el.disabled=!live
+   el.setAttribute('aria-label',action)
+   el.title=action+(preview?' · Drag to move':'')
+  }
+  tile(mine,on&&focus!=='partner',!enlarged,enlarged?'Shrink my video':'Enlarge my video')
+  tile(theirs,showRemote,enlarged,focus==='partner'?'Fit partner video':'Enlarge partner video')
+  restore.hidden=!focus&&(!on||x===1&&y===1)
+ }
+ for(const tile of [mine,theirs]){
+  const feed=tile.querySelector('video')
+  feed.onresize=()=>{
+   if(feed.videoWidth)tile.style.setProperty('--ratio',feed.videoWidth+' / '+feed.videoHeight)
+  }
+  let drag,moved=false
+  tile.onclick=e=>{
+   if(e.detail&&moved){moved=false;return}
+   if(focus){resetLayout();return}
+   focus=tile===mine?'mine':'partner'
+   show()
+  }
+  tile.onpointerdown=e=>{
+   if(!e.isPrimary||e.button!==0)return
+   moved=false
+   if(!tile.classList.contains('preview'))return
+   const area=get('.bounds').getBoundingClientRect(),box=tile.getBoundingClientRect()
+   drag={id:e.pointerId,left:e.clientX,top:e.clientY,x,y,w:area.width-box.width,h:area.height-box.height}
+   tile.setPointerCapture(e.pointerId)
+  }
+  tile.onpointermove=e=>{
+   if(!drag||e.pointerId!==drag.id||!tile.classList.contains('preview'))return
+   const dx=e.clientX-drag.left,dy=e.clientY-drag.top
+   if(!moved&&Math.hypot(dx,dy)<6)return
+   moved=true
+   position(drag.w>0?drag.x+dx/drag.w:x,drag.h>0?drag.y+dy/drag.h:y)
+  }
+  tile.onlostpointercapture=()=>{
+   if(drag&&moved&&!finished)show()
+   drag=null
+  }
+ }
  function show(){
   if(disposed)return
   const incoming=phase==='incoming',live=phase==='live',on=!!camera(),mode=video?'Video call':'Voice call'
   const state={starting:'Checking permissions…',waiting:'Connecting…',incoming:'Incoming '+mode.toLowerCase(),ringing:'Ringing…',joining:'Connecting…',live:mode,reconnecting:'Reconnecting…',ended:'Call ended'}[phase]
   const showRemote=live&&remoteCamera&&remote.srcObject?.getVideoTracks().some(track=>!track.muted)
   get('main').classList.toggle('live',live)
-  get('main').classList.toggle('showing',!!showRemote)
-  remote.hidden=!showRemote;local.hidden=!on
+  layout(on,!!showRemote,live)
   get('.state').textContent=state
   label(state,muted||deaf)
   get('h1').textContent=incoming?'Your partner is calling':live?'Together':state
@@ -392,8 +471,10 @@ export function mountCall(root,{start,send,close,minimize,active=()=>{},label=()
  }
  devices.onclick=()=>toggleDevices(panel.hidden)
  get('.done').onclick=()=>toggleDevices(false)
- shadow.onkeydown=e=>{
-  if(e.key==='Escape'&&!panel.hidden){e.preventDefault();toggleDevices(false)}
+ root.onkeydown=e=>{
+  if(e.key!=='Escape')return
+  if(!panel.hidden){e.preventDefault();toggleDevices(false)}
+  else if(!restore.hidden){e.preventDefault();resetLayout()}
  }
  async function switchInput(kind,deviceId){
   if(busy||finished)return
@@ -460,6 +541,6 @@ export function mountCall(root,{start,send,close,minimize,active=()=>{},label=()
  if(caller)capture()
  return {receive,dispose(){
   if(!finished){close=()=>{};finish()}
-  disposed=true;clearTimeout(closeTimer);shadow.replaceChildren()
+  disposed=true;root.onkeydown=null;clearTimeout(closeTimer);shadow.replaceChildren()
  }}
 }

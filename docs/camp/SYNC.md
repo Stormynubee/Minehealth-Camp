@@ -206,6 +206,8 @@ Closing chat hides earlier rows locally. Type 🍪🍪 into an empty composer to
 
 Update both devices and open the paired Moonrise chat. Choose the handset for voice or the camera for video. The caller grants device access first. An incoming ring opens a separate call screen with Answer and Decline. Answering a video call requests camera and microphone access. Voice uses only the microphone. The first device to answer connects.
 
+During a video call, click or tap the small preview to make that person the main view. Tap your enlarged video or the partner preview to return. Tap the large partner video in the original layout to hide your preview and fill the window. This can crop the edges. Tap again to fit the full picture. Drag the preview to move it. **Restore layout** resets the view and returns the preview to the lower right. Layout changes affect only your screen.
+
 Open **Devices** in the call header (the sliders icon on small screens) to change the microphone or, during video calls, the camera. The menu lists inputs exposed by the device after permission is granted. Switching microphones preserves mute and deafen. Choosing a camera while video is off selects it for the next time you turn video on. Choices last for this call and stay on your device.
 
 Mute silences your microphone. Deafen silences both directions and restores your previous mute choice when turned off. Cam off stops the local camera track. End disconnects and releases the devices. The header shows the connection type, estimated round trip in milliseconds and elapsed time. The estimate excludes capture, playback and buffering delays.

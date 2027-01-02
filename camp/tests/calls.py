@@ -68,7 +68,7 @@ def connect(side, socket):
 
 
 def device(side):
-    page = browser.new_page(viewport={'width':320, 'height':680})
+    page = browser.new_page(has_touch=True,viewport={'width':320, 'height':680})
     page.set_default_timeout(10000)
     page.on('pageerror', lambda error: errors.append(f'{side}: {error}'))
     page.route('**/*', serve)
@@ -164,6 +164,55 @@ def switch(page, call, kind, off=False):
     return device
 
 
+def layout(page, call, other):
+    mine = call.locator('.mine')
+    partner = call.locator('.partner')
+    reset = button(call, 'Restore layout')
+    before = page.evaluate('[requests.length,peers.length]')
+    def check(big, small):
+        width = page.viewport_size['width']
+        large, preview = big.bounding_box(), small.bounding_box()
+        assert large['width']==width and large['height']==page.viewport_size['height'],large
+        assert 0<preview['width']<width*.45 and preview['x']>=-1 and preview['x']+preview['width']<=width+1,preview
+        assert preview['y']+preview['height']<=call.locator('nav').bounding_box()['y']+1,preview
+        assert preview['y']>=call.locator('header').bounding_box()['height']-1,preview
+    check(partner, mine)
+    mine.click()
+    check(mine, partner)
+    expect(other.locator('.mine.preview')).to_be_visible()
+    partner.click()
+    check(partner, mine)
+    mine.tap()
+    check(mine, partner)
+    partner.tap()
+    check(partner, mine)
+    mine.press('Enter')
+    check(mine, partner)
+    mine.click()
+    check(partner, mine)
+    partner.click()
+    expect(mine).to_be_hidden()
+    reset.click()
+    check(partner, mine)
+    page.set_viewport_size(dict(width=1200,height=740))
+    check(partner, mine)
+    box = mine.bounding_box()
+    page.mouse.move(box['x']+40,box['y']+30)
+    page.mouse.down()
+    page.mouse.move(48,122,steps=8)
+    page.mouse.up()
+    check(partner, mine)
+    assert mine.bounding_box()['x']<60
+    page.set_viewport_size(dict(width=640,height=320))
+    check(partner, mine)
+    page.keyboard.press('Escape')
+    expect(reset).to_be_hidden()
+    assert mine.bounding_box()['x']>300
+    page.set_viewport_size(dict(width=320,height=680))
+    assert page.evaluate('[requests.length,peers.length]')==before
+    print('PASS local video focus, swap, restore, keyboard, drag and resize')
+
+
 def finished():
     for page in (host, guest):
         expect(page.locator('dialog.moonCall')).to_be_hidden()
@@ -223,11 +272,16 @@ with sync_playwright() as playwright:
         media(page, True)
     remote = guest.locator('dialog.moonCall video.remote')
     expect(remote).to_be_visible()
+    layout(host, incoming, guest.locator('dialog.moonCall'))
+    incoming.locator('.mine').click()
     button(incoming, 'Devices').click()
     switch(host, incoming, 'video')
+    expect(incoming.locator('.mine.hero')).to_be_visible()
     button(incoming, 'Done').click()
     button(incoming, 'Turn camera off').click()
     expect(remote).to_be_hidden()
+    expect(incoming.locator('.partner.hero')).to_be_visible()
+    expect(button(incoming,'Restore layout')).to_be_hidden()
     host.wait_for_function("()=>activeTracks('video').every(t=>!t.enabled)")
     button(incoming, 'Devices').click()
     chosen = switch(host, incoming, 'video', off=True)
